@@ -8,7 +8,8 @@ no laptop at the mount.
 
 - **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
   SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
-- **Cameras:** Canon EOS over USB (developed on an EOS 60D). Other makes are not supported yet.
+- **Cameras:** Canon EOS over USB with a B position on the mode dial; see [Cameras](#cameras). Tested on the
+  EOS 60D.
 - **Computer:** Raspberry Pi Zero 2 W (or a Pi 3, 4 or 5) on Raspberry Pi OS Lite.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to say what it works with.
@@ -39,6 +40,28 @@ Settings › Optics & mount › **DEC drive**:
 | ST-4 port | mounts that guide DEC too (Star Adventurer GTi) | RA and DEC; two more optos |
 | Stepper motor | trackers with a manual DEC axis, with a small motor and belt on its slow-motion | RA and DEC; also runs the narrowband Filter test |
 
+## Cameras
+Canon EOS bodies from about 2008 on (DIGIC 4 and later: 60D, 550D/600D/700D, 6D, 7D and so on) that libgphoto2
+lists with image capture, and that have **B on the mode dial**, should work over USB. They share the controls
+Tracker Pilot uses: the EOS remote release for Bulb, the mode dial reading, saving to the card and, with an STM
+lens, the focus drive.
+
+- **Tested:** EOS 60D.
+- **Older EOS** (350D/400D era) don't have the same remote release.
+- **Some mirrorless EOS** (M series, some R bodies) have no B on the dial (Bulb is a shutter speed in M); they need
+  a small change.
+- **Nikon, Sony and others** are supported by libgphoto2 too, but Bulb works differently on each, so they need
+  their own camera code. Contributions welcome.
+
+**Check your camera** in about two minutes, indoors with the lens cap on:
+```sh
+sudo systemctl stop tracker-pilot
+~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
+sudo systemctl start tracker-pilot
+```
+It takes one 2 s exposure, reads the settings, nudges the focus and prints PASS or FAIL for each. Please paste its
+report into an issue, whether it passes or not, so the list of tested cameras grows.
+
 ## Install
 Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 
@@ -51,7 +74,8 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
 4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
    guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/tracker-pilot-data`.
-5. Camera: mode dial on **B**, lens switch on **MF**, USB lead from the Pi's data port.
+5. Camera: mode dial on **B**, lens switch on **MF**, USB lead from the Pi's data port. Run the
+   [camera check](#cameras) once.
 
 Running the installer again updates the code and keeps your settings.
 
@@ -80,7 +104,7 @@ About 105 tests with fake hardware; a few take a few seconds each.
 
 ## Status
 First public release, built from a working personal rig (Star Adventurer, EOS 60D, DEC stepper). The ST-4 DEC
-drive and the installer are new in this release and have been tested in simulation only so far: reports from
+drive, the installer and the camera check are new in this release and have been tested in simulation only so far: reports from
 other mounts and cameras are very welcome (open an issue).
 
 ## Licence
