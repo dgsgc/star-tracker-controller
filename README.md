@@ -83,7 +83,7 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 
 [![A complete rig](docs/setup.svg)](docs/hardware.md)
 
-Ready-made ST-4 board (designed, untested): [hardware/st4-board](hardware/st4-board/) ·
+Easiest: the ready-made [ST-4 board](hardware/st4-board/) (order from JLCPCB; first boards being tested) ·
 Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · No soldering: [docs/nosolder.svg](docs/nosolder.svg)
 (untested) · Checklist for each night: [docs/checklist.svg](docs/checklist.svg)
 

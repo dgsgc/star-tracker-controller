@@ -85,7 +85,7 @@ def text(s, x, y, size=1.0, layer=pcbnew.F_SilkS, rot=0, bold=False, justify=0):
 text("Star Tracker Controller", 30.0, 25.2, 1.2, bold=True)
 text("ST-4 board v0.1", 30.0, 27.3, 0.9)
 for sig, x in (("RA+", 15.0), ("RA-", 24.0), ("DEC+", 33.0), ("DEC-", 42.0)):
-    text(sig, x, 22.6, 0.8)
+    text(sig, x, 23.0, 0.8)
 text("ST-4", 56.0, 24.4, 1.0, bold=True)
 text("DEC", 10.4, 7.2, 0.8, justify=-1)
 for i, s in enumerate(("IN1", "IN2", "IN3", "IN4", "5V", "GND")):

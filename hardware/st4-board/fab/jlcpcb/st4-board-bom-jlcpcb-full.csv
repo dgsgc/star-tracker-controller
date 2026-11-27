@@ -1,0 +1,6 @@
+Comment,Designator,Footprint,LCSC Part #
+LTV-817S-TA1-C,"U1,U2,U3,U4",SMD-4P (SMDIP-4_W9.53mm),C109227
+330R 1% 0805,"R1,R2,R3,R4",0805,C17630
+2x20 female header 2.54mm 8.5mm,J1,PinSocket_2x20_P2.54mm_Vertical,C2977589
+1x6 male header 2.54mm,J3,PinHeader_1x06_P2.54mm_Vertical,C37208
+RJ12 6P6C right-angle jack,J2,RJ12_Ckmtw_R-RJ11R06P-A801_Horizontal,C189747

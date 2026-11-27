@@ -5,6 +5,15 @@
 Everything runs from the Pi; there are no buttons or lights. Pin numbers are the Pi's physical header pins;
 GPIO numbers are BCM.
 
+## Easiest: the ST-4 board
+A Pi Zero-sized board that plugs onto the Pi's 40-pin header and takes a normal ST-4 lead: the optocoupler circuit
+below, with nothing to wire. Order it from JLCPCB with the files in [hardware/st4-board](../hardware/st4-board/):
+about £13 for 5 boards with the small parts fitted (you solder three connectors), or with everything fitted for more.
+**The first boards are being made and tested now**; until then, the hand-built lead below is the proven route.
+
+If you use the board, skip the optocouplers, resistors and box in the parts list below; you still need an ST-4 lead
+with a plug on both ends (6P6C, straight-through).
+
 ## Parts
 | Part | Notes | About |
 |---|---|---|

@@ -75,7 +75,7 @@ OX = [14.5, 23.5, 32.5, 41.5]
 for (u, r, sig, hp, st4), cx in zip(CH, OX):
     m = None
     for rot in (0, 90, 180, 270):
-        m = place("Package_DIP", "SMDIP-4_W7.62mm", u, "LTV-817S (PC817, SMD)", cx, 16.0, rot)
+        m = place("Package_DIP", "SMDIP-4_W9.53mm", u, "LTV-817S (PC817, SMD)", cx, 16.0, rot)
         p = pads(m)
         if p["1"][1] < 16 and p["2"][1] < 16 and p["1"][0] > p["2"][0]:
             break
@@ -85,7 +85,7 @@ for (u, r, sig, hp, st4), cx in zip(CH, OX):
     m.FindPadByNumber("2").SetNet(net("GND"))
     m.FindPadByNumber("4").SetNet(net(f"/ST4_{sig}"))
     m.FindPadByNumber("3").SetNet(net("/ST4_COMMON"))
-    rm = place("Resistor_SMD", "R_0805_2012Metric", r, "330R", p["1"][0], 8.9, 90)
+    rm = place("Resistor_SMD", "R_0805_2012Metric", r, "330R", p["1"][0], 8.2, 90)
     rp = pads(rm)
     top, bot = sorted(rp, key=lambda k: rp[k][1])
     rm.FindPadByNumber(top).SetNet(net(f"/{sig}_GPIO"))
@@ -99,23 +99,16 @@ for n, s in ((16, "IN1"), (18, "IN2"), (22, "IN3"), (32, "IN4")):
     J1.FindPadByNumber(str(n)).SetNet(net(f"/STEP_{s}"))
 
 # ---- J2: RJ12 socket, opening at the right edge
-J2 = None
-for rot in (0, 90, 180, 270):
-    m = place("Connector_RJ", "RJ12_Amphenol_54601-x06_Horizontal", "J2", "ST-4 (RJ12 6P6C)", 0, 0, rot)
-    p = pads(m)
-    # the opening is at local +y (17.27 mm from pin 1); we want it pointing +x
-    o = m.GetOrientationDegrees()
-    bb = m.GetBoundingBox(False)
-    front_x = ToMM(bb.GetRight())
-    if p["6"][0] < front_x - 10 and abs(p["1"][1] - p["6"][1]) > 5:
-        # body runs along x with pins at the back (small x): check pins are near the left of the body
-        if p["1"][0] - ToMM(bb.GetLeft()) < 6:
-            J2 = m; break
-    board.Remove(m)
-assert J2 is not None, "no RJ12 orientation with the opening to the right"
-bb = J2.GetBoundingBox(False)
-cy = (ToMM(bb.GetTop()) + ToMM(bb.GetBottom())) / 2
-J2.SetPosition(P(ToMM(J2.GetPosition().x) + (W + 0.3 - ToMM(bb.GetRight())), ToMM(J2.GetPosition().y) + (15.6 - cy)))
+# Ckmtw R-RJ11R06P-A801 (LCSC C189747, stocked by JLCPCB). Our own footprint: opening at local +y, front of the
+# body 10.7 mm from pin 1, pins centred 2.55 mm to pin 1's -x side. Rotating 90 degrees points the opening at +x.
+HERE = os.path.dirname(os.path.abspath(__file__))
+J2 = pcbnew.FootprintLoad(os.path.join(HERE, "..", "footprints", "st4-board.pretty"), "RJ12_Ckmtw_R-RJ11R06P-A801_Horizontal")
+J2.SetReference("J2"); J2.SetValue("ST-4 (RJ12 6P6C)")
+board.Add(J2)
+J2.SetOrientationDegrees(90)
+J2.SetPosition(P(W + 0.5 - 10.7, 15.6 - 2.55))   # front of the jack 0.5 mm past the board edge, centred at y 15.6
+p = pads(J2)
+assert p["6"][0] > p["1"][0] and abs(p["1"][1] + 5.1 - p["6"][1]) < 0.01, p   # opening really points +x
 for n, nm in ((1, None), (2, "/ST4_COMMON"), (3, "/ST4_RA+"), (4, "/ST4_DEC+"), (5, "/ST4_DEC-"), (6, "/ST4_RA-")):
     if nm:
         J2.FindPadByNumber(str(n)).SetNet(net(nm))
