@@ -103,6 +103,41 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class St4TestTests(unittest.TestCase):
+    """Settings › Test ST-4 outputs, in simulation."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._settings_path = rigapp.SETTINGS_PATH
+        rigapp.SETTINGS_PATH = Path(self.tmp.name) / "settings.json"
+        self.rig = rigapp.Rig(sim=True)
+
+    def tearDown(self):
+        rigapp.SETTINGS_PATH = self._settings_path
+        self.tmp.cleanup()
+
+    def test_ra_lines_switch_for_two_seconds(self):
+        self.rig.ST4_TEST_MS = 200
+        self.assertIsNone(self.rig.st4_test("RA+"))
+        self.assertTrue(self.rig.st4.pulsing)
+        self.assertIn("already", self.rig.st4_test("RA-"))       # one at a time
+        self.assertTrue(wait_for(lambda: not self.rig.st4.pulsing, 2))
+        self.assertIsNone(self.rig.st4_test("RA-"))
+
+    def test_dec_lines_need_the_st4_drive(self):
+        self.assertIn("ST-4 port", self.rig.st4_test("DEC+"))
+        self.assertIsNone(self.rig.set_settings({"dec_drive": "st4"}))
+        self.rig.ST4_TEST_MS = 200
+        self.assertIsNone(self.rig.st4_test("DEC-"))
+        self.assertTrue(self.rig.dec.moving)
+        self.assertIn("RA+, RA-", self.rig.st4_test("north"))
+
+    def test_refused_during_a_run(self):
+        from unittest import mock
+        with mock.patch.object(type(self.rig.seq), "busy", new_callable=mock.PropertyMock, return_value=True):
+            self.assertIn("Not during", self.rig.st4_test("RA+"))
+
+
 class FakeWidget:
     def __init__(self, value, choices=()):
         self.value, self.choices = value, list(choices)

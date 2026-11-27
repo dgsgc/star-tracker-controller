@@ -9,6 +9,7 @@ Endpoints:
   GET  /settings   JSON settings
   POST /settings   JSON settings (refused while a run is going)
   POST /cmd        {"c": "start" | "pause" | "resume" | "stop" | "shutdown"}  (shutdown: powers the Pi off when idle)
+                   | {"c": "st4test", "line": "RA+" | "RA-" | "DEC+" | "DEC-"}  (one ST-4 output on for 2 s)
   POST /polar      {"c": "start" | "next" | "update" | "live" | "stop"}   (polar alignment)
   POST /focus      {"c": "move", "dir": "Near"|"Far", "size": 1|2|3, "count": n} | {"c": "measure" | "home" | "auto" | "stop"}
                    (drives the STM lens's focus motor; measures star sizes)
@@ -600,6 +601,27 @@ class Rig:
             self._swap_dec()
         return None
 
+    ST4_TEST_MS = 2000
+
+    def st4_test(self, line: str) -> str | None:
+        """Switch one ST-4 output on for 2 s, to check the wiring with a meter (the guide line drops to about 0 V
+        against common while it's on). The mount moves at the guide rate meanwhile, a few arcseconds."""
+        if self.seq.busy or self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
+            return "Not during a run, alignment, pointing, focus or the filter test"
+        if line in ("RA+", "RA-"):
+            r = self.st4.pulse(line == "RA+", self.ST4_TEST_MS)
+        elif line in ("DEC+", "DEC-"):
+            from .decdrive import St4Dec
+            if not isinstance(self.dec, St4Dec):
+                return "The DEC lines are only used with DEC drive “ST-4 port” (Settings)"
+            r = self.dec._st4.pulse(line == "DEC+", self.ST4_TEST_MS)
+        else:
+            return "Line must be RA+, RA-, DEC+ or DEC-"
+        if getattr(r, "name", r) != "OK":
+            return f"{line} not switched: {getattr(r, 'value', r)}"
+        self.log(f"ST-4 test: {line} on for {self.ST4_TEST_MS / 1000:g} s")
+        return None
+
     def _swap_dec(self):
         """Switch the DEC drive after a settings change (nothing is running: set_settings refuses during runs)."""
         try:
@@ -756,7 +778,11 @@ def make_handler(rig: Rig):
             elif self.path == "/settings":
                 err = rig.set_settings(self._body())
             elif self.path == "/cmd":
-                err = rig.command(str(self._body().get("c", "")))
+                b = self._body()
+                if b.get("c") == "st4test":
+                    err = rig.st4_test(str(b.get("line", "")))
+                else:
+                    err = rig.command(str(b.get("c", "")))
             elif self.path == "/focus":
                 b = self._body()
                 c = str(b.get("c", ""))

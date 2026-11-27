@@ -254,7 +254,97 @@ def checklist():
     s.save("checklist.svg")
 
 
+def nosolder():
+    s = Svg(1120, 800, "Star Tracker Controller: no-solder wiring (mockup)")
+    s.text(40, 46, "No-solder build: Pi → 4-channel opto module → RJ12 breakout", 24, weight=700)
+    s.text(40, 72, "The same circuit as the soldered build, from two ready-made boards and jumper wires. "
+                   "Not yet tested with a particular module.", 14, WARN)
+
+    # Pi
+    s.rect(40, 110, 260, 330)
+    s.text(56, 138, "Raspberry Pi", 16, BLUE, 700)
+    s.text(56, 158, "header pins used", 12, MUT)
+    pins = [("11", "GPIO17", "RA+", BLUE), ("13", "GPIO27", "RA−", BLUE), ("15", "GPIO22", "DEC+", TEXT),
+            ("29", "GPIO5", "DEC−", TEXT), ("9", "GND", "GND", MUT)]
+    for i, (p, g, sig, col) in enumerate(pins):
+        y = 196 + i * 48
+        s.circle(270, y - 4, 6, fill=col)
+        s.text(56, y, f"pin {p}", 14, col, 700)
+        s.text(120, y, f"{g}", 13, MUT)
+        s.text(190, y, sig, 13, col)
+    s.text(56, 428, "DEC+ / DEC− only with DEC drive “ST-4 port”", 11, MUT)
+
+    # module
+    mx, my = 430, 110
+    s.rect(mx, my, 300, 330, fill="#1b2a44", stroke="#3b5a8f")
+    s.text(mx + 150, my + 28, "4-channel PC817 module", 15, TEXT, 700, "middle")
+    s.text(mx + 150, my + 46, "“high-level trigger”, 3.3 V input", 11, WARN, anchor="middle")
+    ins = ["IN1", "IN2", "IN3", "IN4", "GND (G)"]
+    outs = ["OUT1", "OUT2", "OUT3", "OUT4", "G2 (output ground)"]
+    for i, (a, b) in enumerate(zip(ins, outs)):
+        y = 196 + i * 48
+        s.circle(mx, y - 4, 6, fill=GOLD)
+        s.text(mx + 14, y, a, 13, TEXT)
+        s.circle(mx + 300, y - 4, 6, fill=GOLD)
+        s.text(mx + 286, y, b, 13, TEXT, anchor="end")
+    for k in range(4):
+        y = 196 + k * 48
+        s.rect(mx + 120, y - 18, 60, 26, fill="#20252d", stroke=MUT, rx=3)
+        s.text(mx + 150, y, "PC817", 10, MUT, anchor="middle")
+    s.text(mx + 150, my + 318, "leave V1 / V2 unconnected if it has them", 11, MUT, anchor="middle")
+
+    # Pi -> module jumpers
+    cols = [BLUE, BLUE, TEXT, TEXT, MUT]
+    for i, c in enumerate(cols):
+        y = 196 + i * 48 - 4
+        s.line([(276, y), (mx - 6, y)], c, 2.5, None if i < 2 or i == 4 else "6 5")
+    s.text(365, 160, "jumper wires", 11, MUT, anchor="middle")
+    s.text(365, 174, "(female–female)", 11, MUT, anchor="middle")
+
+    # RJ12 breakout
+    bx, by = 870, 110
+    s.rect(bx, by, 210, 330)
+    s.text(bx + 105, by + 28, "RJ12 breakout", 15, TEXT, 700, "middle")
+    s.text(bx + 105, by + 46, "ST-4 lead plugs in here", 11, MUT, anchor="middle")
+    term = [("pin 3", "RA+", BLUE), ("pin 6", "RA−", BLUE), ("pin 4", "DEC+", TEXT), ("pin 5", "DEC−", TEXT),
+            ("pin 2", "common", TEXT)]
+    for i, (p, sig, col) in enumerate(term):
+        y = 196 + i * 48
+        s.circle(bx, y - 4, 6, fill=GOLD)
+        s.text(bx + 16, y, p, 14, col, 700)
+        s.text(bx + 76, y, sig, 13, col)
+    s.text(bx + 16, by + 300, "pin 1: unused", 11, MUT)
+    s.text(bx + 16, by + 316, "breakout labels may differ: meter", 11, MUT)
+    for i, c in enumerate(cols):
+        y = 196 + i * 48 - 4
+        s.line([(mx + 306, y), (bx - 6, y)], c, 2.5, None if i < 2 or i == 4 else "6 5")
+
+    # steps
+    s.rect(40, 470, 1040, 300)
+    s.text(60, 500, "Build and test (about 15 minutes, nothing to solder)", 16, weight=700)
+    steps = [
+        ("1", "Buy a “high-level trigger” module (a high input switches it on). A low-level-trigger module would hold"),
+        ("", "the guide lines on while the Pi is idle, so the mount would drift: don't use one."),
+        ("2", "Wire the Pi to the module's IN1–IN4 and GND, and OUT1–OUT4 and G2 to the breakout, as drawn."),
+        ("3", "Meter check, Pi off: mount on, ST-4 lead in the breakout: about 3–5 V between each guide pin and common."),
+        ("4", "Input check: Settings › Test ST-4 outputs switches each line on for 2 s; the meter"),
+        ("", "on that guide pin should drop to near 0 V. If it doesn't, the module needs 5 V inputs: it won't work."),
+        ("5", "Take a frame, dither, take another: if the stars moved the wrong way, swap RA+ and RA− at the breakout."),
+        ("", "Report the module that worked (a link or photo), so it can be listed for others."),
+    ]
+    y = 504
+    for i, (n, t) in enumerate(steps):
+        y += 36 if n else 22
+        if n:
+            s.circle(72, y - 5, 11, fill=BLUE)
+            s.text(72, y, n, 12, "#0b0e12", 700, "middle")
+        s.text(96, y, t, 14, TEXT if n else MUT)
+    s.save("nosolder.svg")
+
+
+
 wiring()
 setup()
 checklist()
+nosolder()
 print("drawn")

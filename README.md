@@ -83,7 +83,8 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 
 [![A complete rig](docs/setup.svg)](docs/hardware.md)
 
-Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · Checklist for each night: [docs/checklist.svg](docs/checklist.svg)
+Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · No soldering: [docs/nosolder.svg](docs/nosolder.svg)
+(untested) · Checklist for each night: [docs/checklist.svg](docs/checklist.svg)
 
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your home WiFi and SSH.

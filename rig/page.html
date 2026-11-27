@@ -274,6 +274,15 @@ label select{flex:0 1 50%;max-width:60%}
   <label for="pa_exposure_s"><span>Alignment exposure (s)<small>ISO 1600–3200</small></span><input id="pa_exposure_s" name="pa_exposure_s" type="number" step="any" min="0.5"></label>
   <div class="row"><button class="go" type="submit" id="bSave">Save settings</button></div>
   </form>
+  <h2 style="margin-top:12px">Test ST-4 outputs</h2>
+  <p style="margin:4px 0;color:var(--mut);font-size:13px">Checks the wiring with a meter: each button switches one guide
+  line on for 2 s, and the meter between that ST-4 pin and common should drop from about 3–5 V to near 0 V.
+  The mount moves a few arcseconds meanwhile. DEC lines only with DEC drive “ST-4 port”.</p>
+  <div class="row" id="st4Btns">
+    <button type="button" onclick="st4test('RA+')">RA+</button><button type="button" onclick="st4test('RA-')">RA−</button>
+    <button type="button" onclick="st4test('DEC+')">DEC+</button><button type="button" onclick="st4test('DEC-')">DEC−</button>
+  </div>
+  <div id="st4Msg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
   <h2 style="margin-top:12px">Field WiFi</h2>
   <p style="margin:4px 0;color:var(--mut);font-size:13px">Away from home, the rig makes its own WiFi about a minute after power-on.
   Join it on the phone, then open http://<span class="hostName">this rig</span> (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>
@@ -308,6 +317,12 @@ document.querySelectorAll('.tools details').forEach(d=>{
 function fmt(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;
   return (h?h+'h ':'')+(h||m?m+'m ':'')+x+'s'}
 function say(t){$('msg').textContent=t||''}
+async function st4test(line){
+  const m=$('st4Msg');m.textContent=line.replace('-','−')+' on for 2 s…';
+  try{const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:'st4test',line})});
+    if(!r.ok){m.textContent=await r.text();return}
+    setTimeout(()=>{if(m.textContent.startsWith(line.replace('-','−')))m.textContent=line.replace('-','−')+' off again'},2100)}
+  catch(e){m.textContent='No connection to the rig'}}
 async function post(url,body){
   try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const t=await r.text();say(r.ok?'':t);if(r.ok)poll();return r.ok}catch(e){say('No connection to the rig');return false}}

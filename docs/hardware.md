@@ -46,8 +46,28 @@ start, after every pulse and when it stops.
 end and RA− (pin 6) at the other. Plug contacts counted left to right run opposite to the standard pin numbers, and
 the view from the other side is mirrored; don't go by wire colours either, as flat leads reverse them.
 
-**Check before connecting:** ST-4 pin numbering differs between drawings and cables. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
+**Check before connecting:** ST-4 pin numbering differs between drawings and cables.
+Once wired, **Settings › Test ST-4 outputs** switches each guide line on for 2 s: the meter between that pin and
+common should drop to near 0 V. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
 line and common. If a dither moves the stars the wrong way, swap that axis's two wires.
+
+## No-solder build (untested)
+The same circuit from two ready-made boards and jumper wires: a **4-channel PC817 optocoupler module** (about £3–5)
+and an **RJ12 6P6C breakout** with screw terminals (about £3–5), plus female-to-female jumpers.
+
+![No-solder build: Pi to a 4-channel opto module to an RJ12 breakout](nosolder.svg)
+
+- **Buy a "high-level trigger" module** (a high input switches it on). A low-level-trigger module would hold the guide
+  lines on while the Pi is idle, so the mount would drift.
+- Pi pins 11, 13 (and 15, 29 for DEC on ST-4) and a ground to the module's IN1–IN4 and GND. OUT1–OUT4 to the
+  breakout's ST-4 pins 3, 6 (4, 5), and the module's output ground (G2) to pin 2, common. Leave V1 / V2 unconnected.
+- **Check it works at 3.3 V:** many of these modules are made for 5 V inputs. With the mount on and a meter between a
+  guide pin and common on the breakout, press that line's button in **Settings › Test ST-4 outputs**: the reading
+  should drop from about 3–5 V to near 0 V for 2 s. If it doesn't, that module won't work from a Pi.
+- Breakout terminal labels vary: find the pins with the meter, as above.
+
+No module has been confirmed yet. If one works for you, please say which (a link or a photo) in an issue, so it can be
+listed here.
 
 ## DEC stepper (optional)
 | ULN2003 | Pi pin (GPIO) |
