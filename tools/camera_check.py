@@ -6,6 +6,9 @@ Before:  camera on, mode dial on B, lens switch on MF, USB lead in the Pi's data
 Run:     ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
 After:   sudo systemctl start tracker-pilot
 Add --survey to only read the camera's controls (no exposure), as it does for makes other than Canon.
+Add --try-bulb (makes other than Canon) to also take one 2 s exposure through libgphoto2's own Bulb control and
+check the files: this is what shows whether a camera module for that make would work. It may switch the camera to
+save to its memory card, and Nikon bodies switch themselves to M with the shutter speed on Bulb.
 
 Canon EOS: it takes one 2 s Bulb exposure (saved to the card; nothing is ever deleted) and, if the camera has live
 view, nudges the focus one small step each way.
@@ -80,7 +83,7 @@ def other_make(model, maker, found):
     """Report for a camera that isn't driven like a Canon EOS: what it offers for Bulb over USB."""
     if "eosremoterelease" not in found:
         print("  This isn't a Canon EOS with the EOS remote release, so Tracker Pilot can't drive it yet.")
-    print("  Reading its controls only (no exposure, nothing changed):")
+    print("  Reading its controls (no exposure, nothing changed):")
     bulb_speeds = {k: [c for c in ch if "bulb" in str(c).lower() or str(c).lower() in ("b", "time")]
                    for k, (_, ch) in found.items() if k in ("shutterspeed", "shutterspeed2", "exposuretime")}
     canon = "eosremoterelease" in found
@@ -103,8 +106,103 @@ def other_make(model, maker, found):
     verdict = ("Canon EOS: run the check without --survey for the full test" if canon else
                "looks possible: Bulb is offered over USB, so a camera module for this make could be written"
                if has_toggle else "Bulb over USB not offered")
+    if not canon and has_toggle and "--try-bulb" not in sys.argv:
+        print("\n  To test a real exposure, run the check again with --try-bulb (one 2 s frame on the card).")
     print(f"\n  Verdict: {verdict}")
     return verdict
+
+
+def try_bulb(gp, seconds=2.0):
+    """One Bulb exposure through libgphoto2's 'bulb' control (Nikon, Sony, Olympus/OM, Panasonic, Pentax,
+    Fujifilm). Never deletes anything. Returns a short verdict."""
+    print(f"\n  Trying a {seconds:g} s exposure with the 'bulb' control (it goes on the card)...", flush=True)
+    cam = gp.Camera()
+    cam.init()
+    files, opened, closed = [], None, None
+
+    def drain(ms):
+        etype, data = cam.wait_for_event(ms)
+        while etype != gp.GP_EVENT_TIMEOUT:
+            if etype == gp.GP_EVENT_FILE_ADDED:
+                files.append((data.folder, data.name))
+            etype, data = cam.wait_for_event(1)
+
+    def set_value(name, value):
+        cfg = cam.get_config()
+        w = cfg.get_child_by_name(name)
+        w.set_value(value)
+        cam.set_config(cfg)
+
+    try:
+        cfg = cam.get_config()
+        # Save to the card where the camera lets us choose (Nikon, Sony and others default to their own memory).
+        try:
+            w = cfg.get_child_by_name("capturetarget")
+            choices = [w.get_choice(i) for i in range(w.count_choices())]
+            card = next((c for c in choices if "card" in str(c).lower()), None)
+            if card and w.get_value() != card:
+                set_value("capturetarget", card)
+                check("save to the card (capturetarget)", "INFO", f"set to {card}")
+        except gp.GPhoto2Error:
+            pass
+        # Olympus/OM and others need the shutter speed on Bulb with the dial on M.
+        try:
+            w = cfg.get_child_by_name("shutterspeed")
+            choices = [w.get_choice(i) for i in range(w.count_choices())]
+            bulb = next((c for c in choices if str(c).lower() == "bulb"), None)
+            if bulb and w.get_value() != bulb:
+                set_value("shutterspeed", bulb)
+                check("shutter speed set to Bulb", "INFO", str(bulb))
+        except gp.GPhoto2Error:
+            pass
+        drain(50)
+        files.clear()
+        try:
+            set_value("bulb", 1)
+            opened = time.monotonic()
+        except gp.GPhoto2Error as e:
+            check("Bulb start over USB", "FAIL", f"{e} (dial on M or B? autofocus off?)")
+            return "Bulb start refused"
+        try:
+            while time.monotonic() - opened < seconds:
+                drain(100)
+        finally:
+            try:
+                set_value("bulb", 0)
+            except gp.GPhoto2Error as e:
+                check("Bulb end over USB", "FAIL", f"{e}: switch the camera off and on to close the shutter")
+            closed = time.monotonic()
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not any(n.lower().endswith((".jpg", ".jpeg")) for _, n in files):
+            drain(200)
+        drain(1000)
+        held = closed - opened
+        names = [n for _, n in files]
+        if not files:
+            check("Bulb exposure over USB", "FAIL", f"shutter held {held:.1f} s but the camera reported no new files")
+            return "Bulb started and ended, but no files were reported"
+        check("Bulb exposure over USB", "PASS" if abs(held - seconds) < 1.0 else "FAIL",
+              f"held {held:.1f} s, files {', '.join(names)}")
+        jpegs = [(f, n) for f, n in files if n.lower().endswith((".jpg", ".jpeg"))]
+        raw = any(not n.lower().endswith((".jpg", ".jpeg")) for n in names)
+        check("RAW and JPEG both saved", "PASS" if (raw and jpegs) else "FAIL",
+              "" if (raw and jpegs) else "set the image quality to RAW + JPEG and try again")
+        on_card = all(f.startswith("/store_") for f, _ in files)
+        check("files on the memory card", "PASS" if on_card else "FAIL",
+              ", ".join(sorted({f for f, _ in files})))
+        if jpegs:
+            from PIL import Image
+            t = time.monotonic()
+            data = bytes(cam.file_get(*jpegs[-1], gp.GP_FILE_TYPE_NORMAL).get_data_and_size())
+            dt = time.monotonic() - t
+            w, h = Image.open(io.BytesIO(data)).size
+            check("JPEG copied to the Pi (for plate solving)", "PASS",
+                  f"{w} x {h}, {len(data) // 1024} KB in {dt:.1f} s")
+        ok = all(s != "FAIL" for _, s, _ in results)
+        return ("Bulb over USB works: a camera module for this make is worth writing" if ok
+                else "Bulb over USB partly works (see the FAIL lines)")
+    finally:
+        cam.exit()
 
 
 def main():
@@ -140,6 +238,17 @@ def main():
     if "eosremoterelease" not in found or "--survey" in sys.argv:
         check("connect over USB", "PASS")
         verdict = other_make(model, maker, found)
+        if "--try-bulb" in sys.argv:
+            if "eosremoterelease" in found:
+                print("\n  --try-bulb is for makes other than Canon: run the check without it for the full test.")
+            elif "bulb" in found:
+                try:
+                    verdict = try_bulb(gp)
+                except Exception as e:
+                    check("Bulb exposure over USB", "FAIL", str(e))
+                    verdict = "Bulb test failed with an error"
+            else:
+                print("\n  --try-bulb skipped: the camera offers no 'bulb' control.")
         return report(model, versions, verdict)
     cam = Camera()
 

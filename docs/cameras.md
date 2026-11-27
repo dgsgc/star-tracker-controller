@@ -46,5 +46,8 @@ built yet)
 - Older Canon EOS (350D/400D era) without the EOS remote release.
 
 ## Reports
-Each camera report (the camera check's output in an issue) settles one body. They're collected in the README's
+Each camera report (the camera check's output in an issue) settles one body. For makes other than Canon, the check
+with `--try-bulb` takes one real exposure through the camera library's `bulb` control, after setting the camera to
+save to its card and, where offered, the shutter speed to Bulb; a passing report there means a camera module for
+that make is worth writing. They're collected in the README's
 [Tested cameras](../README.md#tested-cameras) table.

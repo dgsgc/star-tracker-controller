@@ -12,7 +12,8 @@ body:
         ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
         sudo systemctl start tracker-pilot
         ```
-        Cameras other than Canon EOS get a read-only check (no exposure). That's still very useful.
+        Cameras other than Canon EOS get a read-only check. If it says Bulb looks possible, run it again with
+        `--try-bulb` (one 2 s exposure on the card) and paste that report: it's the most useful one.
   - type: input
     id: camera
     attributes:

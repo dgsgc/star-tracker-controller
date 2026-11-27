@@ -61,7 +61,12 @@ sudo systemctl start tracker-pilot
 ```
 On a Canon EOS it takes one 2 s exposure, reads the settings, nudges the focus and prints PASS or FAIL for
 each. Other makes get a
-read-only check (no exposure) that shows whether the body offers Bulb over USB. Please post the report with the
+read-only check that shows whether the body offers Bulb over USB; if it does, run it again with **`--try-bulb`**
+to take one real 2 s exposure through the camera library and check the files:
+```sh
+~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py --try-bulb
+```
+A camera module for a make gets written once a `--try-bulb` report shows it works. Please post the report with the
 [Camera report](https://github.com/dgsgc/tracker-pilot/issues/new?template=camera-report.yml) form, whether it
 passes or not.
 
