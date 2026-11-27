@@ -1,0 +1,86 @@
+# Tracker Pilot
+
+A Raspberry Pi controller for star trackers with an ST-4 guide port, run from your phone. It takes the
+pictures, dithers between them, plate-solves for polar alignment and points you at each panel of a mosaic, with
+no laptop at the mount.
+
+- **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
+  SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
+- **Cameras:** Canon EOS over USB (developed on an EOS 60D). Other makes are not supported yet.
+- **Computer:** Raspberry Pi Zero 2 W (or a Pi 3, 4 or 5) on Raspberry Pi OS Lite.
+
+Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to say what it works with.
+
+## What it does
+- **Imaging runs:** Bulb exposures of any length, a set number of frames, gaps for the camera to write, a start
+  delay. Files stay on the camera's card; nothing is ever deleted.
+- **Dithering:** a bounded random pattern, through ST-4 guide pulses. Nothing moves while the shutter is open.
+- **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
+  turn the mount's adjusters.
+- **Mosaics and push-to:** load a plan from [ASIAIR Mosaic Planner](https://dgsgc.github.io/asiair-mosaic-planner/)
+  ("Send to rig"). For each panel the rig solves where the camera points and tells you how far to turn RA and DEC,
+  then shoots the panel's frames.
+- **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
+- **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
+  runs that warns or refocuses when the stars grow.
+- **Field WiFi:** away from home WiFi the Pi makes its own network; its name and password are on the page.
+- **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
+- **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
+  status page at `http://<pi>.local/status`.
+
+## DEC dithering
+Settings › Optics & mount › **DEC drive**:
+
+| DEC drive | For | Dithers |
+|---|---|---|
+| None (default) | trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) | RA only |
+| ST-4 port | mounts that guide DEC too (Star Adventurer GTi) | RA and DEC; two more optos |
+| Stepper motor | trackers with a manual DEC axis, with a small motor and belt on its slow-motion | RA and DEC; also runs the narrowband Filter test |
+
+## Install
+Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
+
+1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
+   (for example `tracker`), your user, your home WiFi and SSH.
+2. Start the Pi on your home WiFi, SSH in and run:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/dgsgc/tracker-pilot/main/install.sh | sh
+   ```
+3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
+4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
+   guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/tracker-pilot-data`.
+5. Camera: mode dial on **B**, lens switch on **MF**, USB lead from the Pi's data port.
+
+Running the installer again updates the code and keeps your settings.
+
+## First night
+1. **Polar alignment card:** follow the steps. A 50 mm lens and 2 s frames at ISO 1600–3200 work well.
+2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
+3. **Mosaic card** for a plan, or set sub length and count and press **Start**.
+
+## Plate solving
+[cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 s per frame on a
+Pi Zero 2 W. Databases cover fields of about 9–55° wide: roughly 24–85 mm lenses on APS-C, 35–135 mm on full frame.
+Longer lenses aren't supported yet.
+
+## Try it without hardware
+```sh
+python3 -m venv venv && venv/bin/pip install numpy scipy pillow
+venv/bin/python -m rig.app --sim --port 8080
+```
+Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
+
+## Tests
+```sh
+venv/bin/python -m unittest discover -s tests -t .
+```
+About 105 tests with fake hardware; a few take a few seconds each.
+
+## Status
+First public release, built from a working personal rig (Star Adventurer, EOS 60D, DEC stepper). The ST-4 DEC
+drive and the installer are new in this release and have been tested in simulation only so far: reports from
+other mounts and cameras are very welcome (open an issue).
+
+## Licence
+MIT. cedar-solve is Apache 2.0 and is installed separately by the installer. The wide-field database in `data/`
+was built from the Hipparcos catalogue (ESA).

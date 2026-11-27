@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tracker Pilot</title>
+<script>try{const t=localStorage.getItem('rig-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* Colours: the mosaic planner's scheme by default (light or dark, following the phone), or Night (red) to keep
+   your eyes dark-adapted. Picked with the Theme menu; remembered on this phone. */
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#5d6673;--line:#dde1e6;--hi:#2f6fdf;--on-hi:#fff;--danger:#c23b3b;
+  --field:#fff;--field-line:#dde1e6;--bar:#dde1e6;--log:#5d6673;--sel:rgba(47,111,223,.12);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--card:#171b21;--fg:#e6e9ee;--mut:#98a2b0;
+  --line:#2a3038;--hi:#5b8ff0;--on-hi:#0b0e12;--danger:#ef6a6a;--field:#0f1216;--field-line:#2a3038;--bar:#2a3038;--log:#98a2b0;
+  --sel:rgba(91,143,240,.14);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1216;--card:#171b21;--fg:#e6e9ee;--mut:#98a2b0;--line:#2a3038;--hi:#5b8ff0;--on-hi:#0b0e12;
+  --danger:#ef6a6a;--field:#0f1216;--field-line:#2a3038;--bar:#2a3038;--log:#98a2b0;--sel:rgba(91,143,240,.14);color-scheme:dark}
+:root[data-theme="night"]{--bg:#000;--card:#120000;--fg:#d33;--mut:#822;--line:#300;--hi:#f55;--on-hi:#fcc;--danger:#f55;
+  --field:#000;--field-line:#400;--bar:#200;--log:#a22;--sel:#250000;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;max-width:640px;-webkit-text-size-adjust:100%}
+/* Layout. Phone: one column, the run card first and a status chip in the header that stays in view.
+   iPad landscape and up (900 px+): run status, log and power in a side column that stays put, the tools beside it:
+   Mosaic and Camera always open, Polar alignment and Settings foldable. Wide desktops (1280 px+): tools in two columns. */
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin:0 -12px 8px;padding:max(10px,env(safe-area-inset-top)) 12px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+h1{white-space:nowrap}
+[hidden]{display:none!important}
+.logo{width:1.2em;height:1.2em;vertical-align:-.22em;margin-right:6px;color:var(--hi)}
+@media (max-width:430px){h1{font-size:16px}.brand{gap:8px}#theme{max-width:84px}#chipBatt,.long{display:none}.chip{max-width:none}}
+.chip{font-size:13px;font-weight:700;color:var(--hi);border:1px solid var(--line);border-radius:999px;padding:4px 10px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+.chip.busy{background:var(--hi);color:var(--on-hi);border-color:var(--hi)}
+:root[data-theme="night"] .chip.busy{background:#400;color:var(--fg);border-color:#600}
+.app{display:grid;grid-template-columns:minmax(0,1fr);gap:0 12px;align-items:start}
+.col,.tools{display:contents}
+#cRun{order:1}#cCam{order:2}#cPa{order:3}#cFo{order:4}#cMo{order:5}#cSet{order:6}#cLog{order:7}#cPow{order:8}
+@media (min-width:900px){
+  body{max-width:1600px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  header{margin:0 0 12px;padding-left:0;padding-right:0}
+  h1{font-size:21px}.chip{max-width:none}
+  .app{grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:0 14px}
+  .side{display:flex;flex-direction:column;position:sticky;top:62px;height:calc(100vh - 72px);height:calc(100dvh - 72px);min-width:0}
+  .side>.card{flex:0 0 auto}
+  #cLog{flex:1 1 auto;min-height:160px;display:flex;flex-direction:column}
+  #log{flex:1 1 auto;max-height:none;min-height:0}
+  .tools{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px;align-items:start;min-width:0}
+  .tools>.col{display:contents}
+  #cMo{order:1}#cCam{order:2}#cFo{order:3}#cPa{order:4}#cSet{order:5}
+  details:not(.fold)>summary{list-style:none;cursor:default}
+  details:not(.fold)>summary::-webkit-details-marker{display:none}
+  details:not(.fold)>summary::marker{content:''}
+}
+@media (min-width:1280px){
+  .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tools>.col{display:block;min-width:0}
+}
+h1{font-size:19px;margin:0}h2{font-size:15px;margin:0 0 6px;color:var(--hi)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 10px}
+.big{font-size:22px;font-weight:700;color:var(--hi)}
+.sim{border:1px dashed var(--hi);color:var(--hi);padding:6px 8px;border-radius:6px;margin:0 0 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.grid div span{display:block;font-size:12px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+button{flex:1 1 28%;min-width:84px;padding:13px 6px;font:inherit;font-weight:700;border:1px solid var(--hi);border-radius:6px;background:transparent;color:var(--hi);cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:var(--hi);color:var(--on-hi)}button.stop{border-color:var(--danger);color:var(--danger)}
+:root[data-theme="night"] button{background:#200;border-color:var(--line);color:var(--fg)}
+:root[data-theme="night"] button.go{background:#400}:root[data-theme="night"] button.stop{background:#600;color:#fcc}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+label small{display:block;color:var(--mut);font-size:11px}
+input{width:96px;padding:6px;background:var(--field);color:var(--fg);border:1px solid var(--field-line);border-radius:6px;font-size:15px}
+details summary{cursor:pointer;color:var(--hi);font-weight:700}
+#msg{min-height:1.2em;color:var(--hi)}
+#log{font:12px ui-monospace,monospace;white-space:pre-wrap;max-height:220px;overflow-y:auto;color:var(--log)}
+.bar{height:6px;background:var(--bar);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--hi);width:0}
+:root[data-theme="night"] .bar i{background:#a00}
+select{padding:8px;background:var(--field);color:var(--fg);border:1px solid var(--field-line);border-radius:6px;font-size:15px;flex:1 1 60%}
+#theme{flex:0 0 auto;padding:6px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}td{padding:4px 2px;border-top:1px solid var(--line)}
+td button{padding:8px 4px;min-width:0;font-size:13px}tr.sel td{background:var(--sel)}.ok{color:var(--hi)}
+.warn{border-left:3px solid var(--danger);padding:4px 0 4px 10px;margin:6px 0;color:var(--danger);font-size:14px}
+label select{flex:0 1 50%;max-width:60%}
+.fo{display:flex;gap:10px;align-items:center;margin-top:8px}
+#foGraph{flex:1 1 auto;height:64px;width:100%;border:1px solid var(--line);border-radius:6px}
+#foStar{flex:0 0 auto;width:96px;height:96px;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;background:#000;object-fit:cover}
+:root[data-theme="night"] #foStar{filter:sepia(1) saturate(6) hue-rotate(-45deg) brightness(.75)}
+.mv{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px 8px;align-items:center;margin-top:8px}
+.mv span{font-size:13px;color:var(--mut)}.mv button{min-width:0;padding:11px 4px}
+</style></head><body>
+<header><div class="brand"><h1><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M27 16a11 11 0 1 1-4.2-8.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M23.5 2.5l-.6 5.3 5.2.9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 11.5l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z" fill="currentColor"/></svg>Tracker Pilot</h1><span class="chip" id="chip" role="status"><span id="chipState">…</span><span id="chipBatt"></span></span></div>
+  <select id="theme" aria-label="Theme" onchange="setTheme(this.value)">
+    <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option><option value="night">Night (red)</option>
+  </select></header>
+<div class="sim" id="sim" hidden>Simulation: no camera, mount or motor is connected. Nothing moves.</div>
+
+<div class="app">
+<div class="col side">
+<div class="card" id="cRun">
+  <div class="big" id="state">…</div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="grid" style="margin-top:8px">
+    <div><span>Frame</span><b id="frame">–</b></div>
+    <div><span>Run time left</span><b id="rem">–</b></div>
+    <div><span>Dither offset (RA, DEC)</span><b id="off">–</b></div>
+    <div><span>Dithers</span><b id="dith">–</b></div>
+    <div><span>Camera battery</span><b id="batt">–</b></div>
+    <div><span>Shots left on card</span><b id="shots">–</b></div>
+    <div><span>Star size (last frame)</span><b id="ffSize">–</b></div>
+    <div><span>Change in star size</span><b id="ffChg">–</b></div>
+  </div>
+  <div class="row">
+    <button class="go" id="bStart" onclick="cmd('start')">Start</button>
+    <button id="bPause" onclick="pauseResume()">Pause</button>
+    <button class="stop" id="bStop" onclick="cmd('stop')">Stop</button>
+  </div>
+  <div id="msg" role="status"></div>
+</div>
+
+<div class="card" id="cLog"><h2>Log</h2><div id="log"></div></div>
+
+<div class="card" id="cPow"><h2>Power</h2>
+  <p style="margin:4px 0;color:var(--mut);font-size:13px">Shuts the Pi down cleanly so it's safe to unplug (wait about 20 s; the LED stays dark).
+  Not available while a run, polar alignment or pointing is using the camera.</p>
+  <div class="row"><button class="stop" id="bOff" onclick="powerOff()">Shut down the Pi</button></div>
+</div>
+</div>
+
+<div class="tools">
+<div class="col">
+<div class="card" id="cMo"><details id="moCard"><summary>Mosaic</summary>
+  <p style="margin:8px 0;color:var(--mut);font-size:13px">Send a plan from the mosaic planner (or load its send file below).
+  For each panel: Go to takes and solves a frame and says how far to turn RA and DEC. Loosen the RA clutch / DEC lock, move,
+  lock, press Update; repeat until it says on target, then Shoot. Tracking stays on.</p>
+  <div class="row"><select id="moPlan" aria-label="Plan" onchange="planCmd('select',this.value)"></select>
+    <button id="moDel" style="flex:0 1 auto" onclick="delPlan()">Delete</button></div>
+  <div id="moExp" style="margin-top:6px;color:var(--mut);font-size:13px"></div>
+  <table><tbody id="moPanels"></tbody></table>
+  <div class="big" id="ptSep" style="margin-top:8px">–</div>
+  <div class="grid" style="margin-top:6px">
+    <div><span>RA</span><b id="ptRa">–</b></div>
+    <div><span>DEC</span><b id="ptDec">–</b></div>
+    <div><span>Camera points at</span><b id="ptAt">–</b></div>
+    <div><span>Last solve</span><b id="ptSolve">–</b></div>
+    <div><span>Camera angle</span><b id="ptAng">–</b></div>
+  </div>
+  <div class="row">
+    <button class="go" id="ptUpd" onclick="pt('update')">Update</button>
+    <button id="ptLive" onclick="pt('live')">Live (auto)</button>
+    <button class="stop" id="ptStop" onclick="pt('stop')">Stop</button>
+  </div>
+  <div id="ptMsg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
+  <label for="moFile" style="margin-top:6px"><span>Load a send file<small>.asiairplan from the planner</small></span>
+    <input id="moFile" type="file" accept=".asiairplan,.json,application/json" style="width:auto;max-width:55%" onchange="loadPlanFile(this)"></label>
+</details></div>
+<div class="card" id="cFo"><details id="foCard" class="fold"><summary>Focus</summary>
+  <p style="margin:8px 0;color:var(--mut);font-size:13px">Needs a Canon EOS camera and a focus-by-wire (STM) lens.
+  Lens switch on MF, pointed at a patch of sky with plenty of stars.
+  <b>Auto focus</b> starts from the infinity end and finds the smallest stars by itself (a few minutes). Or move it here:
+  each move takes a short frame and shows the star size. Smaller is sharper.</p>
+  <div class="big" id="foSize">–</div>
+  <div class="fo"><svg id="foGraph" viewBox="0 0 200 60" preserveAspectRatio="none" aria-label="Star size over the last frames"></svg>
+    <img id="foStar" alt="One measured star, enlarged" hidden></div>
+  <div class="grid" style="margin-top:6px">
+    <div><span>Best so far</span><b id="foBest">–</b></div>
+    <div><span>Stars measured</span><b id="foN">–</b></div>
+    <div><span>From the infinity end</span><b id="foPos">–</b></div>
+    <div><span>Last frame</span><b id="foFile">–</b></div>
+  </div>
+  <div class="mv">
+    <span>Closer</span><button class="foMv" onclick="fo('move','Near',3)">Big</button><button class="foMv" onclick="fo('move','Near',2)">Medium</button><button class="foMv" onclick="fo('move','Near',1)">Fine</button>
+    <span>Further</span><button class="foMv" onclick="fo('move','Far',3)">Big</button><button class="foMv" onclick="fo('move','Far',2)">Medium</button><button class="foMv" onclick="fo('move','Far',1)">Fine</button>
+  </div>
+  <div class="row">
+    <button class="go" id="foAuto" onclick="fo('auto')">Auto focus</button>
+    <button id="foMeas" onclick="fo('measure')">Measure</button>
+    <button id="foHome" onclick="fo('home')">Infinity end</button>
+    <button class="stop" id="foStop" onclick="fo('stop')">Stop</button>
+  </div>
+  <div id="foMsg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
+</details></div>
+<div class="card" id="cFt"><details id="ftCard" class="fold"><summary>Filter test</summary>
+  <p style="margin:8px 0;color:var(--mut);font-size:13px">Measures how much a narrowband filter loses away from the centre of the frame.
+  <b>Before you start:</b> filter on, focused with it (Focus card), tracking on. Put a bright emission nebula
+  (e.g. the California Nebula, or M42 once it's up) in the <b>centre</b> with Go to on the Mosaic card, or by hand.
+  <b>Start</b> then takes frames at the centre, moves DEC so the nebula slides towards the edge of the frame
+  (it stays in the frame), takes frames at each position, comes back and shoots the centre again.
+  Leave the mount alone while it runs. Uses the imaging ISO and aperture (Camera card).</p>
+  <label for="ftExp">Exposure (s)<input id="ftExp" type="number" min="1" max="600" step="any" value="120"></label>
+  <label for="ftN">Frames at each position<input id="ftN" type="number" min="1" max="20" value="3"></label>
+  <label for="ftOff"><span>Positions (° from the centre)<small>DEC moves; the frame's long side is ±12.5°</small></span><input id="ftOff" type="text" value="0, 4, 8, 12"></label>
+  <div class="grid" style="margin-top:6px">
+    <div><span>Now</span><b id="ftNow">–</b></div>
+    <div><span>Frames</span><b id="ftDone">–</b></div>
+    <div><span>DEC from the start</span><b id="ftOffNow">–</b></div>
+    <div><span>Time left (about)</span><b id="ftLeft">–</b></div>
+  </div>
+  <div id="ftFiles" style="margin-top:6px;font-size:12px;color:var(--mut)"></div>
+  <div class="row">
+    <button class="go" id="ftStart" onclick="ft('start')">Start</button>
+    <button class="stop" id="ftStop" onclick="ft('stop')">Stop</button>
+  </div>
+  <div id="ftMsg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
+</details></div>
+<div class="card" id="cPa"><details id="paCard" class="fold"><summary>Polar alignment</summary>
+  <p style="margin:8px 0;color:var(--mut);font-size:13px">Tracking off, lens cap off, camera pointing anywhere 30°+ up (Dec 0–60° is best).
+  Start takes and solves a frame. Then loosen the RA clutch, turn RA by hand 45–90° (it needn't be exact), lock it and press Next point.
+  Then turn the altitude and azimuth bolts and press Update to see what's left, until both read near zero. (Live repeats Update automatically.)</p>
+  <div class="big" id="paTot">–</div>
+  <div class="grid" style="margin-top:6px">
+    <div><span>Altitude</span><b id="paAlt">–</b></div>
+    <div><span>Azimuth</span><b id="paAz">–</b></div>
+    <div><span>Frames / RA turned</span><b id="paPts">–</b></div>
+    <div><span>Last solve</span><b id="paSolve">–</b></div>
+  </div>
+  <div class="row">
+    <button class="go" id="paStart" onclick="pa('start')">Start</button>
+    <button id="paNext" onclick="pa('next')">Next point</button>
+    <button class="go" id="paUpd" onclick="pa('update')">Update</button>
+    <button id="paLive" onclick="pa('live')">Live (auto)</button>
+    <button class="stop" id="paStop" onclick="pa('stop')">Stop</button>
+  </div>
+  <div id="paMsg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
+</details></div>
+</div>
+<div class="col">
+<div class="card" id="cCam"><details id="camCard" ontoggle="if(this.open)loadCamera()"><summary>Camera</summary>
+  <p style="margin:8px 0;color:var(--mut);font-size:13px">Changes go to the camera straight away. The mode dial (B) and the lens's AF/MF switch are on the camera itself.</p>
+  <div id="camWarn"></div>
+  <div class="grid" id="camInfo"></div>
+  <h2 style="margin-top:10px">Imaging <small style="color:var(--mut);font-weight:400">set when a run starts</small></h2>
+  <label for="image_iso">ISO<select id="image_iso" onchange="setIso(this)"></select></label>
+  <label for="image_aperture">Aperture<select id="image_aperture" onchange="setIso(this)"></select></label>
+  <label for="image_format"><span>Image format<small>a large JPEG lets the rig watch the focus</small></span><select id="image_format" onchange="setIso(this)"></select></label>
+  <h2 style="margin-top:10px">Alignment &amp; pointing <small style="color:var(--mut);font-weight:400">short frames need more light</small></h2>
+  <label for="pa_iso">ISO<select id="pa_iso" onchange="setIso(this)"></select></label>
+  <label for="pa_aperture">Aperture<select id="pa_aperture" onchange="setIso(this)"></select></label>
+  <label for="pa_format"><span>Image format<small>the plate solver expects the small JPEG</small></span><select id="pa_format" onchange="setIso(this)"></select></label>
+  <h2 style="margin-top:10px">Camera settings</h2>
+  <div id="camSet"></div>
+  <div class="row"><button id="camRefresh" onclick="loadCamera()">Read from camera</button></div>
+  <div id="camMsg" role="status" style="margin-top:6px;color:var(--hi);min-height:1.2em"></div>
+</details></div>
+
+<div class="card" id="cSet"><details id="setCard" class="fold"><summary>Settings</summary>
+  <form id="f" onsubmit="save();return false">
+  <h2 style="margin-top:8px">Sequence</h2>
+  <label for="sub_s">Sub length (s)<input id="sub_s" name="sub_s" type="number" step="any" min="1"></label>
+  <label for="num_subs">Number of subs<input id="num_subs" name="num_subs" type="number" min="1"></label>
+  <label for="gap_s"><span>Gap after each frame (s)<small>camera write time</small></span><input id="gap_s" name="gap_s" type="number" step="any" min="0"></label>
+  <label for="pre_delay_s">Delay before first frame (s)<input id="pre_delay_s" name="pre_delay_s" type="number" step="any" min="0"></label>
+  <h2>Dither</h2>
+  <label for="dither_every"><span>Dither every N frames<small>0 = off</small></span><input id="dither_every" name="dither_every" type="number" min="0"></label>
+  <label for="max_dither_px">Max offset from start (px)<input id="max_dither_px" name="max_dither_px" type="number" step="any" min="0"></label>
+  <label for="min_step_px">Min step (px)<input id="min_step_px" name="min_step_px" type="number" step="any" min="0"></label>
+  <label for="settle_s">Settle after dither (s)<input id="settle_s" name="settle_s" type="number" step="any" min="0"></label>
+  <h2>Focus during runs</h2>
+  <label for="refocus_pct"><span>Refocus when stars grow by (%)<small>0 = never (just a warning)</small></span><input id="refocus_pct" name="refocus_pct" type="number" step="any" min="0" max="100"></label>
+  <h2>Optics &amp; mount</h2>
+  <label for="focal_mm">Focal length (mm)<input id="focal_mm" name="focal_mm" type="number" step="any" min="1"></label>
+  <label for="pixel_um">Pixel size (µm)<input id="pixel_um" name="pixel_um" type="number" step="any" min="0.1"></label>
+  <label for="guide_rate">Guide rate (× sidereal)<input id="guide_rate" name="guide_rate" type="number" step="any" min="0"></label>
+  <label for="ra_plus_cal"><span>RA+ measured ("/s)<small>0 = use guide rate</small></span><input id="ra_plus_cal" name="ra_plus_cal" type="number" step="any" min="0"></label>
+  <label for="ra_minus_cal"><span>RA− measured ("/s)<small>0 = use guide rate</small></span><input id="ra_minus_cal" name="ra_minus_cal" type="number" step="any" min="0"></label>
+  <label for="sensor_width_px"><span>Sensor width (pixels)<small>full-size image width</small></span><input id="sensor_width_px" name="sensor_width_px" type="number" min="500"></label>
+  <label for="dec_drive"><span>DEC drive<small>how DEC dithers move</small></span><select id="dec_drive" name="dec_drive" onchange="showDecFields()">
+    <option value="none">None (RA-only dithers)</option><option value="st4">ST-4 port (mount guides DEC)</option><option value="stepper">Stepper motor on DEC</option></select></label>
+  <label for="dec_plus_cal" class="dec-st4"><span>DEC measured ("/s)<small>0 = use guide rate</small></span><input id="dec_plus_cal" name="dec_plus_cal" type="number" step="any" min="0"></label>
+  <label for="dec_arcsec_per_step" class="dec-stepper"><span>DEC per motor step (")<small>from tools/dec_calibrate.py</small></span><input id="dec_arcsec_per_step" name="dec_arcsec_per_step" type="number" step="any"></label>
+  <label for="dec_backlash_steps" class="dec-stepper"><span>DEC backlash (steps)<small>slack taken up on reversal</small></span><input id="dec_backlash_steps" name="dec_backlash_steps" type="number" min="0"></label>
+  <h2>Site &amp; alignment</h2>
+  <label for="site_lat"><span>Latitude (°)<small>north +</small></span><input id="site_lat" name="site_lat" type="number" step="any"></label>
+  <label for="site_lon"><span>Longitude (°)<small>east +, west −</small></span><input id="site_lon" name="site_lon" type="number" step="any"></label>
+  <label for="pa_exposure_s"><span>Alignment exposure (s)<small>ISO 1600–3200</small></span><input id="pa_exposure_s" name="pa_exposure_s" type="number" step="any" min="0.5"></label>
+  <div class="row"><button class="go" type="submit" id="bSave">Save settings</button></div>
+  </form>
+  <h2 style="margin-top:12px">Field WiFi</h2>
+  <p style="margin:4px 0;color:var(--mut);font-size:13px">Away from home, the rig makes its own WiFi about a minute after power-on.
+  Join it on the phone, then open http://<span class="hostName">this rig</span> (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>
+  <div class="grid">
+    <div><span>Now on</span><b id="netNow">–</b></div>
+    <div><span>Clock</span><b id="netClock">–</b></div>
+    <div><span>Field network</span><b id="netSsid">–</b></div>
+    <div><span>Password</span><b id="netPsk">–</b></div>
+  </div>
+</details></div>
+</div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function setTheme(t){if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  try{localStorage.setItem('rig-theme',t)}catch(e){}}
+$('theme').value=document.documentElement.dataset.theme||'auto';
+let st={},lastLog=-1;
+const wide=matchMedia('(min-width:900px)');
+// Wide screens: Mosaic and Camera stay open; Polar alignment and Settings (used less often) fold, and each
+// device remembers whether they were open.
+function fitLayout(){document.querySelectorAll('.tools details').forEach(d=>{
+  if(!d.classList.contains('fold')){if(wide.matches)d.open=true;return}
+  let o=null;try{o=localStorage.getItem('rig-open-'+d.id)}catch(e){}
+  if(o!==null)d.open=o==='1'})}
+wide.addEventListener('change',fitLayout);fitLayout();
+document.querySelectorAll('.tools details').forEach(d=>{
+  d.querySelector('summary').addEventListener('click',e=>{if(wide.matches&&!d.classList.contains('fold'))e.preventDefault()});
+  if(d.classList.contains('fold'))d.addEventListener('toggle',()=>{try{localStorage.setItem('rig-open-'+d.id,d.open?'1':'0')}catch(e){}})});
+function fmt(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;
+  return (h?h+'h ':'')+(h||m?m+'m ':'')+x+'s'}
+function say(t){$('msg').textContent=t||''}
+async function post(url,body){
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const t=await r.text();say(r.ok?'':t);if(r.ok)poll();return r.ok}catch(e){say('No connection to the rig');return false}}
+function cmd(c){
+  if(c==='stop'&&st.busy){if(!$('bStop').dataset.armed){$('bStop').dataset.armed=1;$('bStop').textContent='Tap again to stop';
+    setTimeout(()=>{delete $('bStop').dataset.armed;$('bStop').textContent='Stop'},3000);return}
+    delete $('bStop').dataset.armed;$('bStop').textContent='Stop'}
+  post('/cmd',{c})}
+let off=false;
+async function powerOff(){const b=$('bOff');
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to shut down';
+    setTimeout(()=>{if(!off){delete b.dataset.armed;b.textContent='Shut down the Pi'}},4000);return}
+  if(await post('/cmd',{c:'shutdown'})){off=true;b.disabled=true;b.textContent='Shutting down…';
+    say('Shutting down: unplug in about 20 s')}else{delete b.dataset.armed;b.textContent='Shut down the Pi'}}
+function pauseResume(){cmd(st.pause_requested?'resume':'pause')}
+async function pa(c){
+  try{const r=await fetch('/polar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c})});
+    if(!r.ok)$('paMsg').textContent=await r.text();poll()}catch(e){$('paMsg').textContent='No connection to the rig'}}
+async function fo(c,dir,size){
+  try{const r=await fetch('/focus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c,dir,size,count:1})});
+    if(!r.ok)$('foMsg').textContent=await r.text();poll()}catch(e){$('foMsg').textContent='No connection to the rig'}}
+function showFocus(F){
+  const l=F.last,b=F.best,busy=F.state!=='idle';
+  $('foSize').textContent=busy&&F.state!=='idle'&&!l?'Working…':l&&l.arcsec!=null?'Stars '+l.arcsec.toFixed(0)+'″':'–';
+  $('foBest').textContent=b?b.arcsec.toFixed(0)+'″'+(b.position!=null?' at '+b.position:''):'–';
+  $('foN').textContent=l?l.stars:'–';
+  $('foPos').textContent=F.position!=null?F.position+' fine steps':'not known yet';
+  $('foFile').textContent=l?l.file:'–';
+  const h=F.history||[],g=$('foGraph');
+  if(h.length){const lo=Math.min(...h),hi=Math.max(...h),sp=Math.max(hi-lo,1),n=Math.max(h.length-1,1);
+    const pts=h.map((v,i)=>(i/n*196+2).toFixed(1)+','+(56-(v-lo)/sp*50).toFixed(1)).join(' ');
+    const bi=h.indexOf(lo);
+    g.innerHTML='<polyline points="'+pts+'" fill="none" stroke="var(--hi)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'+
+      '<circle cx="'+(bi/n*196+2).toFixed(1)+'" cy="56" r="2.5" fill="var(--hi)"/>'}else g.innerHTML='';
+  if(F.crop){$('foStar').src=F.crop;$('foStar').hidden=false}
+  if(F.message)$('foMsg').textContent=F.message;
+  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.filter_test&&st.filter_test.state!=='idle');
+  document.querySelectorAll('.foMv').forEach(x=>x.disabled=busy||other);
+  $('foAuto').disabled=busy||other;$('foMeas').disabled=busy||other;$('foHome').disabled=busy||other;$('foStop').disabled=!busy}
+async function ft(c){
+  let body={c};
+  if(c==='start'){const offs=$('ftOff').value.split(/[ ,;]+/).filter(x=>x).map(Number);
+    if(offs.some(isNaN)){$('ftMsg').textContent='Positions: numbers separated by commas';return}
+    body={c,exposure:+$('ftExp').value,frames:+$('ftN').value,offsets:offs}}
+  try{const r=await fetch('/filtertest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)$('ftMsg').textContent=await r.text();poll()}catch(e){$('ftMsg').textContent='No connection to the rig'}}
+function showFilterTest(T){
+  const busy=T.state!=='idle',p=T.plan;
+  const names={moving:'Moving DEC',settling:'Settling',exposing:'Exposing',returning:'Moving DEC back'};
+  $('ftNow').textContent=busy?(names[T.state]||T.state):'Idle';
+  $('ftDone').textContent=p?T.done+' / '+T.total:'–';
+  $('ftOffNow').textContent=p?(T.offset_deg>0?'+':'')+T.offset_deg.toFixed(1)+'°':'–';
+  $('ftLeft').textContent=busy&&p?fmt((T.total-T.done)*(p.exposure+3)+Math.abs(T.offset_deg)*3600/0.865*0.008*1.5):'–';
+  $('ftFiles').textContent=(T.files||[]).map(f=>f.file+' ('+(f.again?'centre again':f.offset+'°')+')').join(' · ');
+  if(T.message)$('ftMsg').textContent=T.message;
+  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle');
+  $('ftStart').disabled=busy||other;$('ftStop').disabled=!busy;
+  ['ftExp','ftN','ftOff'].forEach(i=>$(i).disabled=busy)}
+function arcmin(v){return (v>0?'+':'')+v.toFixed(1)+'′'}
+function showPolar(p){
+  const e=p.error;
+  $('paTot').textContent=e?e.total_arcmin.toFixed(1)+'′ from the pole':(p.state==='capturing'?'Taking a frame…':'–');
+  $('paAlt').textContent=e?e.advice[0].replace('Altitude: ',''):'–';
+  $('paAz').textContent=e?e.advice[1].replace('Azimuth: ',''):'–';
+  $('paPts').textContent=p.points?p.points+(p.spread_deg?' / '+p.spread_deg+'°':''):'–';
+  $('paSolve').textContent=p.last_solve&&p.last_solve.matches?p.last_solve.matches+' stars, '+p.last_solve.seconds+' s':(p.live_frames?p.live_frames+' updates':'–');
+  if(p.message)$('paMsg').textContent=p.message;
+  if(!p.site_set)$('paMsg').textContent='Set your latitude and longitude in Settings first';
+  const busy=p.state==='capturing';
+  $('paStart').disabled=busy||p.state==='live'||st.busy;
+  $('paNext').disabled=busy||p.state==='live'||!p.points||st.busy;
+  $('paLive').disabled=busy||p.state!=='fitted'||st.busy;
+  $('paUpd').disabled=busy||p.state!=='fitted'||st.busy;
+  $('paStop').disabled=!(p.state==='live'||p.points)}
+let ptHold=0;function ptMsg(t,hold){if(!hold&&Date.now()<ptHold)return;$('ptMsg').textContent=t||'';if(hold)ptHold=Date.now()+6000}
+async function postMo(url,body){
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)ptMsg(await r.text(),1);poll();return r.ok}catch(e){ptMsg('No connection to the rig',1);return false}}
+function pt(c,index){return postMo('/point',{c,index})}
+function planCmd(c,id){return postMo('/plans',{c,id})}
+function delPlan(){const b=$('moDel'),id=$('moPlan').value;if(!id)return;
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Delete'},3000);return}
+  delete b.dataset.armed;b.textContent='Delete';planCmd('delete',id)}
+async function loadPlanFile(inp){const f=inp.files[0];inp.value='';if(!f)return;
+  try{const r=await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});
+    const j=await r.json().catch(()=>({}));
+    ptMsg(r.ok&&j.ok?'Loaded: '+j.received.map(x=>x.name).join(', ')+(j.warnings.length?'. '+j.warnings.join(' · '):''):(j.error||'Not a planner send file'),1);poll()}
+  catch(e){ptMsg('No connection to the rig',1)}}
+function hm(ra){const h=ra/15,m=Math.round((h%1)*60);return Math.floor(h)+(m===60?1:0)+'h '+String(m%60).padStart(2,'0')+'m'}
+function dms(d){return (d<0?'−':'+')+Math.abs(d).toFixed(1)+'°'}
+let moKey='';
+function showMosaic(){
+  const pl=st.plans||{plans:[]},a=pl.active,P=st.pointing||{},busy=st.busy||(st.polar&&['capturing','live'].includes(st.polar.state));
+  const ptBusy=['capturing','live'].includes(P.state);
+  const key=JSON.stringify([pl.plans,a&&a.id,a&&a.panels,P.target&&P.target.index,st.shooting,busy||ptBusy]);
+  if(key!==moKey){moKey=key;
+    $('moPlan').replaceChildren(...(pl.plans.length?pl.plans:[{id:'',name:'No plans yet'}]).map(p=>{const o=document.createElement('option');
+      o.value=p.id;o.textContent=p.id?p.name+' ('+p.done+'/'+p.panels+' done)':p.name;o.selected=a&&p.id===a.id;return o}));
+    $('moDel').disabled=!a;
+    const e=a&&a.exposure;$('moExp').textContent=a?(e?e.count+' × '+e.exposure+' s per panel':'No exposure in the plan: uses Settings'):'';
+    const want=e?e.count:null,tb=$('moPanels');tb.replaceChildren();
+    (a?a.panels:[]).forEach((x,i)=>{const tr=document.createElement('tr');
+      if(P.target&&P.target.plan_id===a.id&&P.target.index===i)tr.className='sel';
+      const shooting=st.shooting&&st.shooting.plan===a.id&&st.shooting.index===i&&st.busy;
+      tr.innerHTML='<td>'+(x.done?'<span class="ok">✓</span> ':'')+x.name.replace(/</g,'&lt;')+'<br><small style="color:var(--mut)">'+hm(x.ra)+' '+dms(x.dec)+' · '+x.frames+(want?'/'+want:'')+(shooting?' · shooting':'')+'</small></td>';
+      const g=document.createElement('button');g.textContent='Go to';g.disabled=busy||ptBusy;g.onclick=()=>pt('goto',i);
+      const s=document.createElement('button');s.textContent='Shoot';s.className='go';s.disabled=busy||ptBusy||(want&&x.frames>=want);s.onclick=()=>pt('shoot',i);
+      const t1=document.createElement('td'),t2=document.createElement('td');t1.style.width='22%';t2.style.width='22%';t1.append(g);t2.append(s);tr.append(t1,t2);tb.append(tr)})}
+  const r=P.result,t=P.target;
+  $('ptSep').textContent=P.state==='capturing'?'Taking a frame…':r?(r.on_target?'On target: ':r.sep_deg.toFixed(1)+'° from ')+t.name:'–';
+  $('ptRa').textContent=r?r.advice[0].replace('RA: ',''):'–';
+  $('ptDec').textContent=r?r.advice[1].replace('DEC: ',''):'–';
+  $('ptAt').textContent=P.solve?hm(P.solve.ra)+' '+dms(P.solve.dec):'–';
+  $('ptSolve').textContent=P.solve&&P.solve.matches?P.solve.matches+' stars, '+P.solve.seconds+' s':(P.frames?P.frames+' frames':'–');
+  $('ptAng').textContent=r&&r.camera_angle!=null?(r.angle_warning?'⚠ ':'')+r.camera_angle.toFixed(0)+'°'+(r.plan_angle!=null?' (plan '+r.plan_angle.toFixed(0)+'°)':''):'–';
+  if(P.message)ptMsg(P.message);
+  $('ptUpd').disabled=!t||busy||ptBusy;$('ptLive').disabled=!t||busy||ptBusy;$('ptStop').disabled=P.state!=='live'}
+function opt(v,t,sel){const o=document.createElement('option');o.value=v;o.textContent=t;o.selected=sel;return o}
+let camBusy=false;
+async function loadCamera(){
+  try{const c=await (await fetch('/camera')).json();
+    if(!c.connected){$('camWarn').replaceChildren();$('camInfo').replaceChildren();$('camSet').replaceChildren();
+      $('camMsg').textContent=c.error||'Camera not connected: switch it on and check the USB cable';return}
+    $('camMsg').textContent='';
+    $('camWarn').replaceChildren(...(c.warnings||[]).map(w=>{const d=document.createElement('div');d.className='warn';d.textContent=w;return d}));
+    $('camInfo').replaceChildren(...Object.values(c.info).map(i=>{const d=document.createElement('div');
+      d.innerHTML='<span></span><b></b>';d.firstChild.textContent=i.label;d.lastChild.textContent=i.value??'–';return d}));
+    const isoChoices=(c.settable.iso||{}).choices||[];
+    for(const k of ['image_iso','pa_iso']){const cur=(c.iso_prefs||{})[k]||'';
+      $(k).replaceChildren(opt('',"Camera's own",cur===''),...isoChoices.filter(x=>x!=='Auto').map(x=>opt(x,x,x===cur)))}
+    const fChoices=((c.settable.aperture||{}).choices||[]).filter(x=>/^[0-9.]+$/.test(x));
+    for(const k of ['image_aperture','pa_aperture']){const cur=(c.iso_prefs||{})[k]||'';
+      $(k).replaceChildren(opt('',"Camera's own",cur===''),...fChoices.map(x=>opt(x,'f/'+x,x===cur)))}
+    const fmtChoices=((c.settable.imageformat||{}).choices||[]).filter(x=>/^RAW \+ .*JPEG/.test(x));
+    for(const k of ['image_format','pa_format']){const cur=(c.iso_prefs||{})[k]||'';
+      $(k).replaceChildren(opt('',"Camera's own",cur===''),...fmtChoices.map(x=>opt(x,x,x===cur)))}
+    $('camSet').replaceChildren(...Object.entries(c.settable).filter(([k])=>k!=='iso').map(([k,w])=>{
+      const l=document.createElement('label');l.htmlFor='cam_'+k;l.textContent=w.label;
+      const s=document.createElement('select');s.id='cam_'+k;s.disabled=w.readonly||camBusy;
+      (w.choices.length?w.choices:[w.value]).forEach(ch=>s.append(opt(ch,ch,ch===w.value)));
+      s.onchange=()=>setCam(k,s.value);l.append(s);return l}));
+    const cur=document.createElement('label');cur.htmlFor='cam_iso_now';cur.textContent='ISO on the camera now';
+    const b=document.createElement('b');b.id='cam_iso_now';b.textContent=(c.settable.iso||{}).value||'–';cur.append(b);$('camSet').prepend(cur);
+  }catch(e){$('camMsg').textContent='No connection to the rig'}}
+async function setCam(name,value){
+  try{const r=await fetch('/camera',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,value})});
+    const m=r.ok?'Saved on the camera':await r.text();await loadCamera();$('camMsg').textContent=m}catch(e){$('camMsg').textContent='No connection to the rig'}}
+async function setIso(sel){
+  try{const r=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[sel.id]:sel.value})});
+    const what=sel.id.endsWith('iso')?'ISO':sel.id.endsWith('format')?'format':'aperture',when=sel.id.startsWith('pa_')?'for alignment and pointing frames':'when a run starts';
+    $('camMsg').textContent=r.ok?(sel.value?(what==='ISO'?'ISO '+sel.value:what==='format'?sel.value:'f/'+sel.value)+' will be used '+when:'The camera\'s own '+what+' will be used '+when):await r.text()}
+  catch(e){$('camMsg').textContent='No connection to the rig'}}
+function showDecFields(){const d=$('dec_drive').value;
+  for(const el of document.querySelectorAll('.dec-st4'))el.hidden=d!=='st4';
+  for(const el of document.querySelectorAll('.dec-stepper'))el.hidden=d!=='stepper'}
+async function loadSettings(){
+  try{const s=await (await fetch('/settings')).json();
+    for(const k in s){const el=$(k);if(el)el.value=s[k]}
+    showDecFields();$('cFt').hidden=s.dec_drive!=='stepper'}catch(e){}}
+async function save(){
+  const body={};for(const el of $('f').elements){if(el.name)body[el.name]=el.tagName==='SELECT'?el.value:parseFloat(el.value)}
+  if(await post('/settings',body)){say('Settings saved');loadSettings()}}
+async function poll(){
+  try{st=await (await fetch('/status')).json()}catch(e){$('state').textContent=off?'Shut down: safe to unplug in about 20 s':'No connection to the rig';$('chipState').textContent=off?'Shut down':'Offline';$('chipBatt').textContent='';$('chip').classList.remove('busy');return}
+  $('sim').hidden=!st.simulation;
+  const pol=(st.polar||{}).state,poi=(st.pointing||{}).state;
+  const act=st.busy?(st.state+(st.total?' '+st.frame+'/'+st.total:'')):pol==='capturing'||pol==='live'?'Polar alignment':
+    poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':st.state;
+  $('chipState').textContent=act;$('chipBatt').textContent=st.camera&&st.camera.batterylevel?' · camera '+st.camera.batterylevel:'';
+  $('chip').classList.toggle('busy',!!(st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')));
+  $('state').textContent=st.state+(st.pause_requested&&st.busy?' (pausing after this frame)':'')+(st.error?': '+st.error:'');
+  $('frame').textContent=st.busy||st.frame?st.frame+' / '+st.total:'–';
+  $('rem').textContent=st.busy?'≈ '+fmt(st.remaining_s):'–';
+  $('off').textContent=st.offset_px[0].toFixed(1)+', '+st.offset_px[1].toFixed(1)+' px';
+  $('dith').textContent=st.dithers;
+  $('batt').textContent=st.camera.batterylevel??'–';
+  $('shots').textContent=st.camera.availableshots??'–';
+  const ff=st.frame_focus||{};
+  $('ffSize').textContent=ff.last?ff.last.arcsec.toFixed(0)+'″ ('+ff.last.stars+' stars'+(ff.last.usable===false?', too few: not used':'')+')':'–';
+  $('ffChg').textContent=st.state==='Refocusing'?'refocusing…':ff.change_pct!=null?(ff.change_pct>0?'+':'')+ff.change_pct+'%'+(ff.change_pct>15?' ⚠':''):(ff.history&&ff.history.length?'measuring…':'–');
+  if(ff.refocused&&st.state!=='Refocusing')$('ffChg').textContent+=' · refocused '+ff.refocused+'×';
+  $('ffChg').style.color=ff.change_pct>15?'var(--danger)':'';
+  $('bar').style.width=(st.total?100*st.frame/st.total:0)+'%';
+  $('bStart').disabled=st.busy||!!(st.filter_test&&st.filter_test.state!=='idle');$('bStop').disabled=!st.busy;
+  $('bPause').disabled=!st.busy;$('bPause').textContent=st.pause_requested?'Resume':'Pause';
+  $('bSave').disabled=st.busy;
+  if(!off)$('bOff').disabled=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle');
+  if(st.polar)showPolar(st.polar);
+  if(st.focus)showFocus(st.focus);
+  if(st.filter_test)showFilterTest(st.filter_test);
+  const nb=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle');
+  if(nb!==camBusy){camBusy=nb;document.querySelectorAll('#camSet select,#image_iso,#pa_iso,#image_aperture,#pa_aperture,#image_format,#pa_format').forEach(e=>e.disabled=nb)}
+  showMosaic();
+  if(st.log_seq!==lastLog){lastLog=st.log_seq;const l=$('log');l.textContent=st.log.join('\n');l.scrollTop=l.scrollHeight}}
+async function sendTime(){
+  try{const r=await (await fetch('/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ms:Date.now()})})).json();
+    $('netClock').textContent=r.changed?'set from this phone':(r.reason==='synced from the internet'?'internet time':(r.reason==='already right'?'right':r.reason||'–'))}catch(e){}}
+async function loadNetwork(){
+  try{const n=await (await fetch('/network')).json(),f=n.field_wifi||{};
+    $('netNow').textContent=n.hotspot?'its own WiFi ('+(f.ssid||'hotspot')+')':(n.connection||'–');
+    $('netSsid').textContent=f.ssid||'not set up';$('netPsk').textContent=f.password||'–'}catch(e){}}
+for(const el of document.querySelectorAll('.hostName'))el.textContent=location.host||'this rig';
+sendTime();loadNetwork();loadSettings();poll();setInterval(poll,1000);setInterval(sendTime,600000);
+</script></body></html>

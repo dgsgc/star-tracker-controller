@@ -1,0 +1,12 @@
+[Unit]
+Description=Tracker Pilot field WiFi: start its own network when no known WiFi is found
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh __APP__/system/hotspot.sh
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

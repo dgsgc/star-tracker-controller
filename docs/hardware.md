@@ -1,0 +1,64 @@
+# Hardware
+
+Everything runs from the Pi; there are no buttons or lights. Pin numbers are the Pi's physical header pins;
+GPIO numbers are BCM.
+
+## Parts
+| Part | Notes | About |
+|---|---|---|
+| Raspberry Pi Zero 2 W | or a Pi 3, 4 or 5 | £15–60 |
+| microSD card, 16 GB or more | | £5 |
+| 5 V supply, 2.5 A | USB power bank, or a 12 V to 5 V converter if you run everything from 12 V | £5–15 |
+| PC817 optocouplers | **2** for RA only, **4** with DEC on ST-4 | £1 |
+| 330 Ω resistors | one per optocoupler | – |
+| ST-4 lead (6P6C / RJ12, all six wires) | cut one end off, or use a socket | £3 |
+| USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
+| Small box, wire, heatshrink | keep the optos' legs insulated | – |
+
+Optional DEC stepper (trackers with a manual DEC axis): a 28BYJ-48 5 V motor on a ULN2003 board, a GT2 belt and
+pulleys on the DEC slow-motion, and a bracket you make to suit your mount.
+
+## ST-4 through optocouplers
+Each guide line is pulled to the mount's common through one optocoupler, so the Pi and the mount share nothing
+electrically. Build one channel per line:
+
+```
+Pi GPIO ──330 Ω──▶ PC817 pin 1 (anode)        PC817 pin 4 (collector) ──▶ ST-4 guide line (RA+, RA−, …)
+Pi GND  ─────────▶ PC817 pin 2 (cathode)      PC817 pin 3 (emitter)   ──▶ ST-4 common (pin 2)
+```
+
+| Line | Pi pin (GPIO) | Pi ground | ST-4 pin (standard) |
+|---|---|---|---|
+| RA+ | 11 (GPIO17) | 9 | 3 |
+| RA− | 13 (GPIO27) | 14 | 6 |
+| DEC+ (ST-4 DEC drive only) | 15 (GPIO22) | 20 | 4 |
+| DEC− (ST-4 DEC drive only) | 29 (GPIO5) | 30 | 5 |
+| Common | – | – | 2 (all emitters) |
+
+The dot or notch on the PC817 marks pin 1. The software holds every output low with the Pi's own pull-downs, at
+start, after every pulse and when it stops.
+
+**Check before connecting:** ST-4 pin numbering differs between drawings and cables (and the view from the plug
+side is mirrored). With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
+line and common. If a dither moves the stars the wrong way, swap that axis's two wires.
+
+## DEC stepper (optional)
+| ULN2003 | Pi pin (GPIO) |
+|---|---|
+| IN1 | 16 (GPIO23) |
+| IN2 | 18 (GPIO24) |
+| IN3 | 22 (GPIO25) |
+| IN4 | 32 (GPIO12) |
+| + / − | 5 V from the Pi's supply (pin 2) / ground (pin 25) |
+
+The coils are switched off between moves, so the motor doesn't warm or vibrate the rig while exposing. Measure the
+scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then enter them in Settings.
+
+## Camera
+- Canon EOS with a USB port, mode dial on **B**, lens switch on **MF**.
+- Turn off the camera's auto power-off, and use a mains or 12 V dummy battery for long nights.
+- Long-exposure noise reduction is the camera's own setting; leave it off unless you want its extra dark frames.
+
+## Power
+A power bank or a 5 V converter for the Pi is enough. If the Pi resets when the stepper moves, its supply sags:
+use a stronger supply, shorter thicker wires, or a capacitor (470 µF) across 5 V and ground near the Pi.

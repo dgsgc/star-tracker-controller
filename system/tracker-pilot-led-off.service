@@ -1,0 +1,9 @@
+[Unit]
+Description=Switch off the Pi's green activity LED (no stray light at the telescope)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo none > /sys/class/leds/ACT/trigger; echo 0 > /sys/class/leds/ACT/brightness'
+
+[Install]
+WantedBy=multi-user.target
