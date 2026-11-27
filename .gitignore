@@ -8,3 +8,4 @@ plans.json
 *.csv
 .DS_Store
 *.kicad_prl
+!hardware/**/fab/*.csv
