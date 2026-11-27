@@ -4,6 +4,8 @@ A Raspberry Pi controller for star trackers with an ST-4 guide port, run from yo
 pictures, dithers between them, plate-solves for polar alignment and points you at each panel of a mosaic, with
 no laptop at the mount.
 
+**Project page:** https://dgsgc.github.io/tracker-pilot/ (screenshots and an overview)
+
 - **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
   SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
 - **Cameras:** Canon EOS over USB (developed on an EOS 60D). Other makes are not supported yet.
