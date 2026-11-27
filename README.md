@@ -81,6 +81,10 @@ USB.
 ## Install
 Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 
+[![A complete rig](docs/setup.svg)](docs/hardware.md)
+
+Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · Checklist for each night: [docs/checklist.svg](docs/checklist.svg)
+
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your home WiFi and SSH.
 2. Start the Pi on your home WiFi, SSH in and run:

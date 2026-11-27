@@ -1,5 +1,7 @@
 # Hardware
 
+![A complete rig: tracker, camera, Pi, power and phone](setup.svg)
+
 Everything runs from the Pi; there are no buttons or lights. Pin numbers are the Pi's physical header pins;
 GPIO numbers are BCM.
 
@@ -19,6 +21,8 @@ Optional DEC stepper (trackers with a manual DEC axis): a 28BYJ-48 5 V motor on 
 pulleys on the DEC slow-motion, and a bracket you make to suit your mount.
 
 ## ST-4 through optocouplers
+![Wiring: Pi header pins through 330 Ω resistors and PC817 optocouplers to the ST-4 plug](wiring.svg)
+
 Each guide line is pulled to the mount's common through one optocoupler, so the Pi and the mount share nothing
 electrically. Build one channel per line:
 
@@ -38,8 +42,11 @@ Pi GND  ─────────▶ PC817 pin 2 (cathode)      PC817 pin 3 (e
 The dot or notch on the PC817 marks pin 1. The software holds every output low with the Pi's own pull-downs, at
 start, after every pulse and when it stops.
 
-**Check before connecting:** ST-4 pin numbering differs between drawings and cables (and the view from the plug
-side is mirrored). With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
+**Finding the pins on the plug:** whichever way you hold it, the unused pin 1 and common (pin 2) sit together at one
+end and RA− (pin 6) at the other. Plug contacts counted left to right run opposite to the standard pin numbers, and
+the view from the other side is mirrored; don't go by wire colours either, as flat leads reverse them.
+
+**Check before connecting:** ST-4 pin numbering differs between drawings and cables. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
 line and common. If a dither moves the stars the wrong way, swap that axis's two wires.
 
 ## DEC stepper (optional)
@@ -53,6 +60,9 @@ line and common. If a dither moves the stars the wrong way, swap that axis's two
 
 The coils are switched off between moves, so the motor doesn't warm or vibrate the rig while exposing. Measure the
 scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then enter them in Settings.
+
+## Before each night
+![Checklist for the camera and the tracker](checklist.svg)
 
 ## Camera
 - Canon EOS with a USB port, mode dial on **B**, lens switch on **MF**.
