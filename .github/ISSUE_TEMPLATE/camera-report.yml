@@ -1,0 +1,57 @@
+name: Camera report
+description: Paste the camera check's output so others know whether your camera works
+title: "Camera report: "
+labels: ["camera report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Run the two-minute camera check first (indoors, lens cap on, no tracker needed):
+        ```
+        sudo systemctl stop tracker-pilot
+        ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
+        sudo systemctl start tracker-pilot
+        ```
+        Cameras other than Canon EOS get a read-only check (no exposure). That's still very useful.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera model
+      placeholder: e.g. Canon EOS 600D, Nikon D7200, Sony a6400
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Camera firmware version
+      description: Shown in the check's report, or in the camera's menu
+  - type: dropdown
+    id: pi
+    attributes:
+      label: Raspberry Pi
+      options: ["Pi Zero 2 W", "Pi 3", "Pi 4", "Pi 5", "Other"]
+    validations:
+      required: true
+  - type: input
+    id: lens
+    attributes:
+      label: Lens
+      placeholder: e.g. EF 50 mm f/1.8 STM
+  - type: dropdown
+    id: focus
+    attributes:
+      label: Did the lens move during the focus step?
+      options: ["Yes", "No", "Didn't watch", "Check skipped it"]
+  - type: textarea
+    id: report
+    attributes:
+      label: Camera check output
+      description: Everything between "paste from here" and "to here"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: e.g. the mode dial has no B, an error you saw, or how it went on a real night

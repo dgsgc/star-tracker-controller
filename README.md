@@ -41,17 +41,16 @@ Settings › Optics & mount › **DEC drive**:
 | Stepper motor | trackers with a manual DEC axis, with a small motor and belt on its slow-motion | RA and DEC; also runs the narrowband Filter test |
 
 ## Cameras
-Canon EOS bodies from about 2008 on (DIGIC 4 and later: 60D, 550D/600D/700D, 6D, 7D and so on) that libgphoto2
-lists with image capture, and that have **B on the mode dial**, should work over USB. They share the controls
-Tracker Pilot uses: the EOS remote release for Bulb, the mode dial reading, saving to the card and, with an STM
-lens, the focus drive.
+Canon EOS bodies from about 2008 on with **B on the mode dial** (50D–90D, 7D, 5D Mark II on, 6D, and mirrorless
+with B, such as the R5, R6 and R7) should work over USB. They share the controls Tracker Pilot uses: the EOS
+remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
 
-- **Tested:** EOS 60D.
+- **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
+  the M series and some R bodies): not supported yet; a small change to the Canon module is planned.
 - **Older EOS** (350D/400D era) don't have the same remote release.
-- **Some mirrorless EOS** (M series, some R bodies) have no B on the dial (Bulb is a shutter speed in M); they need
-  a small change.
-- **Nikon, Sony and others** are supported by libgphoto2 too, but Bulb works differently on each, so they need
-  their own camera code. Contributions welcome.
+- **Nikon, Sony, Olympus/OM, Panasonic and Pentax:** libgphoto2 offers Bulb over USB on many bodies, each in its
+  own way, so each make needs its own camera module. Fujifilm needs more. Details:
+  [docs/cameras.md](docs/cameras.md).
 
 **Check your camera** in about two minutes, indoors with the lens cap on:
 ```sh
@@ -59,8 +58,19 @@ sudo systemctl stop tracker-pilot
 ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
 sudo systemctl start tracker-pilot
 ```
-It takes one 2 s exposure, reads the settings, nudges the focus and prints PASS or FAIL for each. Please paste its
-report into an issue, whether it passes or not, so the list of tested cameras grows.
+On a Canon EOS it takes one 2 s exposure, reads the settings, nudges the focus and prints PASS or FAIL for
+each. Other makes get a
+read-only check (no exposure) that shows whether the body offers Bulb over USB. Please post the report with the
+[Camera report](https://github.com/dgsgc/tracker-pilot/issues/new?template=camera-report.yml) form, whether it
+passes or not.
+
+### Tested cameras
+| Camera | Result | Notes |
+|---|---|---|
+| Canon EOS 60D | Works | Bulb, settings, card, JPEG to the Pi, focus with the EF 50 mm f/1.8 STM. Firmware 1.1.0 |
+
+Works: everything passed. Partly: imaging works, something else doesn't (focus, a setting). Doesn't: no Bulb over
+USB.
 
 ## Install
 Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
@@ -103,9 +113,9 @@ venv/bin/python -m unittest discover -s tests -t .
 About 105 tests with fake hardware; a few take a few seconds each.
 
 ## Status
-First public release, built from a working personal rig (Star Adventurer, EOS 60D, DEC stepper). The ST-4 DEC
-drive, the installer and the camera check are new in this release and have been tested in simulation only so far: reports from
-other mounts and cameras are very welcome (open an issue).
+First public release, built from a working personal rig (Star Adventurer, EOS 60D, DEC stepper). The camera check
+has been run on the 60D. The ST-4 DEC drive and the installer are new in this release and have been tested in
+simulation only so far: reports from other mounts and cameras are very welcome (open an issue).
 
 ## Licence
 MIT. cedar-solve is Apache 2.0 and is installed separately by the installer. The wide-field database in `data/`

@@ -5,9 +5,12 @@ Before:  camera on, mode dial on B, lens switch on MF, USB lead in the Pi's data
          sudo systemctl stop tracker-pilot          (Tracker Pilot itself must let go of the camera)
 Run:     ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
 After:   sudo systemctl start tracker-pilot
+Add --survey to only read the camera's controls (no exposure), as it does for makes other than Canon.
 
-It takes one 2 s Bulb exposure (saved to the card; nothing is ever deleted) and, if the camera has live view,
-nudges the focus one small step each way. Every check prints PASS, FAIL or SKIP, and the report at the end is ready
+Canon EOS: it takes one 2 s Bulb exposure (saved to the card; nothing is ever deleted) and, if the camera has live
+view, nudges the focus one small step each way.
+Other makes: it only reads the camera's controls (no exposure, nothing changed) and reports whether it offers Bulb
+over USB, which is what's needed to add support for that make. Every check prints PASS, FAIL or SKIP, and the report at the end is ready
 to paste into a GitHub issue, so others know which cameras work.
 """
 import io
@@ -27,15 +30,81 @@ def check(name, status, detail=""):
     print(f"  {status:<4}  {name}{': ' + detail if detail else ''}", flush=True)
 
 
-def report(model, versions):
+def report(model, versions, verdict=None):
     worst = "FAIL" if any(s == "FAIL" for _, s, _ in results) else "PASS"
+    outcome = verdict or ("works" if worst == "PASS" else "problems found")
     print("\n----- paste from here into an issue -----")
-    print(f"Camera check: {model or 'camera not found'}  ->  {'works' if worst == 'PASS' else 'problems found'}")
+    print(f"Camera check: {model or 'camera not found'}  ->  {outcome}")
     print(f"System: {versions}")
     for name, status, detail in results:
         print(f"- {status} {name}{': ' + detail if detail else ''}")
     print("----- to here -----")
-    return 0 if worst == "PASS" else 1
+    return 0 if worst == "PASS" and not verdict else 1
+
+
+SURVEY = ("bulb", "shutterspeed", "shutterspeed2", "exposuretime", "autoexposuremode", "expprogram",
+          "exposureprogram", "capturetarget", "eosremoterelease", "manualfocusdrive", "manualfocus", "iso",
+          "imageformat", "imagequality", "batterylevel", "viewfinder", "liveviewsize")
+
+
+def survey(gp):
+    """Read-only look at any camera's controls. Returns (model, firmware, manufacturer, {name: (value, choices)})."""
+    cam = gp.Camera()
+    cam.init()
+    try:
+        summary = str(cam.get_summary())
+        def line(key):
+            return next((ln.split(":", 1)[1].strip() for ln in summary.splitlines()
+                         if ln.strip().startswith(key + ":")), None)
+        cfg = cam.get_config()
+        found = {}
+        for name in SURVEY:
+            try:
+                w = cfg.get_child_by_name(name)
+            except gp.GPhoto2Error:
+                continue
+            choices = []
+            if w.get_type() in (gp.GP_WIDGET_RADIO, gp.GP_WIDGET_MENU):
+                choices = [w.get_choice(i) for i in range(w.count_choices())]
+            try:
+                value = w.get_value()
+            except gp.GPhoto2Error:
+                value = None
+            found[name] = (value, choices)
+        return line("Model"), line("Version"), line("Manufacturer"), found
+    finally:
+        cam.exit()
+
+
+def other_make(model, maker, found):
+    """Report for a camera that isn't driven like a Canon EOS: what it offers for Bulb over USB."""
+    if "eosremoterelease" not in found:
+        print("  This isn't a Canon EOS with the EOS remote release, so Tracker Pilot can't drive it yet.")
+    print("  Reading its controls only (no exposure, nothing changed):")
+    bulb_speeds = {k: [c for c in ch if "bulb" in str(c).lower() or str(c).lower() in ("b", "time")]
+                   for k, (_, ch) in found.items() if k in ("shutterspeed", "shutterspeed2", "exposuretime")}
+    canon = "eosremoterelease" in found
+    has_toggle = "bulb" in found or canon
+    how = "Canon EOS remote release ('eosremoterelease')" if canon else "the 'bulb' control"
+    if has_toggle:
+        check("Bulb control over USB", "PASS", f"{how}: the camera library can open and close the shutter")
+    else:
+        check("Bulb control over USB", "FAIL", "no 'bulb' or EOS remote release: this body probably can't do Bulb "
+              "over USB")
+    speeds = {k: v for k, v in bulb_speeds.items() if v}
+    check("Bulb as a shutter speed", "PASS" if speeds else "SKIP",
+          "; ".join(f"{k}: {', '.join(map(str, v))}" for k, v in speeds.items()) or "none listed")
+    for name in ("autoexposuremode", "expprogram", "exposureprogram", "capturetarget", "manualfocusdrive",
+                 "manualfocus", "iso", "imageformat", "imagequality", "viewfinder"):
+        if name in found:
+            value, choices = found[name]
+            more = f" (choices: {', '.join(map(str, choices[:12]))}{', ...' if len(choices) > 12 else ''})" if choices else ""
+            check(f"control '{name}'", "INFO", f"now {value}{more}")
+    verdict = ("Canon EOS: run the check without --survey for the full test" if canon else
+               "looks possible: Bulb is offered over USB, so a camera module for this make could be written"
+               if has_toggle else "Bulb over USB not offered")
+    print(f"\n  Verdict: {verdict}")
+    return verdict
 
 
 def main():
@@ -60,6 +129,18 @@ def main():
         return report(model, versions)
 
     from rig.camera import Camera, CameraError, config_warnings
+    try:
+        model, firmware, maker, found = survey(gp)
+    except Exception as e:
+        check("connect over USB", "FAIL", f"{e}. Is it on, on the Pi's data port, and not asleep?")
+        return report(model, versions)
+    if firmware:
+        versions += f", camera firmware {firmware}"
+    print(f"  Camera: {model or 'unknown model'}" + (f" ({maker})" if maker else ""))
+    if "eosremoterelease" not in found or "--survey" in sys.argv:
+        check("connect over USB", "PASS")
+        verdict = other_make(model, maker, found)
+        return report(model, versions, verdict)
     cam = Camera()
 
     # ---- connection and the remote release ----
@@ -79,16 +160,6 @@ def main():
         check("connect over USB", "FAIL", str(e))
         return report(model, versions)
 
-    try:
-        summary = str(cam._cam.get_summary())
-        model = next((ln.split(":", 1)[1].strip() for ln in summary.splitlines() if ln.startswith("Model:")), None)
-        firmware = next((ln.split(":", 1)[1].strip() for ln in summary.splitlines()
-                         if ln.lower().startswith("device version:")), None)
-        if firmware:
-            versions += f", camera firmware {firmware}"
-    except Exception:
-        pass
-    print(f"  Camera: {model or 'unknown model'}")
     check("remote shutter (eosremoterelease)", "PASS", f"press {cam._press!r}, release {' + '.join(cam._release)}")
 
     try:
@@ -111,6 +182,9 @@ def main():
         check("mode dial reads B", "FAIL", "the camera doesn't report its mode dial (autoexposuremode)")
     elif mode == "Bulb":
         check("mode dial reads B", "PASS")
+    elif mode == "Manual" and "bulb" in [str(c).lower() for c in found.get("shutterspeed", (None, []))[1]]:
+        check("mode dial reads B", "FAIL", "this body has Bulb as a shutter speed in M, not B on the dial: "
+              "not supported yet (planned)")
     else:
         check("mode dial reads B", "FAIL", f"it reads {mode}: turn the dial to B and run the check again "
               "(cameras with no B on the dial aren't supported yet)")
@@ -146,6 +220,8 @@ def main():
                 w, h = Image.open(io.BytesIO(data)).size
                 check("JPEG copied to the Pi (for plate solving)", "PASS",
                       f"{w} x {h}, {len(data) // 1024} KB in {dt:.1f} s")
+                if "large" in str(values.get("imageformat", "")).lower():
+                    print(f"  Tip: enter {w} as 'Sensor width (pixels)' in Settings (the full-size JPEG's width)")
             else:
                 check("Bulb exposure over USB", "FAIL", exp.error or "no new files")
         except Exception as e:
