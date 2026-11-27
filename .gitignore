@@ -7,3 +7,4 @@ settings.json
 plans.json
 *.csv
 .DS_Store
+*.kicad_prl
