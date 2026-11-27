@@ -3,7 +3,9 @@ the same controls, and the names that differ between bodies and gphoto2 versions
 choice lists.
 
 What the tests on the 60D taught, built in here:
-  - Bulb needs the mode dial on B; it can't be set over USB.
+  - Bulb needs the mode dial on B; it can't be set over USB. Bodies with no B on the dial (most Rebels, the 77D,
+    the M series, some R bodies) have Bulb as a shutter speed in M instead: with the dial on M, the rig sets the
+    shutter speed to "bulb" itself before each exposure.
   - Command names differ between gphoto2 versions ("Press Full MF" on the Mac's 2.5.32, only "Press Full"
     on the Pi's 2.5.28), so names are picked from the camera's own choice list.
   - On the 60D "Release Full" alone did not close the shutter; "Release Half" does. We send both.
@@ -72,12 +74,23 @@ INFO = {
 }
 
 
-def config_warnings(values: dict) -> list:
-    """Things set on the camera that would stop the rig working, in plain words."""
+MANUAL_MODES = ("Manual", "M")
+
+
+def bulb_in_m(shutter_choices) -> bool:
+    """True if the camera offers Bulb as a shutter speed (so M works where there's no B on the dial)."""
+    return any(str(c).lower() == "bulb" for c in (shutter_choices or []))
+
+
+def config_warnings(values: dict, bulb_choice: bool = False) -> list:
+    """Things set on the camera that would stop the rig working, in plain words.
+    bulb_choice: the camera offers Bulb as a shutter speed, so M is fine as well as B."""
     w = []
     mode = values.get("autoexposuremode")
-    if mode and mode != "Bulb":
-        w.append(f"Mode dial is on {mode}: turn it to B")
+    if mode in MANUAL_MODES and not bulb_choice:
+        w.append(f"Mode dial is on {mode}, and this camera has no Bulb in M: turn it to B")
+    elif mode and mode != "Bulb" and mode not in MANUAL_MODES:
+        w.append(f"Mode dial is on {mode}: turn it to B (or to M on cameras with no B on the dial)")
     fmt = values.get("imageformat")
     if fmt and not (fmt.lower().startswith("raw") and "jpeg" in fmt.lower()):
         w.append(f"Image format is {fmt}: the rig needs RAW + a JPEG (it picks the JPEG size itself)")
@@ -193,7 +206,12 @@ class Camera:
                                       "readonly": bool(w.get_readonly()) or not choices}
                 else:
                     info[name] = {"label": label, "value": value}
-        return {"settable": settable, "info": info, "warnings": config_warnings(values)}
+            try:
+                ss = cfg.get_child_by_name("shutterspeed")
+                bulb_choice = bulb_in_m([ss.get_choice(i) for i in range(ss.count_choices())])
+            except gp.GPhoto2Error:
+                bulb_choice = False
+        return {"settable": settable, "info": info, "warnings": config_warnings(values, bulb_choice)}
 
     def set_setting(self, name: str, value: str) -> str:
         """Change one of SETTABLE to one of the camera's own choices. Returns the value now set."""
@@ -305,8 +323,13 @@ class Camera:
                     pass
                 time.sleep(0.5)
             mode = self._widget("autoexposuremode")[1].get_value()
-            if mode != "Bulb":
-                exp.error = f"mode dial is on {mode}, not B"
+            if mode in MANUAL_MODES:
+                err = self._bulb_shutter_speed()
+                if err:
+                    exp.error = err
+                    return exp
+            elif mode != "Bulb":
+                exp.error = f"mode dial is on {mode}, not B (or M on cameras with no B on the dial)"
                 return exp
             self._drain_events(Exposure(requested_s=0), 50)   # drop file events left from earlier shots
             self._set("eosremoterelease", self._press)
@@ -334,6 +357,21 @@ class Camera:
             if not exp.ok:
                 exp.error = "camera reported no new JPEG after the exposure"
             return exp
+
+    def _bulb_shutter_speed(self) -> str | None:
+        """Dial on M: set the shutter speed to Bulb (caller holds the lock). Returns an error, or None."""
+        try:
+            cfg, w = self._widget("shutterspeed")
+        except self.gp.GPhoto2Error:
+            return "mode dial is on M and the camera has no shutter speed setting: turn it to B"
+        choices = [w.get_choice(i) for i in range(w.count_choices())]
+        pick = next((c for c in choices if str(c).lower() == "bulb"), None)
+        if pick is None:
+            return "mode dial is on M but this camera has no Bulb shutter speed there: turn it to B"
+        if w.get_value() != pick:
+            w.set_value(pick)
+            self._apply(cfg)
+        return None
 
     def _drain_events(self, exp: Exposure, timeout_ms: int):
         gp = self.gp

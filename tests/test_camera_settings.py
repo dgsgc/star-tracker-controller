@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from rig import app as rigapp
-from rig.camera import config_warnings
+from rig.camera import bulb_in_m, config_warnings
 
 
 def wait_for(cond, timeout=20.0):
@@ -34,6 +34,15 @@ class WarningTests(unittest.TestCase):
         self.assertIn("turn it to B", w[0])
         self.assertIn("RAW + a JPEG", w[1])
         self.assertIn("Single", w[2])
+
+    def test_m_is_fine_on_cameras_with_bulb_in_m(self):
+        good = {"imageformat": "RAW + Large Fine JPEG", "drivemode": "Single"}
+        self.assertEqual(config_warnings({**good, "autoexposuremode": "Manual"}, bulb_choice=True), [])
+        self.assertIn("no Bulb in M", config_warnings({**good, "autoexposuremode": "Manual"})[0])
+        self.assertIn("turn it to B", config_warnings({**good, "autoexposuremode": "AV"}, bulb_choice=True)[0])
+        self.assertTrue(bulb_in_m(["30", "bulb"]))
+        self.assertFalse(bulb_in_m(["30", "1/4000"]))
+        self.assertFalse(bulb_in_m(None))
 
 
 class RigCameraTests(unittest.TestCase):
@@ -92,3 +101,52 @@ class RigCameraTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeWidget:
+    def __init__(self, value, choices=()):
+        self.value, self.choices = value, list(choices)
+
+    def get_value(self):
+        return self.value
+
+    def set_value(self, v):
+        self.value = v
+
+    def count_choices(self):
+        return len(self.choices)
+
+    def get_choice(self, i):
+        return self.choices[i]
+
+
+class BulbInMTests(unittest.TestCase):
+    """The camera's M-mode Bulb step, with a fake gphoto2 camera."""
+
+    def make(self, mode, speeds, speed):
+        import types
+        from rig.camera import Camera
+        cam = Camera.__new__(Camera)
+        gp = types.SimpleNamespace(GPhoto2Error=KeyError)
+        cam.gp = gp
+        self.widgets = {"autoexposuremode": FakeWidget(mode), "shutterspeed": FakeWidget(speed, speeds)}
+        self.applied = 0
+        cam._widget = lambda name: (None, self.widgets[name])
+
+        def apply(cfg):
+            self.applied += 1
+        cam._apply = apply
+        return cam
+
+    def test_sets_bulb_when_offered(self):
+        cam = self.make("Manual", ["30", "bulb", "1/4000"], "1/125")
+        self.assertIsNone(cam._bulb_shutter_speed())
+        self.assertEqual(self.widgets["shutterspeed"].value, "bulb")
+        self.assertEqual(self.applied, 1)
+        self.assertIsNone(cam._bulb_shutter_speed())       # already Bulb: nothing sent again
+        self.assertEqual(self.applied, 1)
+
+    def test_refuses_when_m_has_no_bulb(self):
+        cam = self.make("Manual", ["30", "1/8000"], "1/8000")
+        self.assertIn("turn it to B", cam._bulb_shutter_speed())
+        self.assertEqual(self.applied, 0)

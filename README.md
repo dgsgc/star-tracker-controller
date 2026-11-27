@@ -8,8 +8,8 @@ no laptop at the mount.
 
 - **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
   SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
-- **Cameras:** Canon EOS over USB with a B position on the mode dial; see [Cameras](#cameras). Tested on the
-  EOS 60D.
+- **Cameras:** Canon EOS over USB, with B on the mode dial or Bulb in M; see [Cameras](#cameras). Tested on
+  the EOS 60D.
 - **Computer:** Raspberry Pi Zero 2 W (or a Pi 3, 4 or 5) on Raspberry Pi OS Lite.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to say what it works with.
@@ -46,7 +46,8 @@ with B, such as the R5, R6 and R7) should work over USB. They share the controls
 remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
 
 - **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
-  the M series and some R bodies): not supported yet; a small change to the Canon module is planned.
+  the M series and some R bodies): put the dial on **M** and Tracker Pilot sets the shutter speed to Bulb itself.
+  New and not yet tested on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
 - **Nikon, Sony, Olympus/OM, Panasonic and Pentax:** libgphoto2 offers Bulb over USB on many bodies, each in its
   own way, so each make needs its own camera module. Fujifilm needs more. Details:
@@ -84,7 +85,7 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
 4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
    guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/tracker-pilot-data`.
-5. Camera: mode dial on **B**, lens switch on **MF**, USB lead from the Pi's data port. Run the
+5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
 
 Running the installer again updates the code and keeps your settings.

@@ -182,7 +182,7 @@ class Rig:
                 self.camera.connect()
                 self.log("Camera connected")
             except Exception:
-                self.log("Camera not found yet: switch it on (mode dial on B); it connects by itself")
+                self.log("Camera not found yet: switch it on (mode dial on B, or M if it has no B); it connects by itself")
         self.st4 = St4(self.backend)
         self.settings = load_settings()
         if self.settings.dec_drive not in DRIVES:

@@ -128,7 +128,7 @@ def main():
         check("camera library (gphoto2)", "FAIL", f"{e}: run the installer again")
         return report(model, versions)
 
-    from rig.camera import Camera, CameraError, config_warnings
+    from rig.camera import Camera, CameraError, bulb_in_m, config_warnings
     try:
         model, firmware, maker, found = survey(gp)
     except Exception as e:
@@ -182,12 +182,15 @@ def main():
         check("mode dial reads B", "FAIL", "the camera doesn't report its mode dial (autoexposuremode)")
     elif mode == "Bulb":
         check("mode dial reads B", "PASS")
-    elif mode == "Manual" and "bulb" in [str(c).lower() for c in found.get("shutterspeed", (None, []))[1]]:
-        check("mode dial reads B", "FAIL", "this body has Bulb as a shutter speed in M, not B on the dial: "
-              "not supported yet (planned)")
+    elif mode in ("Manual", "M") and bulb_in_m(found.get("shutterspeed", (None, []))[1]):
+        check("mode dial reads B", "PASS", "dial on M with Bulb as a shutter speed: the rig sets it itself")
+        mode = "Bulb"
+    elif mode in ("Manual", "M"):
+        check("mode dial reads B", "FAIL", "it reads M, and this camera has no Bulb shutter speed in M: turn the "
+              "dial to B and run the check again")
     else:
-        check("mode dial reads B", "FAIL", f"it reads {mode}: turn the dial to B and run the check again "
-              "(cameras with no B on the dial aren't supported yet)")
+        check("mode dial reads B", "FAIL", f"it reads {mode}: turn the dial to B (or M on cameras with no B on "
+              "the dial) and run the check again")
     read = [f"{k} {v}" for k, v in values.items() if v not in (None, "") and k != "autoexposuremode"]
     missing = [k for k in ("iso", "imageformat", "batterylevel") if values.get(k) in (None, "")]
     check("reads settings", "FAIL" if missing else "PASS",
@@ -198,7 +201,7 @@ def main():
         check("settings the page can change", "PASS" if "iso" in can_set else "FAIL", ", ".join(can_set) or "none")
     except Exception as e:
         check("settings the page can change", "FAIL", str(e))
-    for w in config_warnings(values):
+    for w in config_warnings(values, bulb_in_m(found.get("shutterspeed", (None, []))[1])):
         check("camera set up for the rig", "FAIL", w)
 
     # ---- one Bulb exposure ----

@@ -22,12 +22,12 @@ Run the [camera check](../README.md#cameras) to find out for sure; it reports ex
 **Supported now**
 - Canon EOS with **B on the mode dial**: 50D, 60D, 70D, 80D, 90D, 7D, 7D Mark II, 5D Mark II/III/IV, 6D,
   6D Mark II, 1D X series, and mirrorless with B on the dial (for example R5, R6, R6 Mark II, R7).
-
-**Should just work with a small change or a make-specific module** (no extra hardware)
 - Canon EOS with **Bulb as a shutter speed in M** instead of B on the dial: the Rebel / xxxD / xxxxD line (500D,
   550D, 600D, 650D, 700D, 750D, 760D, 800D, 850D, 100D, 200D, 250D, 1100D–4000D), 77D, and mirrorless such as the M
-  series and R bodies without B on the dial. A small change to the Canon module (set M and the Bulb shutter speed)
-  would cover them.
+  series and R bodies without B on the dial. Put the dial on M; the rig sets the Bulb shutter speed itself. Not yet
+  tested on one of these bodies.
+
+**Should just work with a make-specific module** (no extra hardware)
 - Nikon bodies that offer `bulb`.
 - Sony bodies that offer `bulb`.
 - Olympus / OM System and Panasonic bodies that offer `bulb`.
