@@ -51,8 +51,8 @@ class HotspotConfTests(unittest.TestCase):
     def test_reads_name_and_password(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "hotspot.conf"
-            p.write_text("HOTSPOT_SSID=TrackerPilot-AB12\nHOTSPOT_PSK='abc23def45gh'\n")
-            self.assertEqual(hostinfo.hotspot_conf(p), {"ssid": "TrackerPilot-AB12", "password": "abc23def45gh"})
+            p.write_text("HOTSPOT_SSID=StarTracker-AB12\nHOTSPOT_PSK='abc23def45gh'\n")
+            self.assertEqual(hostinfo.hotspot_conf(p), {"ssid": "StarTracker-AB12", "password": "abc23def45gh"})
             self.assertEqual(hostinfo.hotspot_conf(Path(d) / "missing"), {"ssid": None, "password": None})
 
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Tracker Pilot field WiFi: start its own network when no known WiFi is found
+Description=Star Tracker Controller field WiFi: start its own network when no known WiFi is found
 After=NetworkManager.service
 Wants=NetworkManager.service
 

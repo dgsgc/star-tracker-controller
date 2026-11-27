@@ -1,4 +1,4 @@
-"""Tracker Pilot: a Raspberry Pi controller for star trackers with an ST-4 port.
+"""Star Tracker Controller: a Raspberry Pi controller for star trackers with an ST-4 port.
 
 Modules:
   dither     bounded random 2D dither planner (pure logic)

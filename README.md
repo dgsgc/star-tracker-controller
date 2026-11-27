@@ -1,10 +1,10 @@
-# Tracker Pilot
+# Star Tracker Controller
 
 A Raspberry Pi controller for star trackers with an ST-4 guide port, run from your phone. It takes the
 pictures, dithers between them, plate-solves for polar alignment and points you at each panel of a mosaic, with
 no laptop at the mount.
 
-**Project page:** https://dgsgc.github.io/tracker-pilot/ (screenshots and an overview)
+**Project page:** https://dgsgc.github.io/star-tracker-controller/ (screenshots and an overview)
 
 - **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
   SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
@@ -42,11 +42,11 @@ Settings › Optics & mount › **DEC drive**:
 
 ## Cameras
 Canon EOS bodies from about 2008 on with **B on the mode dial** (50D–90D, 7D, 5D Mark II on, 6D, and mirrorless
-with B, such as the R5, R6 and R7) should work over USB. They share the controls Tracker Pilot uses: the EOS
+with B, such as the R5, R6 and R7) should work over USB. They share the controls Star Tracker Controller uses: the EOS
 remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
 
 - **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
-  the M series and some R bodies): put the dial on **M** and Tracker Pilot sets the shutter speed to Bulb itself.
+  the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
   New and not yet tested on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
 - **Nikon, Sony, Olympus/OM, Panasonic and Pentax:** libgphoto2 offers Bulb over USB on many bodies, each in its
@@ -55,19 +55,19 @@ remote release for Bulb, the mode dial reading, saving to the card and, with an 
 
 **Check your camera** in about two minutes, indoors with the lens cap on:
 ```sh
-sudo systemctl stop tracker-pilot
-~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
-sudo systemctl start tracker-pilot
+sudo systemctl stop star-tracker-controller
+~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py
+sudo systemctl start star-tracker-controller
 ```
 On a Canon EOS it takes one 2 s exposure, reads the settings, nudges the focus and prints PASS or FAIL for
 each. Other makes get a
 read-only check that shows whether the body offers Bulb over USB; if it does, run it again with **`--try-bulb`**
 to take one real 2 s exposure through the camera library and check the files:
 ```sh
-~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py --try-bulb
+~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py --try-bulb
 ```
 A camera module for a make gets written once a `--try-bulb` report shows it works. Please post the report with the
-[Camera report](https://github.com/dgsgc/tracker-pilot/issues/new?template=camera-report.yml) form, whether it
+[Camera report](https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml) form, whether it
 passes or not.
 
 ### Tested cameras
@@ -85,11 +85,11 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
    (for example `tracker`), your user, your home WiFi and SSH.
 2. Start the Pi on your home WiFi, SSH in and run:
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/dgsgc/tracker-pilot/main/install.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
    ```
 3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
 4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
-   guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/tracker-pilot-data`.
+   guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
 5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
 

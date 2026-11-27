@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 
 # Settings, plans and logs live here, apart from the code (so updating the code never touches them)
-DATA_DIR = Path(os.environ.get("RIG_DATA", Path.home() / "tracker-pilot-data"))
+DATA_DIR = Path(os.environ.get("RIG_DATA", Path.home() / "star-tracker-controller-data"))
 PLANS_PATH = Path(os.environ.get("RIG_PLANS", DATA_DIR / "plans.json"))
 FORMAT, VERSION = "asiair-plan-sender", 1
 

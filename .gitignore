@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 venv/
 .venv/
-# Settings, plans and logs belong on each Pi (~/tracker-pilot-data), never in the repo
+# Settings, plans and logs belong on each Pi (~/star-tracker-controller-data), never in the repo
 settings.json
 plans.json
 *.csv

@@ -1,6 +1,6 @@
 """Rig web app: the phone page plus a small JSON API, on Python's built-in HTTP server.
 
-Run on the Pi:   ~/tracker-pilot/venv/bin/python -m rig.app  (real camera, ST-4, DEC drive)
+Run on the Pi:   ~/star-tracker-controller/venv/bin/python -m rig.app  (real camera, ST-4, DEC drive)
 Simulation:      python3 -m rig.app --sim [--port 8080]      (fakes only; nothing moves; works on the Mac)
 
 Endpoints:

@@ -1,5 +1,5 @@
 [Unit]
-Description=Tracker Pilot (phone page, camera, ST-4, optional DEC drive)
+Description=Star Tracker Controller (phone page, camera, ST-4, optional DEC drive)
 After=network-online.target
 Wants=network-online.target
 

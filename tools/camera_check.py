@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Camera check: does your camera work with Tracker Pilot? About two minutes, indoors, lens cap on.
+"""Camera check: does your camera work with Star Tracker Controller? About two minutes, indoors, lens cap on.
 
 Before:  camera on, mode dial on B, lens switch on MF, USB lead in the Pi's data port, then
-         sudo systemctl stop tracker-pilot          (Tracker Pilot itself must let go of the camera)
-Run:     ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
-After:   sudo systemctl start tracker-pilot
+         sudo systemctl stop star-tracker-controller          (Star Tracker Controller itself must let go of the camera)
+Run:     ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py
+After:   sudo systemctl start star-tracker-controller
 Add --survey to only read the camera's controls (no exposure), as it does for makes other than Canon.
 Add --try-bulb (makes other than Canon) to also take one 2 s exposure through libgphoto2's own Bulb control and
 check the files: this is what shows whether a camera module for that make would work. It may switch the camera to
@@ -82,7 +82,7 @@ def survey(gp):
 def other_make(model, maker, found):
     """Report for a camera that isn't driven like a Canon EOS: what it offers for Bulb over USB."""
     if "eosremoterelease" not in found:
-        print("  This isn't a Canon EOS with the EOS remote release, so Tracker Pilot can't drive it yet.")
+        print("  This isn't a Canon EOS with the EOS remote release, so Star Tracker Controller can't drive it yet.")
     print("  Reading its controls (no exposure, nothing changed):")
     bulb_speeds = {k: [c for c in ch if "bulb" in str(c).lower() or str(c).lower() in ("b", "time")]
                    for k, (_, ch) in found.items() if k in ("shutterspeed", "shutterspeed2", "exposuretime")}
@@ -209,10 +209,10 @@ def main():
     model = None
     versions = f"Python {platform.python_version()}, {platform.machine()}"
     try:
-        r = subprocess.run(["systemctl", "is-active", "tracker-pilot"], capture_output=True, text=True)
+        r = subprocess.run(["systemctl", "is-active", "star-tracker-controller"], capture_output=True, text=True)
         if r.stdout.strip() == "active":
-            print("Tracker Pilot is running and holds the camera. First run:\n  sudo systemctl stop tracker-pilot\n"
-                  "then this check again, and afterwards:\n  sudo systemctl start tracker-pilot")
+            print("Star Tracker Controller is running and holds the camera. First run:\n  sudo systemctl stop star-tracker-controller\n"
+                  "then this check again, and afterwards:\n  sudo systemctl start star-tracker-controller")
             return 2
     except FileNotFoundError:
         pass

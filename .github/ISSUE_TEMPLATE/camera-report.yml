@@ -8,9 +8,9 @@ body:
       value: |
         Thanks! Run the two-minute camera check first (indoors, lens cap on, no tracker needed):
         ```
-        sudo systemctl stop tracker-pilot
-        ~/tracker-pilot/venv/bin/python ~/tracker-pilot/tools/camera_check.py
-        sudo systemctl start tracker-pilot
+        sudo systemctl stop star-tracker-controller
+        ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py
+        sudo systemctl start star-tracker-controller
         ```
         Cameras other than Canon EOS get a read-only check. If it says Bulb looks possible, run it again with
         `--try-bulb` (one 2 s exposure on the card) and paste that report: it's the most useful one.

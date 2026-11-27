@@ -1,6 +1,6 @@
 # Cameras: what can work, and why
 
-Tracker Pilot needs three things from a camera over USB: **Bulb** (open the shutter, hold it for any time, close
+Star Tracker Controller needs three things from a camera over USB: **Bulb** (open the shutter, hold it for any time, close
 it), **save to the card**, and a **JPEG** it can copy to the Pi for plate solving. Focus control is a bonus.
 
 This page is from reading [libgphoto2](https://github.com/gphoto/libgphoto2)'s source (`camlibs/ptp2/config.c`,

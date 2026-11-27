@@ -6,7 +6,7 @@ phone page sends the phone's time when it opens, and the rig sets its clock from
 hasn't been synced from the internet (an internet sync is always better than a phone).
 
 WiFi: which network the Pi is on (home, or its own field hotspot made by system/hotspot.sh), and the
-hotspot's name and password from /etc/tracker-pilot/hotspot.conf, so the page can show them.
+hotspot's name and password from /etc/star-tracker-controller/hotspot.conf, so the page can show them.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
-HOTSPOT_CONF = Path("/etc/tracker-pilot/hotspot.conf")
+HOTSPOT_CONF = Path("/etc/star-tracker-controller/hotspot.conf")
 MAX_GAP_S = 2.0
 
 
@@ -71,6 +71,6 @@ def network() -> dict:
         return _net_cache["v"]
     conn = _run("nmcli", "-t", "-g", "GENERAL.CONNECTION", "dev", "show", "wlan0") or None
     addr = _run("nmcli", "-t", "-g", "IP4.ADDRESS", "dev", "show", "wlan0").split("/")[0] or None
-    v = {"connection": conn, "hotspot": conn == "tp-hotspot", "address": addr}
+    v = {"connection": conn, "hotspot": conn == "stc-hotspot", "address": addr}
     _net_cache.update(t=time.monotonic(), v=v)
     return v
