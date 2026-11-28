@@ -194,9 +194,9 @@ class PolarSession:
             self.state = "fitted"
             if self.spread < 40:
                 self.message = (f"RA turned only {self.spread:.0f} deg: for a better result turn it further and press "
-                                f"Next point again, or turn the bolts and press Update.")
+                                f"Next point again, or press Live and turn the bolts.")
             else:
-                self.message = f"RA turned {self.spread:.0f} deg. Turn the bolts, then press Update to see what is left."
+                self.message = f"RA turned {self.spread:.0f} deg. Press Live, then turn the bolts until both read near zero."
             self.log(f"Polar: axis {self.err.total_arcmin:.1f}' from the pole "
                      f"(alt {self.err.alt_arcmin:+.1f}', az {self.err.az_arcmin:+.1f}'), RA turned {self.spread:.0f} deg ({self.last_solve.get('file', '')})")
         else:

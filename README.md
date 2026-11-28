@@ -104,7 +104,7 @@ Running the installer again updates the code and keeps your settings.
 ## First night
 1. **Polar alignment card:** follow the steps. A 50 mm lens and 2 s frames at ISO 1600–3200 work well.
 2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
-3. **Mosaic card** for a plan, or set sub length and count and press **Start**.
+3. **Mosaic and Go to card** for a plan, or set the sub length, number of subs and dither on the **Run card** and press **Start**. Each card shows the everyday controls; the rest is under **More**.
 
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 s per frame on a
