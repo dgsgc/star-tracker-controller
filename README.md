@@ -18,6 +18,8 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
 - **Imaging runs:** Bulb exposures of any length, a set number of frames, gaps for the camera to write, a start
   delay. Files stay on the camera's card; nothing is ever deleted.
 - **Dithering:** a bounded random pattern, through ST-4 guide pulses. Nothing moves while the shutter is open.
+  **Check RA with the camera** (Settings) tests both RA lines on stars, measures their speed and sets the RA
+  direction itself if the leads are swapped.
 - **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
   turn the mount's adjusters.
 - **Mosaics and push-to:** load a plan from [ASIAIR Mosaic Planner](https://dgsgc.github.io/asiair-mosaic-planner/)
@@ -26,6 +28,8 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
   runs that warns or refocuses when the stars grow.
+- **Latest frame and copying:** the run card shows each frame as it's taken, and `tools/fetch_frames.py` copies a
+  night's frames to your computer without stopping the rig.
 - **Field WiFi:** away from home WiFi the Pi makes its own network; its name and password are on the page.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
@@ -105,6 +109,17 @@ Running the installer again updates the code and keeps your settings.
 1. **Polar alignment card:** follow the steps. A 50 mm lens and 2 s frames at ISO 1600–3200 work well.
 2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
 3. **Mosaic and Go to card** for a plan, or set the sub length, number of subs and dither on the **Run card** and press **Start**. Each card shows the everyday controls; the rest is under **More**.
+
+## Copying frames to your computer
+Frames stay on the camera's card. To copy a night's frames without stopping the rig, run this on your computer
+(Python 3, nothing to install), on the same network as the rig:
+```
+python3 tools/fetch_frames.py "M42 2026-11-29" --host tracker.local --from IMG_0800 --to IMG_0920
+```
+It skips files it already has, so you can run it again after a break, and never deletes anything from the card.
+`--raw-only` skips the JPEGs; `--list` only lists. The camera's USB is slow (about 14 s for a 60D RAW), so copy
+after the run, or only a few files during one: each waits for the gap between frames and makes it longer.
+The run card on the phone also shows the latest frame.
 
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 s per frame on a

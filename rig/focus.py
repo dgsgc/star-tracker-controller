@@ -35,6 +35,8 @@ HOME_MARGIN = 3                     # ... or, when the lens hasn't been touched 
 # happened to be sharp, and later trips pushed it on to the real stop, about 36 fine steps past best focus.
 MEDIUM_MAX = 16                     # medium steps searched in from the infinity end
 FINE_MAX = 26                       # fine steps searched through the best medium step
+FINE_STEP = 2                       # ... measured every 2nd fine step: the curve is flat over ~10 fine steps near the
+                                    # best (60D, 50 mm STM), so single steps only added frames (~2 min of a 7-8 min focus)
 FOCUS_FORMAT = "Large Fine JPEG"
 REFOCUS_SPAN = 16                   # quick refocus: fine steps searched either side of the current focus
 REFOCUS_STEP = 2                    # ... in pairs of fine steps (17 frames)
@@ -353,15 +355,15 @@ class FocusSession:
         j = best_j = 0
         rising = 0
         while j < FINE_MAX and not self._stop.is_set():
-            self._move("Near", 1)
-            j += 1
+            self._move("Near", 1, FINE_STEP)
+            j += FINE_STEP
             fine[j] = self._measure()
             b = fine[best_j]
             if fine[j] is not None and (b is None or fine[j] < b):
                 best_j, rising = j, 0
             elif b is not None and (fine[j] is None or fine[j] > b * 1.08):
                 rising += 1
-                if rising >= 3 and j - best_j >= 3:
+                if rising >= 2 and j - best_j >= 4:       # two frames clearly worse, 4+ fine steps past the best
                     break
         if self._stop.is_set():
             return self._stopped()

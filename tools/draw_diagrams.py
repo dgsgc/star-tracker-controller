@@ -183,8 +183,8 @@ def wiring():
               "Mount on, lead plugged in, Pi NOT connected: a meter",
               "   reads about 3–5 V between each guide line and common.",
               "Software keeps every output low at start and after pulses.",
-              "If a dither moves the stars the wrong way,",
-              "   swap that axis's two wires (RA+ with RA−).",
+              "At night, Settings › Check RA with the camera",
+              "   finds a dead or swapped line and fixes the direction.",
               "Pinouts differ between drawings: trust your meter."]
     for i, c in enumerate(checks):
         y = sy + 56 + i * 22
@@ -324,7 +324,7 @@ def nosolder():
         ("", "A 4-wire phone lead (6P4C) looks the same but has no RA− (pin 6)."),
         ("5", "Mount on: a meter reads about 3–5 V between RA+ and common, and RA− and common."),
         ("", "Settings › Test ST-4 outputs: the relay clicks and that line drops to near 0 V for 2 s."),
-        ("6", "Take a frame, dither, take another. If the stars moved the wrong way: Settings › RA direction: Reversed."),
+        ("6", "At night: Settings › Check RA with the camera. It sets RA direction itself if RA+ and RA− are swapped."),
     ]
     y = 514
     for n, t in steps:

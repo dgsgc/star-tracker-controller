@@ -8,6 +8,7 @@
 #   - installs the system packages (camera library, GPIO, numpy/scipy, hotspot support) and the plate solver
 #   - puts the code in ~/star-tracker-controller and your settings, plans and logs in ~/star-tracker-controller-data
 #   - makes the field WiFi name and a random password, kept only on the Pi (/etc/star-tracker-controller/hotspot.conf)
+#   - keeps the system logs across restarts (capped at 50 MB), so problems in the field can be looked into later
 #   - starts Star Tracker Controller at power-on: open http://<this Pi's name>.local on your phone
 set -eu
 
@@ -54,6 +55,11 @@ for unit in star-tracker-controller star-tracker-controller-hotspot star-tracker
   sed -e "s#__USER__#$ME#g" -e "s#__APP__#$APP#g" "$APP/system/$unit.service" \
     | sudo tee "/etc/systemd/system/$unit.service" >/dev/null
 done
+# Keep the logs across restarts (Raspberry Pi OS keeps them in memory only), capped at 50 MB, so a crash or a
+# dropped connection in the field can be looked into afterwards with journalctl.
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=50M\n' | sudo tee /etc/systemd/journald.conf.d/50-star-tracker-persistent.conf >/dev/null
+sudo systemctl restart systemd-journald
 sudo systemctl daemon-reload
 sudo systemctl enable -q --now star-tracker-controller-led-off.service
 sudo systemctl enable -q star-tracker-controller-hotspot.service

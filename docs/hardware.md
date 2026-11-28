@@ -41,8 +41,8 @@ soldered lead below is the proven route.**
    **straight-through**: a 4-wire phone lead (6P4C) looks the same but has no pin 6, which is RA−.
 5. Check the lines as in [Check before connecting](#check-before-connecting) below: the relay clicks and the line
    drops to near 0 V.
-6. Take a frame, dither, take another. If the stars moved the wrong way, set **Settings › RA direction** to
-   **Reversed**; no rewiring.
+6. At night, on stars: **Settings › Check RA with the camera**. It checks that both lines move the stars, measures
+   how fast, and sets **RA direction** to **Reversed** itself if RA+ and RA− are swapped; no rewiring.
 
 **DEC stepper:** the stacking header brings all 40 pins out on top of the relay board, at the same positions as on
 the Pi, so the motor's jumper wires go there (pins 2, 16, 18, 22, 25, 32). The relays don't use any of the motor's
@@ -86,7 +86,9 @@ the view from the other side is mirrored; don't go by wire colours either, as fl
 <a id="check-before-connecting"></a>**Check before connecting** (any build): ST-4 pin numbering differs between drawings,
 cables and breakout labels. Once wired, **Settings › Test ST-4 outputs** switches each guide line on for 2 s: the meter between that pin and
 common should drop to near 0 V. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
-line and common. If a dither moves the stars the wrong way, set **Settings › RA direction** to **Reversed** (or swap the RA wires).
+line and common. Then, at night, **Settings › Check RA with the camera** confirms both RA lines move the stars and sets
+**RA direction** itself if the RA leads are swapped. (Swapped leads don't spoil dithering, which just mirrors, but they
+mislabel the two lines.)
 
 ## The ST-4 board (being tested)
 A Pi Zero-size board with the optocoupler circuit above, which plugs onto the header and takes an ST-4 lead. The design

@@ -11,7 +11,8 @@ What the tests on the 60D taught, built in here:
   - On the 60D "Release Full" alone did not close the shutter; "Release Half" does. We send both.
   - The capture target resets to internal RAM on each connection: set it to the memory card every time.
   - Files stay on the card. This module never deletes anything.
-  - The JPEG (S2, 1920 x 1280) downloads in well under a second; RAWs are never downloaded.
+  - The JPEG (S2, 1920 x 1280) downloads in well under a second. RAWs are copied only when a computer asks for one
+    (tools/fetch_frames.py), between frames: about 14 s for a 19.5 MB 60D RAW (1.3 MB/s over the camera's USB).
   - Focus (21 Nov 2026): `manualfocusdrive` (Near/Far 1-3) drives the EF 50 mm STM's focus-by-wire motor in live
     view, with the lens switch on MF (so the camera never autofocuses by itself). Live view is turned off again
     before an imaging exposure. Step 3 is about 5-6 x step 2; step 2 about 10 x step 1. Focus holds through power-off.
@@ -381,9 +382,27 @@ class Camera:
                 exp.files.append((data.folder, data.name))
             etype, data = self._cam.wait_for_event(1)
 
+    def list_files(self, top: str = "/") -> list:
+        """Every file on the card, [(folder, name)] in the camera's order. Read-only. Waits for the camera
+        between frames, like any other camera call."""
+        with self._lock:
+            if self._cam is None:
+                raise CameraError("not connected")
+            out = []
+
+            def walk(folder):
+                for name, _ in self._cam.folder_list_files(folder):
+                    out.append((folder, name))
+                for sub, _ in self._cam.folder_list_folders(folder):
+                    walk(folder.rstrip("/") + "/" + sub)
+            walk(top)
+            return out
+
     def download(self, folder: str, name: str) -> bytes:
-        """Copy one file off the card (used for the JPEG preview only). Never deletes."""
+        """Copy one file off the card (the JPEG after each frame, or a RAW for a computer). Never deletes."""
         gp = self.gp
         with self._lock:
+            if self._cam is None:
+                raise CameraError("not connected")
             f = self._cam.file_get(folder, name, gp.GP_FILE_TYPE_NORMAL)
             return bytes(memoryview(f.get_data_and_size()))

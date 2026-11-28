@@ -11,6 +11,8 @@ Endpoints:
   POST /cmd        {"c": "start" | "pause" | "resume" | "stop" | "shutdown"}  (shutdown: powers the Pi off when idle)
                    | {"c": "st4test", "line": "RA+" | "RA-" | "DEC+" | "DEC-"}  (one ST-4 output on for 2 s)
   POST /polar      {"c": "start" | "next" | "update" | "live" | "stop"}   (polar alignment)
+  POST /racheck    {"c": "start" | "stop" | "use_rates"}  (Check RA with the camera: both lines, their speed, and
+                   which way RA+ really goes; sets RA direction itself if the leads are swapped)
   POST /focus      {"c": "move", "dir": "Near"|"Far", "size": 1|2|3, "count": n} | {"c": "measure" | "home" | "auto" | "stop"}
                    (drives the STM lens's focus motor; measures star sizes)
   POST /plan       a send file from the ASIAIR mosaic planner (format asiair-plan-sender v1); stored only.
@@ -23,6 +25,10 @@ Endpoints:
   POST /point      push-to a panel of the active plan: {"c": "goto", "index": n} | {"c": "update" | "live" | "stop"}
                    | {"c": "shoot", "index": n}  (sets sub length and count from the plan and starts the run;
                    each frame is recorded against the panel)
+  GET  /latest.jpg the last run frame's JPEG (kept in memory; 404 until the first frame)
+  GET  /files      {"files": [{"folder", "name"}]}: everything on the camera's card (read-only)
+  GET  /file?folder=...&name=...   one file off the card (a RAW for a computer: tools/fetch_frames.py). Never deletes.
+                   During a run it waits for the gap between frames, which it lengthens by the copy time.
 """
 from __future__ import annotations
 
@@ -36,6 +42,7 @@ import re
 import subprocess
 import threading
 import time
+import urllib.parse
 from dataclasses import asdict, fields
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -46,6 +53,7 @@ import numpy as np
 from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
+from .racheck import RaCheck
 from .focus import FocusSession, jpeg_centre_grey, star_size
 from . import hostinfo
 from .gpio import FakeBackend
@@ -66,6 +74,7 @@ class SimCamera:
     """Stands in for the 60D: 'exposes' for the requested time and reports two new files."""
     def __init__(self):
         self.n = 0
+        self.files = []
 
     def expose(self, seconds, cancel=None, keep_live_view=False):
         exp = Exposure(requested_s=seconds, opened=time.monotonic())
@@ -76,8 +85,31 @@ class SimCamera:
         exp.closed = time.monotonic()
         self.n += 1
         exp.files = [("/sim", f"IMG_{self.n:04d}.CR2"), ("/sim", f"IMG_{self.n:04d}.JPG")]
+        self.files += exp.files
         exp.ok = True
         return exp
+
+    def list_files(self):
+        return list(self.files)
+
+    def download(self, folder, name):
+        if (folder, name) not in self.files:
+            raise CameraError(f"no file {name} on the card")
+        if not name.endswith(".JPG"):
+            return f"sim raw {name}\n".encode()
+        try:                            # a dark frame with a few stars, so the page has something to show
+            from PIL import Image, ImageDraw
+            im = Image.new("RGB", (480, 320), (12, 14, 20))
+            d = ImageDraw.Draw(im)
+            rng = np.random.default_rng(int(name[4:8]))
+            for x, y in rng.integers(0, (480, 320), (60, 2)):
+                d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=(230, 230, 240))
+            d.text((8, 300), f"simulation {name}", fill=(150, 150, 160))
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=80)
+            return buf.getvalue()
+        except ImportError:
+            return b""
 
     def status(self):
         return {"batterylevel": "sim", "availableshots": "sim", "iso": self.cfg["iso"],
@@ -202,17 +234,21 @@ class Rig:
             threading.Thread(target=self._preload_solver, args=(solver,), daemon=True).start()
         self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver,
                                   is_busy=lambda: self.seq.busy or self.pointing.active or self.focus.active
-                                  or self.ftest.active)
+                                  or self.ftest.active or self.racheck.active)
         self.pointing = PointingSession(self.camera, self.settings, self.log, sim, solver=solver,
                                         is_busy=lambda: self.seq.busy or self.polar.active or self.focus.active
-                                        or self.ftest.active,
+                                        or self.ftest.active or self.racheck.active,
                                         fov_width_deg=self.fov_width_deg)
         self.focus = FocusSession(self.camera, self.settings, self.log, sim,
                                   is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                  or self.ftest.active)
+                                  or self.ftest.active or self.racheck.active)
         self.ftest = FilterTest(self.camera, self.dec, self.settings, self.log, sim,
                                 is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                or self.focus.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH)
+                                or self.focus.active or self.racheck.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH)
+        self.racheck = RaCheck(self.camera, lambda: self.st4, self.settings, self.log, sim, solver=solver,
+                               is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
+                               or self.focus.active or self.ftest.active,
+                               before_frame=self._alignment_camera, set_settings=self.set_settings)
         self.polar.before_frame = self._alignment_camera
         self.pointing.before_frame = self._alignment_camera
         self.plans = PlanStore()
@@ -224,6 +260,8 @@ class Rig:
         self.seq.between_frames = self._between_frames
         self._reset_frame_focus()
         self.cam_status = {}
+        self.latest = None            # (file name, JPEG bytes, wall time) of the last run frame
+        self._file_lock = threading.Lock()
         threading.Thread(target=self._camera_status_loop, daemon=True).start()
         self.log("Simulation started: nothing is connected" if sim else "Rig started")
 
@@ -256,7 +294,7 @@ class Rig:
         while True:
             if (self.seq.state not in (State.EXPOSING, State.CLOSE_GUARD) and not self.seq.busy
                     and not self.polar.active and not self.pointing.active and not self.focus.active
-                    and not self.ftest.active):
+                    and not self.ftest.active and not self.racheck.active):
                 try:
                     if not self.sim and not self.camera.connected:
                         self.camera.connect()
@@ -281,10 +319,28 @@ class Rig:
                   st4_pulsing=self.st4.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
                   plans=self.plans.summary(), pointing=self.pointing.status(), focus=self.focus.status(),
                   filter_test=self.ftest.status(),
+                  ra_check=self.racheck.status(),
                   frame_focus=self.frame_focus,
+                  latest=None if not self.latest else {"file": self.latest[0],
+                                                       "time": time.strftime("%H:%M:%S", time.localtime(self.latest[2]))},
                   shooting=None if not self.shooting else {"plan": self.shooting[0], "index": self.shooting[1]})
         st.pop("settings", None)
         return st
+
+    def card_files(self) -> list:
+        """Everything on the card, for tools/fetch_frames.py on a computer."""
+        if not self.sim and not self.camera.connected:
+            raise CameraError("Camera not connected: switch it on and check the USB cable")
+        return [{"folder": f, "name": n} for f, n in self.camera.list_files()]
+
+    def card_file(self, folder: str, name: str) -> bytes:
+        """One file off the card, one at a time (a RAW is about 25 MB and the Pi has 512 MB). Never deletes."""
+        if not re.fullmatch(r"/[\w/]*", folder or "") or ".." in folder or not re.fullmatch(r"[\w.-]+", name or ""):
+            raise CameraError("bad file name")
+        if not self.sim and not self.camera.connected:
+            raise CameraError("Camera not connected: switch it on and check the USB cable")
+        with self._file_lock:
+            return self.camera.download(folder, name)
 
     def fov_width_deg(self) -> float:
         return self.settings.fov_width_deg()
@@ -362,8 +418,8 @@ class Rig:
         """Power the Pi off cleanly (safe to unplug about 20 s later). Refused while the camera is in use."""
         if self.seq.busy:
             return "Stop the run first"
-        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
-            return "Stop polar alignment, pointing, focusing or the filter test first"
+        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
+            return "Stop polar alignment, pointing, focusing, the filter test or the RA check first"
         self.log("Shutting down: unplug in about 20 s")
         if self.sim:
             return None
@@ -392,10 +448,15 @@ class Rig:
         in the background, to see whether focus drifts during the night."""
         if self.sim:
             data, name = None, f"sim {exp.files[-1][1] if exp.files else ''}"
+            if exp.jpeg:
+                jpeg = self.camera.download(*exp.jpeg)
+                if jpeg:
+                    self.latest = (exp.jpeg[1], jpeg, time.time())
         else:
             if not exp.jpeg:
                 return
             data, name = self.camera.download(*exp.jpeg), exp.jpeg[1]
+            self.latest = (name, data, time.time())      # shown on the page (Latest frame)
         panel = None
         if self.shooting:
             p = self.plans.get(self.shooting[0])
@@ -538,8 +599,8 @@ class Rig:
     def _camera_in_use(self) -> str | None:
         if self.seq.busy:
             return "Can't change camera settings during a run"
-        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
-            return "Can't change camera settings while polar alignment, pointing, focusing or the filter test is using the camera"
+        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
+            return "Can't change camera settings while polar alignment, pointing, focusing, the filter test or the RA check is using the camera"
         if not self.sim and not self.camera.connected:
             return "Camera not connected: switch it on and check the USB cable"
         return None
@@ -637,8 +698,8 @@ class Rig:
     def st4_test(self, line: str) -> str | None:
         """Switch one ST-4 output on for 2 s, to check the wiring with a meter (the guide line drops to about 0 V
         against common while it's on). The mount moves at the guide rate meanwhile, a few arcseconds."""
-        if self.seq.busy or self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
-            return "Not during a run, alignment, pointing, focus or the filter test"
+        if self.seq.busy or self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
+            return "Not during a run, alignment, pointing, focus, the filter test or the RA check"
         if line in ("RA+", "RA-"):
             r = self.st4.pulse(line == "RA+", self.ST4_TEST_MS)
         elif line in ("DEC+", "DEC-"):
@@ -681,8 +742,8 @@ class Rig:
                 return "Pointing is using the camera: press Stop in the Mosaic card first"
             if self.focus.active:
                 return "Focusing is using the camera: wait for it or press Stop in the Focus card"
-            if self.ftest.active:
-                return "The filter test is running: stop it first"
+            if self.ftest.active or self.racheck.active:
+                return "The filter test or the RA check is running: stop it first"
             try:
                 self.camera.ensure("iso", self.settings.image_iso)
             except Exception as e:
@@ -757,6 +818,22 @@ def make_handler(rig: Rig):
             self.end_headers()
 
         def do_GET(self):
+            path, _, query = self.path.partition("?")
+            if path == "/latest.jpg":
+                if not rig.latest:
+                    return self._send(404, b"No frame yet", "text/plain")
+                return self._send(200, rig.latest[1], "image/jpeg")
+            if path in ("/files", "/file"):
+                try:
+                    if path == "/files":
+                        return self._send(200, {"files": rig.card_files()})
+                    q = urllib.parse.parse_qs(query)
+                    data = rig.card_file(q.get("folder", [""])[0], q.get("name", [""])[0])
+                    return self._send(200, data, "application/octet-stream")
+                except CameraError as e:
+                    return self._send(503, str(e).encode(), "text/plain; charset=utf-8")
+                except Exception as e:
+                    return self._send(500, f"Card read failed: {e}".encode(), "text/plain; charset=utf-8")
             if self.path == "/plans":
                 return self._send(200, rig.plans.summary())
             if self.path == "/network":
@@ -824,6 +901,8 @@ def make_handler(rig: Rig):
             elif self.path == "/filtertest":
                 b = self._body()
                 err = rig.ftest.command(str(b.get("c", "")), b)
+            elif self.path == "/racheck":
+                err = rig.racheck.command(str(self._body().get("c", "")))
             elif self.path == "/polar":
                 c = str(self._body().get("c", ""))
                 if not rig.sim and not rig.camera.connected and c != "stop":
@@ -853,6 +932,7 @@ def main():
     finally:
         rig.seq.request_stop()
         rig.ftest.command("stop")
+        rig.racheck.command("stop")
         rig.st4.close()
         rig.dec.close()
 

@@ -108,9 +108,11 @@ h3 small{font-weight:400;color:var(--muted)}
 
 .bar{height:6px;background:var(--bar);border-radius:3px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
+.latest{margin:12px 0 0}.latest img{display:block;width:100%;height:auto;border-radius:var(--r-ctl);border:1px solid var(--line);background:#000}
+.latest figcaption{font-size:12px;color:var(--muted);margin-top:4px}
 #log{font:12px/1.45 var(--mono);white-space:pre-wrap;max-height:240px;overflow-y:auto;color:var(--muted);margin-top:10px}
-/* Night: the focus star in dim red so they don't spoil dark adaptation */
-:root[data-theme="night"] #foStar{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-40deg) brightness(.55)}
+/* Night: pictures in dim red so they don't spoil dark adaptation */
+:root[data-theme="night"] .latest img,:root[data-theme="night"] #foStar{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-40deg) brightness(.55)}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td{padding:6px 2px;border-top:1px solid var(--line)}
 td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{background:var(--sel)}
 .ok{color:var(--ok)}
@@ -146,6 +148,8 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
     <label for="dither_every">Dither every<input id="dither_every" class="runin" type="number" min="0" inputmode="numeric" aria-describedby="dithHint"></label>
   </div>
   <div class="sub" id="dithHint" style="margin-top:4px">Dither every N frames, 0 = off. Saved as you type.</div>
+  <figure class="latest" id="latest" hidden><a id="latestLink" href="/latest.jpg" target="_blank" rel="noopener">
+    <img id="latestImg" alt="The last frame of the run"></a><figcaption id="latestCap"></figcaption></figure>
   <div class="row">
     <button class="main" id="bStart" onclick="startRun()">Start</button>
     <button id="bPause" onclick="pauseResume()">Pause</button>
@@ -357,6 +361,24 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
     </div>
     <div class="msg" id="st4Msg" role="status"></div>
   </details>
+  <details class="more" id="rcMore"><summary>Check RA with the camera</summary>
+    <p class="sub" style="margin:4px 0 0">At night, on stars, tracking on and focused. It takes three frames with an
+    RA+ and an RA− guide pulse of 30 s between them (about 1½ minutes), then says whether both lines move the stars,
+    how fast, and which way RA+ really goes. If the RA leads are swapped it sets RA direction for you
+    (that part needs the plate solver, as for polar alignment).</p>
+    <div class="row">
+      <button type="button" class="main" id="rcStart" onclick="rc('start')">Check RA</button>
+      <button type="button" class="stop" id="rcStop" onclick="rc('stop')">Stop</button>
+    </div>
+    <div class="msg" id="rcMsg" role="status"></div>
+    <div class="grid" id="rcGrid" hidden>
+      <div><span>RA+</span><b id="rcPlus">–</b></div>
+      <div><span>RA−</span><b id="rcMinus">–</b></div>
+      <div><span>Expected (guide rate)</span><b id="rcExp">–</b></div>
+      <div><span>RA+ goes</span><b id="rcDir">–</b></div>
+    </div>
+    <div class="row" id="rcUseRow" hidden><button type="button" id="rcUse" onclick="rc('use_rates')">Save these speeds as RA+ and RA− measured</button></div>
+  </details>
   <h3>Field WiFi</h3>
   <p class="sub" style="margin:4px 0 0">Away from home, the rig makes its own WiFi about a minute after power-on.
   Join it on the phone, then open http://<span class="hostName">this rig</span> (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>
@@ -379,7 +401,7 @@ function toggleNight(){const n=document.documentElement.dataset.theme!=='night';
   if(n)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;
   try{localStorage.setItem('rig-theme',n?'night':'dark')}catch(e){}showNight()}
 showNight();
-let st={},lastLog=-1;
+let st={},lastLog=-1,latestFile=null;
 // Folds: a chevron on each, and each device remembers which were left open. On wide screens the "pin" cards
 // (Mosaic, Camera, Log) stay open.
 document.querySelectorAll('details>summary').forEach(s=>s.prepend($('chevT').content.cloneNode(true)));
@@ -418,6 +440,21 @@ async function st4test(line){
     if(!r.ok){m.textContent=await r.text();return}
     setTimeout(()=>{if(m.textContent.startsWith(line.replace('-','−')))m.textContent=line.replace('-','−')+' off again'},2100)}
   catch(e){m.textContent='No connection to the rig'}}
+async function rc(c){
+  try{const r=await fetch('/racheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c})});
+    const t=await r.text();if(!r.ok)$('rcMsg').textContent=t;else if(c==='use_rates'){$('rcMsg').textContent='Saved as RA+ and RA− measured';loadSettings()}
+    poll()}catch(e){$('rcMsg').textContent='No connection to the rig'}}
+let rcShown=null;
+function showRaCheck(R,other){
+  const busy=R.state!=='idle',r=R.result;
+  if(R.message&&(busy||R.message!==rcShown)){$('rcMsg').textContent=R.message;rcShown=R.message}
+  $('rcStart').disabled=busy||other;$('rcStop').disabled=!busy;
+  $('rcGrid').hidden=!r;$('rcUseRow').hidden=!(r&&r.lines['RA+'].works&&r.lines['RA-'].works);
+  if(r){const L=n=>{const l=r.lines[n];return l.works==null?'not measured':(l.works?'✓ ':'✗ ')+l.rate+'″/s ('+l.arcsec+'″)'};
+    $('rcPlus').textContent=L('RA+');$('rcMinus').textContent=L('RA-');
+    $('rcExp').textContent=r.expected_arcsec+'″ each';
+    $('rcDir').textContent=r.direction==='unknown'?'unknown (no solve)':r.changed?'east: RA direction set to '+r.changed:'west ✓'}
+  if(busy&&$('rcMore'))$('rcMore').open=true}
 function showDecFields(){const d=$('dec_drive').value;
   for(const el of document.querySelectorAll('.dec-st4'))el.hidden=d!=='st4';
   for(const el of document.querySelectorAll('.dec-stepper'))el.hidden=d!=='stepper'}
@@ -450,7 +487,7 @@ function showFocus(F){
       '<circle cx="'+(bi/n*196+2).toFixed(1)+'" cy="56" r="2.5" fill="var(--accent)"/>'}else g.innerHTML='';
   if(F.crop){$('foStar').src=F.crop;$('foStar').hidden=false}
   if(F.message)$('foMsg').textContent=F.message;
-  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.filter_test&&st.filter_test.state!=='idle');
+  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.filter_test&&st.filter_test.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
   document.querySelectorAll('.foMv').forEach(x=>x.disabled=busy||other);
   $('foAuto').disabled=busy||other;$('foMeas').disabled=busy||other;$('foHome').disabled=busy||other;$('foStop').disabled=!busy}
 async function ft(c){
@@ -470,7 +507,7 @@ function showFilterTest(T){
   $('ftLeft').textContent=busy&&p?fmt((T.total-T.done)*(p.exposure+3)+Math.abs(T.offset_deg)*3600/0.865*0.008*1.5):'–';
   $('ftFiles').textContent=(T.files||[]).map(f=>f.file+' ('+(f.again?'centre again':f.offset+'°')+')').join(' · ');
   if(T.message)$('ftMsg').textContent=T.message;
-  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle');
+  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
   $('ftStart').disabled=busy||other;$('ftStop').disabled=!busy;
   ['ftExp','ftN','ftOff'].forEach(i=>$(i).disabled=busy)}
 function showPolar(p){
@@ -582,9 +619,10 @@ async function poll(){
   try{st=await (await fetch('/status')).json()}catch(e){$('state').textContent=off?'Shut down: safe to unplug in about 20 s':'No connection to the rig';$('chipState').textContent=off?'Shut down':'Offline';$('chipBatt').textContent='';$('chip').classList.remove('busy');return}
   $('sim').hidden=!st.simulation;
   const pol=(st.polar||{}).state,poi=(st.pointing||{}).state;
-  const camUse=st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle');
+  const rcBusy=!!(st.ra_check&&st.ra_check.state!=='idle');
+  const camUse=st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;
   const act=st.busy?(st.state+(st.total?' '+st.frame+'/'+st.total:'')):pol==='capturing'||pol==='live'?'Polar alignment':
-    poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':st.state;
+    poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':rcBusy?'Checking RA':st.state;
   $('chipState').textContent=act;$('chipBatt').textContent=st.camera&&st.camera.batterylevel?' · '+st.camera.batterylevel:'';
   $('chip').classList.toggle('busy',!!camUse);
   $('state').textContent=st.state+(st.pause_requested&&st.busy?' (pausing after this frame)':'')+(st.error?': '+st.error:'');
@@ -600,14 +638,18 @@ async function poll(){
   $('ffChg').textContent=st.state==='Refocusing'?'refocusing…':ff.change_pct!=null?(ff.change_pct>0?'+':'')+ff.change_pct+'%'+(ff.change_pct>15?' ⚠':''):(ff.history&&ff.history.length?'measuring…':'–');
   if(ff.refocused&&st.state!=='Refocusing')$('ffChg').textContent+=' · refocused '+ff.refocused+'×';
   $('ffChg').style.color=ff.change_pct>15?'var(--alert)':'';
+  const lt=st.latest;$('latest').hidden=!lt;
+  if(lt&&lt.file!==latestFile){latestFile=lt.file;const u='/latest.jpg?f='+encodeURIComponent(lt.file);
+    $('latestImg').src=u;$('latestLink').href=u;$('latestCap').textContent='Latest frame: '+lt.file+' at '+lt.time+' (tap for full size)'}
   $('bar').style.width=(st.total?100*st.frame/st.total:0)+'%';
-  $('bStart').disabled=st.busy||!!(st.filter_test&&st.filter_test.state!=='idle');$('bStop').disabled=!st.busy;
+  $('bStart').disabled=st.busy||!!(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;$('bStop').disabled=!st.busy;
   $('bPause').disabled=!st.busy;$('bPause').textContent=st.pause_requested?'Resume':'Pause';
   $('bSave').disabled=st.busy;RUN.forEach(k=>$(k).disabled=st.busy);
   if(!off)$('bOff').disabled=camUse;
   if(st.polar)showPolar(st.polar);
   if(st.focus)showFocus(st.focus);
   if(st.filter_test)showFilterTest(st.filter_test);
+  if(st.ra_check)showRaCheck(st.ra_check,camUse&&!rcBusy);
   if(camUse!==camBusy){camBusy=camUse;document.querySelectorAll('#camSet select,#image_iso,#pa_iso,#image_aperture,#pa_aperture,#image_format,#pa_format').forEach(e=>e.disabled=camUse)}
   showMosaic();
   if(st.log_seq!==lastLog){lastLog=st.log_seq;const l=$('log');l.textContent=st.log.join('\n');l.scrollTop=l.scrollHeight;
