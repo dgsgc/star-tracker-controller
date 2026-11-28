@@ -83,9 +83,9 @@ Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
 
 [![A complete rig](docs/setup.svg)](docs/hardware.md)
 
-Easiest: the ready-made [ST-4 board](hardware/st4-board/) (order from JLCPCB; first boards being tested) ·
-Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · No soldering: [docs/nosolder.svg](docs/nosolder.svg)
-(untested) · Checklist for each night: [docs/checklist.svg](docs/checklist.svg)
+No soldering: a plug-on relay board and an RJ12 socket, [docs/nosolder.svg](docs/nosolder.svg) (being tested) ·
+Soldered optocouplers: [docs/wiring.svg](docs/wiring.svg) · Checklist for each night:
+[docs/checklist.svg](docs/checklist.svg)
 
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your home WiFi and SSH.
@@ -95,7 +95,7 @@ Wiring diagram: [docs/wiring.svg](docs/wiring.svg) · No soldering: [docs/nosold
    ```
 3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
 4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
-   guide rate, the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
+   guide rate, the ST-4 outputs (relay board or optocouplers), the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
 5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
 

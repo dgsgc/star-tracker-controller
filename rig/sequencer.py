@@ -37,6 +37,8 @@ class Settings:
     guide_rate: float = 0.5         # x sidereal
     ra_plus_cal: float = 0.0        # measured arcsec/s; 0 = use guide_rate
     ra_minus_cal: float = 0.0
+    st4_outputs: str = "optos"      # which board switches the ST-4 lines (rig/st4.py OUTPUTS): sets the GPIO pins
+    ra_direction: str = "normal"    # "reversed" swaps RA+ and RA- (instead of swapping two wires)
     dec_drive: str = "none"         # "none" (RA-only dithers), "st4" (DEC guide pulses on the ST-4 port), "stepper"
     dec_plus_cal: float = 0.0       # ST-4 DEC: measured arcsec/s; 0 = use guide_rate
     dec_arcsec_per_step: float = 0.0  # stepper: measured; 0 = DEC dithering off

@@ -53,7 +53,7 @@ from .plans import PlanError, PlanStore, parse_send_file
 from .pointing import PointingSession
 from .polar_session import PolarSession
 from .sequencer import Sequencer, Settings, State
-from .st4 import St4
+from .st4 import DIRECTIONS, OUTPUTS, St4, ra_pins
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
 from .plans import DATA_DIR
@@ -184,10 +184,15 @@ class Rig:
                 self.log("Camera connected")
             except Exception:
                 self.log("Camera not found yet: switch it on (mode dial on B, or M if it has no B); it connects by itself")
-        self.st4 = St4(self.backend)
         self.settings = load_settings()
-        if self.settings.dec_drive not in DRIVES:
+        if self.settings.st4_outputs not in OUTPUTS:
+            self.settings.st4_outputs = "optos"
+        if self.settings.ra_direction not in DIRECTIONS:
+            self.settings.ra_direction = "normal"
+        if self.settings.dec_drive not in DRIVES or (self.settings.dec_drive == "st4"
+                                                     and not OUTPUTS[self.settings.st4_outputs]["dec"]):
             self.settings.dec_drive = "none"
+        self.st4 = self._make_st4()
         self.dec = make_dec(self.settings.dec_drive, self.backend, self.settings.dec_backlash_steps)
         self.seq = Sequencer(self.camera, self.st4, self.dec, self.settings, log=self.log)
         solver = None
@@ -573,6 +578,16 @@ class Rig:
                     return f"DEC drive must be one of {', '.join(DRIVES)}"
                 new.dec_drive = value
                 continue
+            if name == "st4_outputs":
+                if value not in OUTPUTS:
+                    return f"ST-4 outputs must be one of {', '.join(OUTPUTS)}"
+                new.st4_outputs = value
+                continue
+            if name == "ra_direction":
+                if value not in DIRECTIONS:
+                    return "RA direction must be normal or reversed"
+                new.ra_direction = value
+                continue
             if name in fields_by_name and fields_by_name[name].type in (bool, "bool"):
                 # 23 Nov 2026: true/false settings (image_live_view) used to be dropped here without a word.
                 if not isinstance(value, bool):
@@ -591,15 +606,31 @@ class Rig:
             setattr(new, name, int(v) if isinstance(getattr(new, name), int) else v)
         if new.min_step_px > new.max_dither_px * 2:
             return "Min step can't be more than twice the max offset"
+        if new.dec_drive == "st4" and not OUTPUTS[new.st4_outputs]["dec"]:
+            return "That ST-4 output board has no DEC outputs: choose another DEC drive"
+        if self.st4.pulsing or self.dec.moving:
+            return "Wait for the guide pulse or DEC move to finish"
         drive_changed = new.dec_drive != self.settings.dec_drive
+        outputs_changed = (new.st4_outputs, new.ra_direction) != (self.settings.st4_outputs, self.settings.ra_direction)
         for f in fields(Settings):
             setattr(self.settings, f.name, getattr(new, f.name))
         self.dec.backlash_steps = self.settings.dec_backlash_steps
         save_settings(self.settings)
         self.log("Settings saved")
-        if drive_changed:
+        if drive_changed or outputs_changed:
+            # Release the old pins before claiming new ones (the relay board's RA pins are the optos' DEC pins).
+            self.dec.close()
+            self.st4.close()
+            self.st4 = self._make_st4()
+            self.seq.st4 = self.st4
             self._swap_dec()
+            if outputs_changed:
+                self.log(f"ST-4 outputs: {OUTPUTS[self.settings.st4_outputs]['label']}, RA {self.settings.ra_direction}")
         return None
+
+    def _make_st4(self) -> St4:
+        plus, minus = ra_pins(self.settings.st4_outputs, self.settings.ra_direction)
+        return St4(self.backend, ra_plus=plus, ra_minus=minus)
 
     ST4_TEST_MS = 2000
 

@@ -1,4 +1,4 @@
-"""RA guide pulses on the ST-4 port, through the two PC817C optos.
+"""RA guide pulses on the ST-4 port, through optocouplers or relays (see OUTPUTS).
 
 Same rules as the ESP32 lib/st4 driver:
   - all outputs low when created and when closed
@@ -9,13 +9,28 @@ Same rules as the ESP32 lib/st4 driver:
 This driver is one axis (RA). DEC on the ST-4 port, for mounts that guide in DEC, uses a second one on other
 pins (rig/decdrive.py).
 
-Pins (BCM): RA+ GPIO17 (header 11), RA- GPIO27 (header 13).
+Pins (BCM): set by the ST-4 output board in Settings (OUTPUTS below). The default, "optos", is the hand-built
+circuit in docs/hardware.md: RA+ GPIO17 (header 11), RA- GPIO27 (header 13).
 """
 from __future__ import annotations
 
 import enum
 import threading
 import time
+
+# ST-4 output boards (Settings.st4_outputs). Pins are BCM; "dec" is None when the board has no DEC outputs.
+# Every board here switches a line on with its pin HIGH.
+OUTPUTS = {
+    "optos": {"label": "Optocouplers on GPIO17/27 (DEC 22/5)", "ra": (17, 27), "dec": (22, 5)},
+    "zero_relay": {"label": "SB Components Zero Relay (GPIO22/5)", "ra": (22, 5), "dec": None},
+}
+DIRECTIONS = ("normal", "reversed")
+
+
+def ra_pins(outputs: str = "optos", direction: str = "normal") -> tuple[int, int]:
+    """(RA+ pin, RA- pin) for a board; "reversed" swaps them, for when a dither moves the stars the wrong way."""
+    plus, minus = OUTPUTS[outputs]["ra"]
+    return (minus, plus) if direction == "reversed" else (plus, minus)
 
 
 class Result(enum.Enum):

@@ -263,6 +263,10 @@ label select{flex:0 1 50%;max-width:60%}
   <label for="ra_plus_cal"><span>RA+ measured ("/s)<small>0 = use guide rate</small></span><input id="ra_plus_cal" name="ra_plus_cal" type="number" step="any" min="0"></label>
   <label for="ra_minus_cal"><span>RA− measured ("/s)<small>0 = use guide rate</small></span><input id="ra_minus_cal" name="ra_minus_cal" type="number" step="any" min="0"></label>
   <label for="sensor_width_px"><span>Sensor width (pixels)<small>full-size image width</small></span><input id="sensor_width_px" name="sensor_width_px" type="number" min="500"></label>
+  <label for="st4_outputs"><span>ST-4 outputs<small>the board wired to the ST-4 lead</small></span><select id="st4_outputs" name="st4_outputs">
+    <option value="optos">Optocouplers (GPIO17/27)</option><option value="zero_relay">Zero Relay board (GPIO22/5)</option></select></label>
+  <label for="ra_direction"><span>RA direction<small>reverse if dithers move the wrong way</small></span><select id="ra_direction" name="ra_direction">
+    <option value="normal">Normal</option><option value="reversed">Reversed (RA+ and RA− swapped)</option></select></label>
   <label for="dec_drive"><span>DEC drive<small>how DEC dithers move</small></span><select id="dec_drive" name="dec_drive" onchange="showDecFields()">
     <option value="none">None (RA-only dithers)</option><option value="st4">ST-4 port (mount guides DEC)</option><option value="stepper">Stepper motor on DEC</option></select></label>
   <label for="dec_plus_cal" class="dec-st4"><span>DEC measured ("/s)<small>0 = use guide rate</small></span><input id="dec_plus_cal" name="dec_plus_cal" type="number" step="any" min="0"></label>
@@ -277,7 +281,8 @@ label select{flex:0 1 50%;max-width:60%}
   <h2 style="margin-top:12px">Test ST-4 outputs</h2>
   <p style="margin:4px 0;color:var(--mut);font-size:13px">Checks the wiring with a meter: each button switches one guide
   line on for 2 s, and the meter between that ST-4 pin and common should drop from about 3–5 V to near 0 V.
-  The mount moves a few arcseconds meanwhile. DEC lines only with DEC drive “ST-4 port”.</p>
+  The mount moves a few arcseconds meanwhile, and a relay board clicks. DEC lines only with DEC drive “ST-4 port”
+  (not on the Zero Relay board, which has two relays).</p>
   <div class="row" id="st4Btns">
     <button type="button" onclick="st4test('RA+')">RA+</button><button type="button" onclick="st4test('RA-')">RA−</button>
     <button type="button" onclick="st4test('DEC+')">DEC+</button><button type="button" onclick="st4test('DEC-')">DEC−</button>

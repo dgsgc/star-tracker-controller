@@ -5,31 +5,59 @@
 Everything runs from the Pi; there are no buttons or lights. Pin numbers are the Pi's physical header pins;
 GPIO numbers are BCM.
 
-## Easiest: the ST-4 board
-A Pi Zero-sized board that plugs onto the Pi's 40-pin header and takes a normal ST-4 lead: the optocoupler circuit
-below, with nothing to wire. Order it from JLCPCB with the files in [hardware/st4-board](../hardware/st4-board/):
-about £13 for 5 boards with the small parts fitted (you solder three connectors), or with everything fitted for more.
-**The first boards are being made and tested now**; until then, the hand-built lead below is the proven route.
-
-If you use the board, skip the optocouplers, resistors and box in the parts list below; you still need an ST-4 lead
-with a plug on both ends (6P6C, straight-through).
-
 ## Parts
 | Part | Notes | About |
 |---|---|---|
-| Raspberry Pi Zero 2 W | or a Pi 3, 4 or 5 | £15–60 |
+| Raspberry Pi Zero 2 WH | the "H" has the 40-pin header fitted; a Pi 3, 4 or 5 also works | £15–60 |
 | microSD card, 16 GB or more | | £5 |
 | 5 V supply, 2.5 A | USB power bank, or a 12 V to 5 V converter if you run everything from 12 V | £5–15 |
-| PC817 optocouplers | **2** for RA only, **4** with DEC on ST-4 | £1 |
-| 330 Ω resistors | one per optocoupler | – |
-| ST-4 lead (6P6C / RJ12, all six wires) | cut one end off, or use a socket | £3 |
 | USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
-| Small box, wire, heatshrink | keep the optos' legs insulated | – |
+| ST-4 lead (6P6C / RJ12, all six wires, straight-through) | many trackers and guide cameras come with one | £3 |
+| ST-4 outputs | the relay board below (no soldering), or the soldered optocoupler lead | £1–15 |
 
 Optional DEC stepper (trackers with a manual DEC axis): a 28BYJ-48 5 V motor on a ULN2003 board, a GT2 belt and
 pulleys on the DEC slow-motion, and a bracket you make to suit your mount.
 
-## ST-4 through optocouplers
+## Easiest: a relay board, no soldering (being tested)
+![No-solder build: Pi, relay board, RJ12 socket breakout and an ST-4 lead](nosolder.svg)
+
+A relay is a switch worked by a small coil: when the Pi switches a relay on, it connects a guide line to the mount's
+common, just like pressing a direction button on a hand controller. The mount and the Pi share nothing electrically,
+and it switches fully whatever the Pi's voltage. **The first board is on order and being tested; until then the
+soldered lead below is the proven route.**
+
+| Part | Notes | About |
+|---|---|---|
+| SB Components **Zero Relay** (2 channels) | a Pi Zero-size board with the 40-pin stacking header fitted; check the listing says assembled | £10–15 |
+| RJ12 6P6C **socket** breakout with screw terminals | the ST-4 lead plugs into it, so nothing gets cut | £3–5 |
+| 3 short wires | any hookup wire; screw terminals at both ends | – |
+
+1. Push the relay board onto the Pi's header so it sits over the Pi. Leave its small jumpers on: they connect
+   relay 1 to GPIO22 (pin 15) and relay 2 to GPIO5 (pin 29).
+2. Wire **relay 1 NO** to the breakout's **RA+** (ST-4 pin 3), **relay 2 NO** to **RA−** (pin 6), and **both COMs**
+   to **common** (pin 2). Leave NC empty.
+3. In **Settings › ST-4 outputs**, choose **Zero Relay board** and save.
+4. Plug an ST-4 lead from the breakout to the mount. It must be **6P6C** (all six contacts wired) and
+   **straight-through**: a 4-wire phone lead (6P4C) looks the same but has no pin 6, which is RA−.
+5. Check the lines as in [Check before connecting](#check-before-connecting) below: the relay clicks and the line
+   drops to near 0 V.
+6. Take a frame, dither, take another. If the stars moved the wrong way, set **Settings › RA direction** to
+   **Reversed**; no rewiring.
+
+**DEC stepper:** the stacking header brings all 40 pins out on top of the relay board, at the same positions as on
+the Pi, so the motor's jumper wires go there (pins 2, 16, 18, 22, 25, 32). The relays don't use any of the motor's
+pins. The Zero Relay has two relays, so it does RA only; for DEC on the ST-4 port use the optocoupler build.
+
+**Why not a ready-made optocoupler module?** The common 4-channel PC817 modules have 3 kΩ input resistors made for
+5 V and up. Tested from 3.1 V (28 Nov 2026), one switched only weakly, which may not pull a guide line low on every
+mount. Ordinary "5 V relay modules" are often switched on by a *low* input, so they'd hold the guide lines on while
+the Pi is idle. The relay board above has neither problem.
+
+## Soldered: ST-4 through optocouplers
+The proven build: **2** PC817 optocouplers for RA only (**4** with DEC on ST-4), a 330 Ω resistor for each, heatshrink
+or a small box to keep the legs insulated, and an ST-4 lead with one end cut off (or a socket breakout).
+In Settings, leave **ST-4 outputs** on **Optocouplers**.
+
 ![Wiring: Pi header pins through 330 Ω resistors and PC817 optocouplers to the ST-4 plug](wiring.svg)
 
 Each guide line is pulled to the mount's common through one optocoupler, so the Pi and the mount share nothing
@@ -55,28 +83,14 @@ start, after every pulse and when it stops.
 end and RA− (pin 6) at the other. Plug contacts counted left to right run opposite to the standard pin numbers, and
 the view from the other side is mirrored; don't go by wire colours either, as flat leads reverse them.
 
-**Check before connecting:** ST-4 pin numbering differs between drawings and cables.
-Once wired, **Settings › Test ST-4 outputs** switches each guide line on for 2 s: the meter between that pin and
+<a id="check-before-connecting"></a>**Check before connecting** (any build): ST-4 pin numbering differs between drawings,
+cables and breakout labels. Once wired, **Settings › Test ST-4 outputs** switches each guide line on for 2 s: the meter between that pin and
 common should drop to near 0 V. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
-line and common. If a dither moves the stars the wrong way, swap that axis's two wires.
+line and common. If a dither moves the stars the wrong way, set **Settings › RA direction** to **Reversed** (or swap the RA wires).
 
-## No-solder build (untested)
-The same circuit from two ready-made boards and jumper wires: a **4-channel PC817 optocoupler module** (about £3–5)
-and an **RJ12 6P6C breakout** with screw terminals (about £3–5), plus female-to-female jumpers.
-
-![No-solder build: Pi to a 4-channel opto module to an RJ12 breakout](nosolder.svg)
-
-- **Buy a "high-level trigger" module** (a high input switches it on). A low-level-trigger module would hold the guide
-  lines on while the Pi is idle, so the mount would drift.
-- Pi pins 11, 13 (and 15, 29 for DEC on ST-4) and a ground to the module's IN1–IN4 and GND. OUT1–OUT4 to the
-  breakout's ST-4 pins 3, 6 (4, 5), and the module's output ground (G2) to pin 2, common. Leave V1 / V2 unconnected.
-- **Check it works at 3.3 V:** many of these modules are made for 5 V inputs. With the mount on and a meter between a
-  guide pin and common on the breakout, press that line's button in **Settings › Test ST-4 outputs**: the reading
-  should drop from about 3–5 V to near 0 V for 2 s. If it doesn't, that module won't work from a Pi.
-- Breakout terminal labels vary: find the pins with the meter, as above.
-
-No module has been confirmed yet. If one works for you, please say which (a link or a photo) in an issue, so it can be
-listed here.
+## The ST-4 board (being tested)
+A Pi Zero-size board with the optocoupler circuit above, which plugs onto the header and takes an ST-4 lead. The design
+and JLCPCB order files are in [hardware/st4-board](../hardware/st4-board/); the first boards haven't been made yet.
 
 ## DEC stepper (optional)
 | ULN2003 | Pi pin (GPIO) |

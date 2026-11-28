@@ -137,6 +137,43 @@ class St4TestTests(unittest.TestCase):
         with mock.patch.object(type(self.rig.seq), "busy", new_callable=mock.PropertyMock, return_value=True):
             self.assertIn("Not during", self.rig.st4_test("RA+"))
 
+    def _pulse_pin(self, line):
+        """Which pin went high for a test pulse on line."""
+        b = self.rig.backend
+        start = len(b.log)
+        self.rig.ST4_TEST_MS = 50
+        self.assertIsNone(self.rig.st4_test(line))
+        self.assertTrue(wait_for(lambda: not self.rig.st4.pulsing, 2))
+        return {p for t, p, lvl in b.log[start:] if lvl}
+
+    def test_default_pins_are_the_optos(self):
+        self.assertEqual(self._pulse_pin("RA+"), {17})
+        self.assertEqual(self._pulse_pin("RA-"), {27})
+
+    def test_zero_relay_board_uses_gpio22_and_5(self):
+        self.assertIsNone(self.rig.set_settings({"st4_outputs": "zero_relay"}))
+        self.assertEqual(self._pulse_pin("RA+"), {22})
+        self.assertEqual(self._pulse_pin("RA-"), {5})
+        self.assertIs(self.rig.seq.st4, self.rig.st4)
+        self.assertEqual(rigapp.load_settings().st4_outputs, "zero_relay")
+
+    def test_reversed_swaps_ra(self):
+        self.assertIsNone(self.rig.set_settings({"ra_direction": "reversed"}))
+        self.assertEqual(self._pulse_pin("RA+"), {27})
+        self.assertEqual(self._pulse_pin("RA-"), {17})
+
+    def test_relay_board_has_no_dec(self):
+        self.assertIn("no DEC", self.rig.set_settings({"st4_outputs": "zero_relay", "dec_drive": "st4"}))
+        self.assertIsNone(self.rig.set_settings({"dec_drive": "st4"}))
+        self.assertIn("no DEC", self.rig.set_settings({"st4_outputs": "zero_relay"}))
+        # switching board and drive together works, and the DEC pins are free for the relay board's RA
+        self.assertIsNone(self.rig.set_settings({"st4_outputs": "zero_relay", "dec_drive": "stepper"}))
+        self.assertEqual(self._pulse_pin("RA+"), {22})
+
+    def test_bad_values_refused(self):
+        self.assertIn("ST-4 outputs", self.rig.set_settings({"st4_outputs": "gpio"}))
+        self.assertIn("RA direction", self.rig.set_settings({"ra_direction": "backwards"}))
+
 
 class FakeWidget:
     def __init__(self, value, choices=()):
