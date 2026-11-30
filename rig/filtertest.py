@@ -28,12 +28,13 @@ def default_offsets():
 
 class FilterTest:
     def __init__(self, camera, dec, settings, log, sim: bool, is_busy=lambda: False, prepare_camera=None,
-                 log_path: Path | None = None, sleep=time.sleep):
+                 log_path: Path | None = None, sleep=time.sleep, check_first=None):
         self.camera, self.dec, self.s, self.log, self.sim = camera, dec, settings, log, sim
         self.is_busy = is_busy
         self.prepare_camera = prepare_camera or (lambda: None)
         self.log_path = log_path
         self.sleep = sleep
+        self.check_first = check_first     # called with the first frame's Exposure: a problem message stops the test
         self.state = "idle"        # idle | moving | settling | exposing | returning
         self.message = ""
         self.plan = None           # {"offsets", "frames", "exposure"}
@@ -191,6 +192,12 @@ class FilterTest:
                     rec = {"pos": i, "offset": round(off, 2), "file": name, "again": i == last}
                     self.files.append(rec)
                     self._record(rec, exposure)
+                    if self.done == 1 and self.check_first:
+                        self.message = "Checking the first frame (plate solve and star size)"
+                        problem = self.check_first(exp)
+                        if problem:
+                            self._fail(problem)
+                            break
         except Exception as e:
             self._fail(f"stopped by an error: {e}")
         finally:

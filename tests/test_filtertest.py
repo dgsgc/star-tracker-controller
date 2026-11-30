@@ -157,6 +157,23 @@ class FilterTestTests(unittest.TestCase):
         self.assertIn("Stopped after 3 frames", self.ft.message)
         self.assertIn("back where it started", self.ft.message)
 
+    def test_first_frame_problem_stops_and_returns(self):
+        self.make()
+        seen = []
+        self.ft.check_first = lambda exp: seen.append(exp.jpeg[1]) or "the first frame's stars are 210\", 4.8× the last focus"
+        self.run_to_end({"exposure": 1, "frames": 2, "offsets": [0, 4]})
+        self.assertEqual(seen, ["IMG_0001.JPG"])
+        self.assertEqual(self.ft.done, 1)
+        self.assertEqual(self.dec.position, 0)
+        self.assertIn("4.8× the last focus", self.ft.message)
+        self.assertIn("DEC is back", self.ft.message)
+
+    def test_first_frame_check_passes(self):
+        self.make()
+        self.ft.check_first = lambda exp: None
+        self.run_to_end({"exposure": 1, "frames": 1, "offsets": [0, 4]})
+        self.assertEqual(self.ft.done, 3)
+
     def test_failed_exposure_stops_and_returns(self):
         self.make(fail_on=3)
         self.run_to_end({"exposure": 1, "frames": 2, "offsets": [0, 4, 8]})

@@ -327,6 +327,7 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   <label for="settle_s">Settle after dither (s)<input id="settle_s" name="settle_s" type="number" step="any" min="0"></label>
   <h3>Focus during runs</h3>
   <label for="refocus_pct"><span>Refocus when stars grow by (%)<small>0 = never (just a warning)</small></span><input id="refocus_pct" name="refocus_pct" type="number" step="any" min="0" max="100"></label>
+  <label for="first_frame_check"><span>Check the first frame<small>plate solve and star size; stops a blurred run</small></span><input id="first_frame_check" name="first_frame_check" type="checkbox"></label>
   <h3>Optics &amp; mount</h3>
   <label for="focal_mm">Focal length (mm)<input id="focal_mm" name="focal_mm" type="number" step="any" min="1"></label>
   <label for="pixel_um">Pixel size (µm)<input id="pixel_um" name="pixel_um" type="number" step="any" min="0.1"></label>
@@ -609,10 +610,10 @@ async function setIso(sel){
   catch(e){$('camMsg').textContent='No connection to the rig'}}
 async function loadSettings(){
   try{const s=await (await fetch('/settings')).json();
-    for(const k in s){const el=$(k);if(el&&document.activeElement!==el)el.value=s[k]}
+    for(const k in s){const el=$(k);if(el&&document.activeElement!==el){if(el.type==='checkbox')el.checked=!!s[k];else el.value=s[k]}}
     showDecFields();$('cFt').hidden=s.dec_drive!=='stepper'}catch(e){}}
 async function save(){
-  const body={};for(const el of $('f').elements){if(el.name)body[el.name]=el.tagName==='SELECT'?el.value:parseFloat(el.value)}
+  const body={};for(const el of $('f').elements){if(el.name)body[el.name]=el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.value:parseFloat(el.value)}
   try{const r=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     $('setMsg').textContent=r.ok?'Settings saved':await r.text();if(r.ok)loadSettings()}catch(e){$('setMsg').textContent='No connection to the rig'}}
 async function poll(){

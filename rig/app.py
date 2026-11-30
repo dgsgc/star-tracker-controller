@@ -54,7 +54,7 @@ from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
 from .racheck import RaCheck
-from .focus import FocusSession, jpeg_centre_grey, star_size
+from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_size, to_crop
 from . import hostinfo
 from .gpio import FakeBackend
 from .plans import PlanError, PlanStore, parse_send_file
@@ -232,6 +232,7 @@ class Rig:
             from .solver import Solver
             solver = Solver()
             threading.Thread(target=self._preload_solver, args=(solver,), daemon=True).start()
+        self.solver = solver
         self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver,
                                   is_busy=lambda: self.seq.busy or self.pointing.active or self.focus.active
                                   or self.ftest.active or self.racheck.active)
@@ -244,7 +245,8 @@ class Rig:
                                   or self.ftest.active or self.racheck.active)
         self.ftest = FilterTest(self.camera, self.dec, self.settings, self.log, sim,
                                 is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                or self.focus.active or self.racheck.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH)
+                                or self.focus.active or self.racheck.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH,
+                                check_first=self._check_filter_test_frame)
         self.racheck = RaCheck(self.camera, lambda: self.st4, self.settings, self.log, sim, solver=solver,
                                is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
                                or self.focus.active or self.ftest.active,
@@ -464,8 +466,15 @@ class Rig:
                 panel = p["panels"][self.shooting[1]]["name"]
         if not self._measuring.acquire(blocking=False):
             return                      # still measuring the last frame: skip this one (memory and CPU are tight)
+        first = self.seq.frames_done == 1 and self.settings.first_frame_check
         def go():
             try:
+                if first:
+                    problem = self.check_first_frame(data)
+                    if problem and self.seq.busy:
+                        self.seq.error = problem
+                        self.log(f"Run stopped after the first frame: {problem}")
+                        self.seq.request_stop()
                 self._measure_frame(data, name, panel)
             finally:
                 self._measuring.release()
@@ -530,6 +539,62 @@ class Rig:
                     ff["warned"] = False
             change = ff["change_pct"]
         self._log_frame(name, panel, arcsec, n, change)
+
+    def check_first_frame(self, data) -> str | None:
+        """The first frame of a run or filter test: are there real, sharp stars? A problem message, or None.
+
+        Hot pixels and JPEG noise read as dozens of "stars" the size of focused ones (29 Nov 2026), so a size
+        check alone passes a blurred frame. A plate solve needs a real star pattern, so: no solve, no go. If it
+        solves, the star size is compared with the last auto focus (or refocus)."""
+        ref = (self.focus.reference or {}).get("arcsec")
+        try:
+            if self.sim:
+                lens = self.focus.sim_lens
+                solved = lens.stars >= self.MIN_FRAME_STARS
+                arcsec = round(lens.fwhm_px(np.random.default_rng()) * self.focus.arcsec_per_px(), 1)
+            else:
+                if not data:
+                    return None
+                from PIL import Image
+                im = Image.open(io.BytesIO(data))
+                w, h = im.size
+                solved = None                       # no solver: skip that part
+                if self.solver is not None:
+                    im.draft("L", (1920, 1280))
+                    small = im.convert("L")
+                    if small.size[0] != 1920:
+                        small = small.resize((1920, round(small.size[1] * 1920 / small.size[0])))
+                    buf = io.BytesIO()
+                    small.save(buf, "JPEG", quality=90)
+                    del small
+                    solved = self.solver.solve(buf.getvalue(), self.settings.focal_mm,
+                                                self.settings.sensor_width_mm()) is not None
+                del im
+                g = jpeg_centre_grey(data, keep=0.6)
+                res = star_size(g, exclude=to_crop(self.focus.hot_map, w, h, 0.6))
+                del g
+                arcsec = round(res[0] * (self.settings.sensor_width_px / w) * self.focus.arcsec_per_px(), 1) if res else None
+        except Exception as e:
+            self.log(f"First frame check: couldn't check it ({e})")
+            return None
+        if solved is False:
+            return ("no star pattern found in the first frame (the plate solve failed): out of focus, cloud or "
+                    "the lens cap? Refocus with the filter in. (Settings › Check the first frame turns this off)")
+        if ref and arcsec and arcsec > REF_TOLERANCE * ref:
+            return (f"the first frame's stars are {arcsec:.0f}\", {arcsec / ref:.1f}× the last focus ({ref:.0f}\"): "
+                    "out of focus? Refocus with the filter in")
+        self.log("First frame check: " + ("plate solved, " if solved else "")
+                 + (f"stars {arcsec:.0f}\"" if arcsec else "star size not measured")
+                 + (f" (focus {ref:.0f}\")" if ref else " (no auto focus to compare with)"))
+        return None
+
+    def _check_filter_test_frame(self, exp) -> str | None:
+        if not self.settings.first_frame_check:
+            return None
+        data = None
+        if not self.sim and exp.jpeg:
+            data = self.camera.download(*exp.jpeg)
+        return self.check_first_frame(data)
 
     def _log_frame(self, name, panel, arcsec, n, change):
         if self.sim:

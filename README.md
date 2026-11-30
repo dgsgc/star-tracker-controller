@@ -27,7 +27,10 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
   then shoots the panel's frames.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
-  runs that warns or refocuses when the stars grow.
+  runs that warns or refocuses when the stars grow. Auto focus ignores hot pixels and noise, and says when its
+  frames are too short to show real stars.
+- **First-frame check:** the first frame of a run is plate solved and its star size compared with the last auto
+  focus, so a run that's out of focus (say after fitting a filter) stops at once instead of wasting the night.
 - **Latest frame and copying:** the run card shows each frame as it's taken, and `tools/fetch_frames.py` copies a
   night's frames to your computer without stopping the rig.
 - **Field WiFi:** away from home WiFi the Pi makes its own network; its name and password are on the page.

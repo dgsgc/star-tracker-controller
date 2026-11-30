@@ -7,9 +7,12 @@ The EF 50 mm f/1.8 STM is focus-by-wire, and the 60D drives it over USB in live 
   measure  one frame: median star size (FWHM, arcsec) of up to 80 stars, and a crop of one star
   home     to the infinity end (coarse Far moves until the lens stops); positions count from there. Best focus
            is NOT at the stop: about 36 fine steps in at f/4 (22 Nov 2026)
-  auto     home, medium steps in until the stars grow again, then fine steps through the best,
-           a curve fitted to the fine steps, then home again and step straight to the best
-           (always arriving from the same direction)
+  auto     home, map the hot pixels (one frame well out of focus), home, medium steps in until the stars grow
+           again, then fine steps through the best, a curve fitted to the fine steps, then home again and step
+           straight to the best (always arriving from the same direction). During the sweeps a star counts only
+           if it was also in the frame before (noise specks are random), and a medium sweep whose sizes hardly
+           change is refused (hot pixels and noise read the same at every focus: 29 Nov 2026). The final star
+           size is kept as the reference the first frame of a run is checked against.
   stop     stops after the current move or frame
 
 Frames use the alignment ISO, the imaging aperture (focus where you'll shoot) and the alignment exposure,
@@ -43,20 +46,35 @@ REFOCUS_STEP = 2                    # ... in pairs of fine steps (17 frames)
 MIN_STARS = 20                      # fewer stars than this and a focus frame isn't trusted (23 Nov 2026: in twilight a
                                     # 19-star frame read 45" at the end stop, mostly hot pixels, and sent auto focus the wrong way)
 MIN_GAIN = 0.03                     # keep a new focus only if its stars are at least 3 % smaller
+# 30 Nov 2026: on the 29 Nov frames the measurement counted hot pixels and JPEG noise specks as "80 stars" of
+# 44-51", the same size as stars in focus, even with the lens cap on. Three defences:
+MATCH_PX = 3.0                      # a star must sit within this of a point (full-resolution JPEG pixels)
+HOT_MAP_COARSE = 3                  # 1. hot pixels: a frame this many coarse moves in from the infinity end (~165
+HOT_MAX_FWHM_PX = 6.0               #    fine steps) blurs real stars away; small "stars" still there are hot pixels
+                                    # 2. noise specks: during a sweep a star counts only if it was also in the
+                                    #    frame before (stars stay put while tracking; specks are random)
+FLAT_RATIO = 1.25                   # 3. a medium sweep with no clear minimum whose sizes all lie within 25 % is
+                                    #    refused: real stars grow away from focus, hot pixels don't
+REF_TOLERANCE = 1.5                 # first frame of a run: stars this many times the last focus result = out of focus
 
 
-def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0):
-    """Median FWHM (pixels) of the brighter unsaturated stars in a greyscale image (numpy uint8, 0-255),
-    the star count, and (y, x) of a typical star for the crop. None if no stars are found.
+def star_list(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0, exclude=None, require=None,
+              tol: float = MATCH_PX):
+    """The brighter unsaturated stars in a greyscale image (numpy uint8, 0-255).
 
-    Memory matters on the Pi Zero (about 200 MB free beside the rig): stars are found on a half-size copy and
-    only small full-resolution patches around them are fitted (22 Nov 2026: a full-size float pipeline on an
-    18 MP frame got the rig killed for running out of memory).
-    gamma: undo a brightness curve first (1 = measure as is). The rig measures the camera's JPEG as it is:
-    the curve makes stars read wider than in the RAW, but the smallest reading is still the best focus, and undoing
-    it lets single hot pixels pass for sharp stars."""
+    exclude: (y, x) points to ignore (a hot-pixel map); require: (y, x) points a star must be near (the stars of
+    the frame before), or None. Returns (stars, seen): stars a list of (fwhm_px, y, x) that pass both, seen an
+    array of (y, x) of every star fitted that isn't excluded (whether or not it passed `require`), for the next
+    frame to be matched against."""
     from scipy import ndimage
     from scipy.optimize import curve_fit
+
+    exclude = None if exclude is None or len(exclude) == 0 else np.asarray(exclude, float)
+    if require is not None:
+        require = np.asarray(require, float).reshape(-1, 2)
+
+    def close(pts, y, x):
+        return pts is not None and len(pts) > 0 and float(np.min(np.hypot(pts[:, 0] - y, pts[:, 1] - x))) <= tol
 
     H, W = gray.shape
     h2, w2 = H // 2, W // 2
@@ -69,7 +87,7 @@ def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0):
     peaks = (sm == ndimage.maximum_filter(sm, 9)) & (sm > 8 * noise)
     ys, xs = np.nonzero(peaks)
     if len(ys) == 0:
-        return None
+        return [], np.zeros((0, 2))
     order = np.argsort(-sm[ys, xs])
     del sm, peaks
     r = 12
@@ -78,14 +96,16 @@ def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0):
     def gauss(c, a, y0, x0, s, b):
         return (a * np.exp(-((c[0] - y0) ** 2 + (c[1] - x0) ** 2) / (2 * s * s)) + b).ravel()
 
-    sizes, where = [], []
+    stars, seen = [], []
     for i in order[:max_stars * 3]:
         y, x = int(ys[i]) * 2 + 1, int(xs[i]) * 2 + 1
         if y < r + 2 or x < r + 2 or y >= H - r - 2 or x >= W - r - 2:
             continue
-        near = gray[y - 2:y + 3, x - 2:x + 3]                  # the brightest full-resolution pixel nearby
-        dy, dx = np.unravel_index(int(np.argmax(near)), near.shape)
+        patch = gray[y - 2:y + 3, x - 2:x + 3]                 # the brightest full-resolution pixel nearby
+        dy, dx = np.unravel_index(int(np.argmax(patch)), patch.shape)
         y, x = y + dy - 2, x + dx - 2
+        if close(exclude, y, x):
+            continue
         raw = gray[y - r:y + r + 1, x - r:x + r + 1]
         if raw.max() >= 250:            # saturated: its core is clipped, so it looks bigger than it is
             continue
@@ -100,15 +120,46 @@ def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0):
         s = abs(p[3])
         if p[0] <= 0 or not 0.6 < s < r or abs(p[1]) > 4 or abs(p[2]) > 4:   # 0.6: hot pixels are smaller
             continue
-        sizes.append(2.3548 * s)
-        where.append((y, x))
-        if len(sizes) >= max_stars:
+        seen.append((y, x))
+        if require is not None and not close(require, y, x):
+            continue
+        stars.append((2.3548 * s, y, x))
+        if len(stars) >= max_stars:
             break
-    if not sizes:
+    return stars, np.array(seen, float).reshape(-1, 2)
+
+
+def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0, exclude=None, require=None):
+    """Median FWHM (pixels) of the brighter unsaturated stars in a greyscale image (numpy uint8, 0-255),
+    the star count, and (y, x) of a typical star for the crop. None if no stars are found.
+    exclude / require: as for star_list.
+
+    Memory matters on the Pi Zero (about 200 MB free beside the rig): stars are found on a half-size copy and
+    only small full-resolution patches around them are fitted (22 Nov 2026: a full-size float pipeline on an
+    18 MP frame got the rig killed for running out of memory).
+    gamma: undo a brightness curve first (1 = measure as is). The rig measures the camera's JPEG as it is:
+    the curve makes stars read wider than in the RAW, but the smallest reading is still the best focus, and undoing
+    it lets single hot pixels pass for sharp stars."""
+    stars, _ = star_list(gray, max_stars, gamma, exclude, require)
+    if not stars:
         return None
+    sizes = np.array([s[0] for s in stars])
     med = float(np.median(sizes))
-    k = int(np.argmin(np.abs(np.array(sizes) - med)))
-    return med, len(sizes), where[k]
+    k = int(np.argmin(np.abs(sizes - med)))
+    return med, len(stars), (stars[k][1], stars[k][2])
+
+
+def centre_box(w: int, h: int, keep: float) -> tuple:
+    """(left, top) of the centre crop jpeg_centre_grey keeps, in full-image pixels."""
+    return int(w * (1 - keep) / 2), int(h * (1 - keep) / 2)
+
+
+def to_crop(points, w: int, h: int, keep: float):
+    """Full-image (y, x) points -> coordinates in the centre crop (None stays None)."""
+    if points is None:
+        return None
+    mx, my = centre_box(w, h, keep)
+    return np.asarray(points, float).reshape(-1, 2) - (my, mx)
 
 
 def jpeg_centre_grey(data: bytes, keep: float = 0.5) -> np.ndarray:
@@ -119,7 +170,7 @@ def jpeg_centre_grey(data: bytes, keep: float = 0.5) -> np.ndarray:
     im.draft("L", im.size)
     im = im.convert("L")
     w, h = im.size
-    mx, my = int(w * (1 - keep) / 2), int(h * (1 - keep) / 2)
+    mx, my = centre_box(w, h, keep)
     return np.asarray(im.crop((mx, my, w - mx, h - my)))
 
 
@@ -164,6 +215,10 @@ class FocusSession:
         self.last = None                # {"arcsec", "stars", "file"}
         self.crop = None
         self.focus_pair = None          # (medium, fine) steps in from the infinity end that auto focus chose
+        self.hot_map = None             # (y, x) of hot pixels in the full image, from the last auto focus
+        self.reference = None           # {"arcsec", "aperture"}: the star size auto focus or a refocus ended on
+        self._in_sweep = False          # during a sweep a star must also be in the frame before (noise specks aren't)
+        self._prev_seen = None
         self._stop = threading.Event()
         self._thread = None
         self._rng = np.random.default_rng()
@@ -214,6 +269,7 @@ class FocusSession:
                 self.message = f"Focus stopped: {e}"
                 self.log(f"Focus: {self.message}")
             finally:
+                self._end_sweep()
                 self._live_view_off()
                 self.state = "idle"
         self._thread = threading.Thread(target=go, daemon=True)
@@ -265,10 +321,50 @@ class FocusSession:
             n = self.sim_lens.stars
             self.last = {"arcsec": round(px * self.arcsec_per_px(), 1), "stars": n, "file": "sim", "usable": n >= MIN_STARS}
             if n < MIN_STARS:
-                self.message = f"Only {n} stars: too few to judge focus (twilight or cloud?)"
+                self.message = f"Only {n} stars: too few to judge focus (twilight, cloud, or use longer focus frames)"
                 return None
             self._record(self.last["arcsec"])
             return self.last["arcsec"]
+        data, name = self._take_frame()
+        if data is None:
+            return None
+        from PIL import Image
+        w, h = Image.open(io.BytesIO(data)).size
+        g = jpeg_centre_grey(data)
+        del data
+        excl = to_crop(self.hot_map, w, h, 0.5)
+        req = None
+        if self._in_sweep:
+            req = self._prev_seen if self._prev_seen is not None else np.zeros((0, 2))
+        stars, seen = star_list(g, exclude=excl, require=req)
+        first_of_sweep = self._in_sweep and self._prev_seen is None
+        if self._in_sweep:
+            self._prev_seen = seen
+        if not stars:
+            if first_of_sweep:
+                self.message = "First frame: its stars are the reference for the next one"
+            elif len(seen):
+                self.message = "No star repeated from the frame before: noise, not stars (use longer focus frames)"
+            else:
+                self.message = "No stars measured: check the lens cap, cloud, and that it's not far out of focus"
+            self.last = {"arcsec": None, "stars": 0, "file": name, "usable": False}
+            return None
+        sizes = np.array([st[0] for st in stars])
+        px, n = float(np.median(sizes)), len(stars)
+        k = int(np.argmin(np.abs(sizes - px)))
+        self.last = {"arcsec": round(px * self.arcsec_per_px(), 1), "stars": n, "file": name, "usable": n >= MIN_STARS}
+        try:
+            self.crop = star_crop_png(g, (stars[k][1], stars[k][2]))
+        except Exception:
+            self.crop = None
+        if n < MIN_STARS:
+            self.message = f"Only {n} stars: too few to judge focus (twilight, cloud, or use longer focus frames)"
+            return None
+        self._record(self.last["arcsec"])
+        return self.last["arcsec"]
+
+    def _take_frame(self):
+        """One focus frame from live view: (JPEG bytes, file name), or (None, None) with the message set."""
         cam = self.camera
         old_format = cam.get("imageformat")
         try:
@@ -284,24 +380,36 @@ class FocusSession:
                 self.log(f"Focus: couldn't put the image format back ({e}): check the Camera card")
         if not exp.ok:
             self.message = exp.error or "Exposure failed"
-            return None
-        g = jpeg_centre_grey(cam.download(*exp.jpeg))
-        res = star_size(g)
-        if res is None:
-            self.message = "No stars measured: check the lens cap, cloud, and that it's not far out of focus"
-            self.last = {"arcsec": None, "stars": 0, "file": exp.jpeg[1]}
-            return None
-        px, n, yx = res
-        self.last = {"arcsec": round(px * self.arcsec_per_px(), 1), "stars": n, "file": exp.jpeg[1], "usable": n >= MIN_STARS}
-        try:
-            self.crop = star_crop_png(g, yx)
-        except Exception:
-            self.crop = None
-        if n < MIN_STARS:
-            self.message = f"Only {n} stars: too few to judge focus (twilight or cloud?)"
-            return None
-        self._record(self.last["arcsec"])
-        return self.last["arcsec"]
+            return None, None
+        return cam.download(*exp.jpeg), exp.jpeg[1]
+
+    def _map_hot_pixels(self):
+        """With the lens well out of focus real stars smear into faint discs, but hot pixels stay sharp: note
+        where they are, so later frames ignore them. Leaves the lens there (the caller goes home after)."""
+        self.message = "Mapping hot pixels (lens well out of focus)"
+        self._move("Near", 3, HOT_MAP_COARSE)
+        if self._stop.is_set():
+            return
+        if self.sim:
+            self.hot_map = np.zeros((0, 2))
+            return
+        data, _ = self._take_frame()
+        if data is None:
+            return
+        from PIL import Image
+        w, h = Image.open(io.BytesIO(data)).size
+        g = jpeg_centre_grey(data)
+        del data
+        stars, _ = star_list(g, max_stars=400)
+        mx, my = centre_box(w, h, 0.5)
+        self.hot_map = np.array([(y + my, x + mx) for f, y, x in stars if f < HOT_MAX_FWHM_PX], float).reshape(-1, 2)
+        self.log(f"Focus: {len(self.hot_map)} hot pixels mapped")
+
+    def _start_sweep(self):
+        self._in_sweep, self._prev_seen = True, None
+
+    def _end_sweep(self):
+        self._in_sweep, self._prev_seen = False, None
 
     def _record(self, arcsec):
         self.history = (self.history + [arcsec])[-40:]
@@ -322,6 +430,13 @@ class FocusSession:
         self._home(full=True)
         if self._stop.is_set():
             return self._stopped()
+        self._map_hot_pixels()
+        if self._stop.is_set():
+            return self._stopped()
+        self._home()
+        if self._stop.is_set():
+            return self._stopped()
+        self._start_sweep()
         # 1. medium steps in from the infinity end until the stars clearly grow again
         self.message = "Searching in medium steps"
         sizes = {0: self._measure()}
@@ -341,9 +456,18 @@ class FocusSession:
         if self._stop.is_set():
             return self._stopped()
         if all(v is None for v in sizes.values()):
-            self.message = (f"Too few stars at every focus (under {MIN_STARS}): wait until it's darker or clearer"
+            self.message = (f"Too few stars at every focus (under {MIN_STARS}): use longer focus frames "
+                            "(Settings › Alignment exposure), or wait until it's darker or clearer"
                             if (self.last or {}).get("stars") else
-                            "No stars found at any focus: check the lens cap, cloud and the exposure")
+                            "No stars found at any focus: check the lens cap and cloud, or use longer focus frames")
+            self.log(f"Focus: {self.message}")
+            return
+        valid = [v for v in sizes.values() if v is not None]
+        if rising < 2 and len(valid) >= 4 and max(valid) < FLAT_RATIO * min(valid):
+            # 29 Nov 2026: hot pixels and noise read 44-48" at every focus and auto focus picked one of them
+            self.message = (f"Star size hardly changed across the focus range ({min(valid):.0f}–{max(valid):.0f}\"): "
+                            "these are probably hot pixels or noise, not stars. Use longer focus frames "
+                            "(Settings › Alignment exposure) and try again")
             self.log(f"Focus: {self.message}")
             return
         # 2. fine steps from one medium step before the best, through it
@@ -375,6 +499,8 @@ class FocusSession:
         self._move("Near", 1, target)
         self.focus_pair = (start, target)
         final = self._measure()
+        if final is not None:
+            self.reference = {"arcsec": final, "aperture": self.s.image_aperture}
         self.message = (f"Focused: stars {final:.0f}\" (best seen {self.best['arcsec']:.0f}\")" if final is not None
                         else "Focused, but the last frame couldn't be measured")
         self.log(f"Focus: {self.message}, {self.position} fine steps from the infinity end")
@@ -397,6 +523,7 @@ class FocusSession:
             mb, fb = m - back, max(0, f + back * STEP_FINE[2] - span)
             self.history, self.best = [], None
             self._home(full=True)
+            self._start_sweep()
             self.message = "Refocusing: searching around the current focus"
             self._move("Near", 2, mb)
             self._move("Near", 1, fb)
@@ -432,6 +559,8 @@ class FocusSession:
             self._move("Near", 1, pair[1])
             self.focus_pair = pair
             final = self._measure() if not self._stop.is_set() else None
+            if final is not None:
+                self.reference = {"arcsec": final, "aperture": self.s.image_aperture}
             if new_pair is None:
                 msg = f"kept the focus: {why}"
             else:
@@ -441,6 +570,7 @@ class FocusSession:
             self.message = "Refocus: " + msg
             return new_pair is not None, msg
         finally:
+            self._end_sweep()
             self._live_view_off()
             self.state = "idle"
 

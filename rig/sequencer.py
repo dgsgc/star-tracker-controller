@@ -55,6 +55,8 @@ class Settings:
     image_live_view: bool = False   # run frames from live view? Off: 23 Nov 2026 mirror-down frames were as sharp
                                     # (the 22 Nov soft frames were the homing), and live view warms the sensor
     refocus_pct: float = 15.0       # refocus during a run when stars grow this much (%) since its start; 0 = never
+    first_frame_check: bool = True  # check the first frame of a run or filter test: plate solve and star size against
+                                    # the last focus; stop if it fails (29 Nov 2026: 35 min of blurred subs went unnoticed)
 
     def rates(self, max_pulse_ms: int = 30000) -> Rates:
         nominal = self.guide_rate * SIDEREAL_ARCSEC_PER_S

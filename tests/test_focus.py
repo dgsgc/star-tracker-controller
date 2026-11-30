@@ -11,7 +11,7 @@ import numpy as np
 
 from rig import app as rigapp
 from rig import focus
-from rig.focus import FocusSession, SimLens, star_size
+from rig.focus import FocusSession, SimLens, star_list, star_size
 
 
 def wait_for(cond, timeout=60.0):
@@ -50,6 +50,48 @@ class StarSizeTests(unittest.TestCase):
         self.assertIsNone(star_size(np.full((300, 300), 30, np.uint8)))
 
 
+def add_blobs(img, points, fwhm=2.6, amp=120.0):
+    """Small sharp blobs (hot pixels or noise specks after the camera's JPEG) at given (y, x)."""
+    out = img.astype(float)
+    yy, xx = np.mgrid[0:img.shape[0], 0:img.shape[1]]
+    s = fwhm / 2.3548
+    for y, x in points:
+        box = (slice(int(y) - 8, int(y) + 9), slice(int(x) - 8, int(x) + 9))
+        out[box] += amp * np.exp(-((yy[box] - y) ** 2 + (xx[box] - x) ** 2) / (2 * s * s))
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def random_points(n, size=(600, 900), seed=7):
+    rng = np.random.default_rng(seed)
+    return [(rng.uniform(25, size[0] - 25), rng.uniform(25, size[1] - 25)) for _ in range(n)]
+
+
+class FalseStarTests(unittest.TestCase):
+    """29 Nov 2026: hot pixels and JPEG noise specks passed for stars of focused size."""
+
+    def test_hot_pixel_map_removes_them(self):
+        hot = random_points(40, seed=3)
+        img = add_blobs(np.full((600, 900), 30, np.uint8), hot)
+        stars, _ = star_list(img, max_stars=200)
+        self.assertGreater(len(stars), 30)                         # without the map they pass for stars
+        stars, _ = star_list(img, max_stars=200, exclude=np.array(hot))
+        self.assertEqual(stars, [])
+
+    def test_stars_must_repeat_during_a_sweep(self):
+        base = star_field(3.0, n=40, seed=5)
+        a = add_blobs(base, random_points(60, seed=11))            # same stars, different noise specks
+        b = add_blobs(base, random_points(60, seed=12))
+        _, seen_a = star_list(a, max_stars=200)
+        all_b, _ = star_list(b, max_stars=200)
+        kept, _ = star_list(b, max_stars=200, require=seen_a)
+        self.assertGreater(len(all_b), 60)
+        self.assertLessEqual(len(kept), 42)
+        self.assertGreater(len(kept), 30)
+        empty, seen = star_list(b, max_stars=200, require=np.zeros((0, 2)))   # first frame of a sweep
+        self.assertEqual(empty, [])
+        self.assertGreater(len(seen), 60)
+
+
 class FitTests(unittest.TestCase):
     def test_parabola_vertex(self):
         fine = {j: 3 + 0.05 * (j - 7.4) ** 2 for j in range(15)}
@@ -81,6 +123,57 @@ class SessionTests(unittest.TestCase):
         self.assertLessEqual(abs(f.sim_lens.pos - SimLens.BEST), 2, f.message)
         self.assertEqual(f.position, f.sim_lens.pos)
         self.assertIn("Focused", f.message)
+
+    def test_auto_sets_the_reference_and_maps_hot_pixels(self):
+        f = self.rig.focus
+        self.assertIsNone(f.command("auto"))
+        self.assertTrue(wait_for(lambda: not f.active, 60))
+        self.assertIsNotNone(f.reference)
+        self.assertAlmostEqual(f.reference["arcsec"], f.best["arcsec"], delta=0.2 * f.best["arcsec"])
+        self.assertIsNotNone(f.hot_map)
+
+    def test_auto_refuses_a_flat_curve(self):
+        f = self.rig.focus
+        f.sim_lens.fwhm_px = lambda rng: 2.6 * (1 + rng.normal(0, 0.02))   # hot pixels: the same at every focus
+        self.assertIsNone(f.command("auto"))
+        self.assertTrue(wait_for(lambda: not f.active, 60))
+        self.assertIn("hardly changed", f.message)
+        self.assertIsNone(f.focus_pair)
+        self.assertIsNone(f.reference)
+
+    def _first_frame_run(self, frames=4, **settings):
+        rig = self.rig
+        self.assertIsNone(rig.set_settings({"sub_s": 1, "num_subs": frames, "gap_s": 0, "dither_every": 0,
+                                            "refocus_pct": 0, **settings}))
+        self.assertIsNone(rig.command("start"))
+        self.assertTrue(wait_for(lambda: not rig.seq.busy, 30))
+
+    def test_first_frame_out_of_focus_stops_the_run(self):
+        rig = self.rig
+        self.assertIsNone(rig.focus.command("auto"))
+        self.assertTrue(wait_for(lambda: not rig.focus.active, 60))
+        rig.focus.sim_lens.pos += 60                       # the filter went on and knocked the focus
+        self._first_frame_run()
+        self.assertEqual(rig.seq.state, "Stopped")
+        self.assertIn("first frame's stars", rig.seq.error)
+        self.assertLessEqual(rig.seq.frames_done, 2)
+
+    def test_first_frame_without_a_star_pattern_stops_the_run(self):
+        self.rig.focus.sim_lens.stars = 5                  # blurred away: no plate solve
+        self._first_frame_run()
+        self.assertIn("no star pattern", self.rig.seq.error)
+        self.assertLessEqual(self.rig.seq.frames_done, 2)
+
+    def test_first_frame_check_passes_in_focus_and_can_be_turned_off(self):
+        rig = self.rig
+        self.assertIsNone(rig.focus.command("auto"))
+        self.assertTrue(wait_for(lambda: not rig.focus.active, 60))
+        self._first_frame_run()
+        self.assertEqual((rig.seq.state, rig.seq.frames_done, rig.seq.error), ("Done", 4, ""))
+        self.assertTrue(any("First frame check" in l for l in rig.log.lines))
+        rig.focus.sim_lens.pos += 60
+        self._first_frame_run(first_frame_check=False)
+        self.assertEqual((rig.seq.state, rig.seq.frames_done), ("Done", 4))
 
     def test_moves_track_position_after_home(self):
         f = self.rig.focus
@@ -154,7 +247,8 @@ class SessionTests(unittest.TestCase):
 
     def test_frames_with_few_stars_are_not_used(self):
         rig = self.rig
-        self.assertIsNone(rig.set_settings({"sub_s": 1, "num_subs": 6, "gap_s": 0, "dither_every": 0, "refocus_pct": 0}))
+        self.assertIsNone(rig.set_settings({"sub_s": 1, "num_subs": 6, "gap_s": 0, "dither_every": 0, "refocus_pct": 0,
+                                            "first_frame_check": False}))   # the check would stop this run
         rig.focus.sim_lens.pos = SimLens.BEST
         rig.focus.sim_lens.stars = rigapp.Rig.MIN_FRAME_STARS - 1     # thick cloud: a handful of stars
         self.assertIsNone(rig.command("start"))
