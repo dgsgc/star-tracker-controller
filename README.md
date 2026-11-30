@@ -1,18 +1,45 @@
 # Star Tracker Controller
 
-A Raspberry Pi controller for star trackers with an ST-4 guide port, run from your phone. It takes the
-pictures, dithers between them, plate-solves for polar alignment and points you at each panel of a mosaic, with
-no laptop at the mount.
+**Run a star tracker from your phone, with no laptop at the mount.** A Raspberry Pi takes the pictures, dithers
+between them, plate-solves for polar alignment and points you at each panel of a mosaic. Free and open source (MIT).
 
-**Project page:** https://dgsgc.github.io/star-tracker-controller/ (screenshots and an overview)
+**[Project page](https://dgsgc.github.io/star-tracker-controller/)** (screenshots and an overview)
 
-- **Mounts:** any tracker with an ST-4 port, such as the Sky-Watcher Star Adventurer 2i and GTi, iOptron
-  SkyGuider Pro and similar. RA dithering works on all of them; DEC dithering is optional (see below).
-- **Cameras:** Canon EOS over USB, with B on the mode dial or Bulb in M; see [Cameras](#cameras). Tested on
-  the EOS 60D.
-- **Computer:** Raspberry Pi Zero 2 W (or a Pi 3, 4 or 5) on Raspberry Pi OS Lite.
+## What you need
 
-Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to say what it works with.
+- **A tracker with an ST-4 guide port,** such as the Sky-Watcher Star Adventurer 2i or GTi or the iOptron SkyGuider
+  Pro.
+- **A Canon EOS camera** with B on the mode dial, or Bulb in M ([which cameras](#cameras)). Tested on the EOS 60D.
+- **A Raspberry Pi Zero 2 W** (or a Pi 3, 4 or 5) and a few parts to connect it to the ST-4 port: a plug-on relay
+  board with no soldering, or optocouplers ([parts and wiring](docs/hardware.md)).
+
+Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
+
+## Install
+
+[![A complete rig](docs/setup.svg)](docs/hardware.md)
+
+0. **Build the hardware:** [parts list and wiring](docs/hardware.md). No soldering with a plug-on relay board
+   ([diagram](docs/nosolder.svg), being tested), or soldered optocouplers ([diagram](docs/wiring.svg)).
+1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
+   (for example `tracker`), your user, your home WiFi and SSH.
+2. Start the Pi on your home WiFi, SSH in and run:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
+   ```
+3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
+4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
+   guide rate, the ST-4 outputs (relay board or optocouplers), the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
+5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
+   [camera check](#cameras) once.
+
+**To update,** run the installer again: it keeps your settings. A [checklist for each night](docs/checklist.svg) is
+handy to print.
+
+## First night
+1. **Polar alignment card:** follow the steps. A 50 mm lens and 2 s frames at ISO 1600–3200 work well.
+2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
+3. **Mosaic and Go to card** for a plan, or set the sub length, number of subs and dither on the **Run card** and press **Start**. Each card shows the everyday controls; the rest is under **More**.
 
 ## What it does
 - **Imaging runs:** Bulb exposures of any length, a set number of frames, gaps for the camera to write, a start
@@ -22,10 +49,9 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
   direction itself if the leads are swapped.
 - **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
   turn the mount's adjusters.
-- **Mosaics and push-to:** load a plan from [Astro Mosaic Planner](https://dgsgc.github.io/astro-mosaic-planner/)
-  ("Send to rig"). For each panel the rig solves where the camera points and tells you how far to turn RA and DEC,
-  then shoots the panel's frames. From the online planner, Send opens a page on the rig that shows the plan and
-  saves it when you press Save plan.
+- **Mosaics and push-to:** plan in the [Astro Mosaic Planner](https://dgsgc.github.io/astro-mosaic-planner/) and
+  press **Send**: a page from the rig opens in a new tab; press **Save plan**. For each panel the rig solves where
+  the camera points and tells you how far to turn RA and DEC, then shoots the panel's frames.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
   runs that warns or refocuses when the stars grow. Auto focus ignores hot pixels and noise, and says when its
@@ -38,15 +64,6 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
   status page at `http://<pi>.local/status`.
-
-## DEC dithering
-Settings › Optics & mount › **DEC drive**:
-
-| DEC drive | For | Dithers |
-|---|---|---|
-| None (default) | trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) | RA only |
-| ST-4 port | mounts that guide DEC too (Star Adventurer GTi) | RA and DEC; two more optos |
-| Stepper motor | trackers with a manual DEC axis, with a small motor and belt on its slow-motion | RA and DEC; also runs the narrowband Filter test |
 
 ## Cameras
 Canon EOS bodies from about 2008 on with **B on the mode dial** (50D–90D, 7D, 5D Mark II on, 6D, and mirrorless
@@ -86,33 +103,14 @@ passes or not.
 Works: everything passed. Partly: imaging works, something else doesn't (focus, a setting). Doesn't: no Bulb over
 USB.
 
-## Install
-Hardware first: [docs/hardware.md](docs/hardware.md) (parts list and wiring).
+## DEC dithering
+Settings › Optics & mount › **DEC drive**:
 
-[![A complete rig](docs/setup.svg)](docs/hardware.md)
-
-No soldering: a plug-on relay board and an RJ12 socket, [docs/nosolder.svg](docs/nosolder.svg) (being tested) ·
-Soldered optocouplers: [docs/wiring.svg](docs/wiring.svg) · Checklist for each night:
-[docs/checklist.svg](docs/checklist.svg)
-
-1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
-   (for example `tracker`), your user, your home WiFi and SSH.
-2. Start the Pi on your home WiFi, SSH in and run:
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
-   ```
-3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
-4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
-   guide rate, the ST-4 outputs (relay board or optocouplers), the DEC drive, and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
-5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
-   [camera check](#cameras) once.
-
-Running the installer again updates the code and keeps your settings.
-
-## First night
-1. **Polar alignment card:** follow the steps. A 50 mm lens and 2 s frames at ISO 1600–3200 work well.
-2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
-3. **Mosaic and Go to card** for a plan, or set the sub length, number of subs and dither on the **Run card** and press **Start**. Each card shows the everyday controls; the rest is under **More**.
+| DEC drive | For | Dithers |
+|---|---|---|
+| None (default) | trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) | RA only |
+| ST-4 port | mounts that guide DEC too (Star Adventurer GTi) | RA and DEC; two more optos |
+| Stepper motor | trackers with a manual DEC axis, with a small motor and belt on its slow-motion | RA and DEC; also runs the narrowband Filter test |
 
 ## Copying frames to your computer
 Frames stay on the camera's card. To copy a night's frames without stopping the rig, run this on your computer
@@ -130,14 +128,16 @@ The run card on the phone also shows the latest frame.
 Pi Zero 2 W. Databases cover fields of about 9–55° wide: roughly 24–85 mm lenses on APS-C, 35–135 mm on full frame.
 Longer lenses aren't supported yet.
 
-## Try it without hardware
+## For developers
+
+### Try it without hardware
 ```sh
 python3 -m venv venv && venv/bin/pip install numpy scipy pillow
 venv/bin/python -m rig.app --sim --port 8080
 ```
 Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
 
-## Tests
+### Tests
 ```sh
 venv/bin/python -m unittest discover -s tests -t .
 ```
