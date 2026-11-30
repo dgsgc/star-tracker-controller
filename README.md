@@ -22,7 +22,7 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
   direction itself if the leads are swapped.
 - **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
   turn the mount's adjusters.
-- **Mosaics and push-to:** load a plan from [ASIAIR Mosaic Planner](https://dgsgc.github.io/asiair-mosaic-planner/)
+- **Mosaics and push-to:** load a plan from [Astro Mosaic Planner](https://dgsgc.github.io/astro-mosaic-planner/)
   ("Send to rig"). For each panel the rig solves where the camera points and tells you how far to turn RA and DEC,
   then shoots the panel's frames.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.

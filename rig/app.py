@@ -15,7 +15,7 @@ Endpoints:
                    which way RA+ really goes; sets RA direction itself if the leads are swapped)
   POST /focus      {"c": "move", "dir": "Near"|"Far", "size": 1|2|3, "count": n} | {"c": "measure" | "home" | "auto" | "stop"}
                    (drives the STM lens's focus motor; measures star sizes)
-  POST /plan       a send file from the ASIAIR mosaic planner (format asiair-plan-sender v1); stored only.
+  POST /plan       a send file from the Astro Mosaic Planner (format asiair-plan-sender v1); stored only.
                    Allowed from the planner opened on localhost (CORS), as well as from this page.
   POST /time       {"ms": phone time}: sets the Pi's clock from the phone when it has no internet time
   GET  /camera     the camera's settings the page can change (with the camera's own choices), facts, warnings

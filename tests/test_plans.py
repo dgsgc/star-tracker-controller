@@ -1,4 +1,4 @@
-"""Tests for rig.plans, using a real send file from the ASIAIR mosaic planner (tests/fixtures).
+"""Tests for rig.plans, using a real send file from the Astro Mosaic Planner (tests/fixtures).
 
 If the planner's send file format changes, these fail first.
 Run:  cd pi && python3 -m unittest -v tests.test_plans
