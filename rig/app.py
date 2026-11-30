@@ -17,6 +17,12 @@ Endpoints:
                    (drives the STM lens's focus motor; measures star sizes)
   POST /plan       a send file from the Astro Mosaic Planner (format asiair-plan-sender v1); stored only.
                    Allowed from the planner opened on localhost (CORS), as well as from this page.
+  GET  /plan/add#p=<base64url send file>&id=<id>   a page that shows the plan and saves it with POST /plan.
+                   The planner opens it in a new tab (an https page can't post to the rig itself); the plan stays
+                   in the fragment, so it never reaches the server until Save. Tells the planner tab when saved.
+  POST /plan/check the same send file: validates it and says what would be stored, storing nothing
+  Every POST from another website's page is refused (Origin header not this rig or localhost); scripts and
+  tools that send no Origin are fine.
   POST /time       {"ms": phone time}: sets the Pi's clock from the phone when it has no internet time
   GET  /camera     the camera's settings the page can change (with the camera's own choices), facts, warnings
   POST /camera     {"name": ..., "value": ...}  change one (refused while the camera is in use)
@@ -33,6 +39,8 @@ Endpoints:
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import io
 import collections
 import json
@@ -64,6 +72,20 @@ from .sequencer import Sequencer, Settings, State
 from .st4 import DIRECTIONS, OUTPUTS, St4, ra_pins
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
+PLAN_ADD = (Path(__file__).parent / "plan_add.html").read_bytes()
+
+
+def _csp_for(page: bytes) -> str:
+    """A strict policy for a page whose only script and style are inline: allow exactly those, by hash."""
+    def hashes(tag):
+        found = re.findall(rb"<" + tag + rb">(.*?)</" + tag + rb">", page, re.S)
+        return " ".join("'sha256-" + base64.b64encode(hashlib.sha256(x).digest()).decode() + "'" for x in found)
+    return (f"default-src 'none'; script-src {hashes(b'script')}; style-src {hashes(b'style')}; "
+            "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+PLAN_ADD_HEADERS = {"Content-Security-Policy": _csp_for(PLAN_ADD), "X-Frame-Options": "DENY",
+                    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
 from .plans import DATA_DIR
 SETTINGS_PATH = Path(os.environ.get("RIG_SETTINGS", DATA_DIR / "settings.json"))
 FOCUS_LOG_PATH = Path(os.environ.get("RIG_FOCUS_LOG", DATA_DIR / "star_sizes.csv"))
@@ -357,6 +379,15 @@ class Rig:
             self.log(f"Plan note: {w}")
         return {"ok": True, "received": [{"name": p["name"], "panels": len(p["panels"])} for p in plans],
                 "warnings": warnings}
+
+    def check_plan(self, data: dict) -> dict:
+        """What receive_plan would store, without storing it (for the /plan/add page)."""
+        plans, warnings = parse_send_file(data, self.fov_width_deg())
+        names = {q["name"] for q in self.plans.plans}
+        return {"ok": True, "warnings": warnings,
+                "plans": [{"name": p["name"], "panels": len(p["panels"]), "stored": p["name"] in names,
+                           "light": (f"{p['exposure']['exposure']:g} s x {p['exposure']['count']}"
+                                     if p["exposure"] else None)} for p in plans]}
 
     def _on_frame(self, exp):
         try:
@@ -859,10 +890,22 @@ def make_handler(rig: Rig):
                 if self.headers.get("Access-Control-Request-Private-Network") == "true":
                     self.send_header("Access-Control-Allow-Private-Network", "true")
 
-        def _send(self, code, body, ctype="application/json"):
+        def _cross_site(self) -> bool:
+            """A POST from another website's page in a browser. Browsers always send Origin on those; scripts
+            and tools usually send none. This rig's own pages and the planner on localhost are allowed."""
+            origin = self.headers.get("Origin")
+            if origin is None:
+                return False
+            if re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d+)?", origin):
+                return False
+            return origin != f"http://{self.headers.get('Host', '')}"
+
+        def _send(self, code, body, ctype="application/json", headers=None):
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
             self.send_response(code)
             self._cors()
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
             self.send_header("Content-Type", ctype)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
@@ -899,6 +942,8 @@ def make_handler(rig: Rig):
                     return self._send(503, str(e).encode(), "text/plain; charset=utf-8")
                 except Exception as e:
                     return self._send(500, f"Card read failed: {e}".encode(), "text/plain; charset=utf-8")
+            if path == "/plan/add":
+                return self._send(200, PLAN_ADD, "text/html; charset=utf-8", PLAN_ADD_HEADERS)
             if self.path == "/plans":
                 return self._send(200, rig.plans.summary())
             if self.path == "/network":
@@ -915,10 +960,14 @@ def make_handler(rig: Rig):
                 self._send(404, {"error": "not found"})
 
         def do_POST(self):
-            if self.path == "/plan":
+            if self._cross_site():
+                return self._send(403, {"ok": False, "error": "Refused: sent from another website's page"})
+            if self.path in ("/plan", "/plan/check"):
                 if int(self.headers.get("Content-Length", 0) or 0) > 2_000_000:
                     return self._send(413, {"ok": False, "error": "Plan file too large"})
                 try:
+                    if self.path == "/plan/check":
+                        return self._send(200, rig.check_plan(self._body()))
                     return self._send(200, rig.receive_plan(self._body()))
                 except PlanError as e:
                     return self._send(400, {"ok": False, "error": str(e)})

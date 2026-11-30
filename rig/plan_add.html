@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add a plan</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1216;--panel:#171b21;--line:#2a3038;--text:#e6e9ee;--text-2:#a9b2bf;--accent:#5b8ff0;
+  --on-accent:#0b0e12;--ok:#4fb06d;--warn:#f0a530;--alert:#e5534b}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:16px;max-width:560px;background:var(--bg);color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+h1{font-size:18px;color:var(--accent);margin:0 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.card b{display:block;overflow-wrap:anywhere}
+.sub{color:var(--text-2);font-size:14px}
+ul{margin:6px 0 0;padding-left:18px}
+.warn{color:var(--warn)}.ok{color:var(--ok)}.err{color:var(--alert)}
+button{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);
+  background:var(--accent);color:var(--on-accent);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--accent)}
+#msg{margin:12px 0 0;min-height:1.4em}
+</style></head>
+<body>
+<h1>Add a plan to the rig</h1>
+<div id="plans"></div>
+<div id="warnings"></div>
+<button id="save" hidden>Save plan</button>
+<p id="msg" role="status"></p>
+<p class="sub">Saving only stores the plan: nothing moves or shoots. <a href="/">Open the rig page</a></p>
+<script>
+(function () {
+  'use strict';
+  var plansEl = document.getElementById('plans'), warnEl = document.getElementById('warnings');
+  var btn = document.getElementById('save'), msg = document.getElementById('msg');
+  var params = new URLSearchParams(location.hash.slice(1));
+  var id = params.get('id');
+  if (id !== null && !/^[A-Za-z0-9_-]{1,40}$/.test(id)) id = null;
+  var key = id ? 'plan-add-saved:' + id : null;
+
+  function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
+  function el(tag, text, cls) {           // text only: nothing from the link is ever read as HTML
+    var e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function seen() { try { return key && sessionStorage.getItem(key) === '1'; } catch (e) { return false; } }
+  function remember() { try { if (key) sessionStorage.setItem(key, '1'); } catch (e) {} }
+  function notify() {
+    if (id && window.opener) {
+      try { window.opener.postMessage({ app: 'star-tracker-controller', saved: true, id: id }, '*'); } catch (e) {}
+    }
+  }
+  function decode(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  }
+  function post(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) {
+        return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; });
+      });
+  }
+
+  var p = params.get('p');
+  if (!p) { say('To add a plan, press Send in the planner.'); return; }
+  var body;
+  try { body = JSON.stringify(decode(p)); }
+  catch (e) { say('This link doesn’t hold a readable plan. Press Send in the planner again.', 'err'); return; }
+
+  say('Checking the plan…');
+  post('/plan/check', body).then(function (r) {
+    if (!r.ok) { say(r.error || 'The rig couldn’t read this plan.', 'err'); return; }
+    r.plans.forEach(function (q) {
+      var c = el('div', undefined, 'card');
+      c.appendChild(el('b', q.name));
+      c.appendChild(el('div', q.panels + (q.panels === 1 ? ' panel' : ' panels') + ' · ' +
+        (q.light ? q.light : 'no Light line: the rig’s own sub length and count'), 'sub'));
+      if (q.stored) c.appendChild(el('div', 'Already on the rig: saving replaces it and keeps the progress of unchanged panels.', 'sub'));
+      plansEl.appendChild(c);
+    });
+    if (r.warnings.length) {
+      var ul = el('ul', undefined, 'warn');
+      r.warnings.forEach(function (w) { ul.appendChild(el('li', w)); });
+      warnEl.appendChild(ul);
+    }
+    btn.hidden = false;
+    if (seen()) { say('Already saved to the rig from this link.', 'ok'); btn.textContent = 'Save again'; }
+    else say('');
+  }, function () { say('Couldn’t reach the rig.', 'err'); });
+
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    say('Saving…');
+    post('/plan', body).then(function (r) {
+      if (!r.ok) { say(r.error || 'Not saved.', 'err'); btn.disabled = false; return; }
+      remember();
+      say('Saved: ' + r.received.map(function (x) { return x.name; }).join(', ') + '. Choose it on the rig page’s Mosaic card.', 'ok');
+      btn.textContent = 'Saved';
+      notify();
+    }, function () { say('Couldn’t reach the rig: not saved.', 'err'); btn.disabled = false; });
+  });
+})();
+</script>
+</body></html>

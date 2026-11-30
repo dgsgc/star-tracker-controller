@@ -24,7 +24,8 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names are used only to 
   turn the mount's adjusters.
 - **Mosaics and push-to:** load a plan from [Astro Mosaic Planner](https://dgsgc.github.io/astro-mosaic-planner/)
   ("Send to rig"). For each panel the rig solves where the camera points and tells you how far to turn RA and DEC,
-  then shoots the panel's frames.
+  then shoots the panel's frames. From the online planner, Send opens a page on the rig that shows the plan and
+  saves it when you press Save plan.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
   runs that warns or refocuses when the stars grow. Auto focus ignores hot pixels and noise, and says when its
