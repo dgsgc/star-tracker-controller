@@ -31,16 +31,20 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .chip.busy{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 :root[data-theme="night"] .chip.busy{background:#400;border-color:#600}
-#night{flex:none;width:36px;height:36px;min-height:0;padding:0;min-width:0;display:grid;place-items:center;border-radius:999px;background:none}
-#night svg{width:18px;height:18px}
+#night{flex:none;height:36px;min-height:0;padding:0 12px;min-width:0;display:inline-flex;align-items:center;gap:6px;border-radius:999px;
+  background:none;font-size:13px;white-space:nowrap}
+#night svg{width:16px;height:16px;flex:none}
 #night[aria-pressed="true"]{background:#400;border-color:#600;color:#fcc}
 @media (max-width:400px){.title .long{display:none}}
+@media (max-width:360px){#night .nl{display:none}#night{width:36px;padding:0;justify-content:center}}
 
 /* layout. Phone: one column. 900 px+: run, log and power in a side column that stays put, the tools beside it.
    1280 px+: tools in two columns. */
 .app{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px;align-items:start}
 .col,.tools{display:contents}
 #cRun{order:1}#cPa{order:2}#cFo{order:3}#cMo{order:4}#cCam{order:5}#cSet{order:6}#cFt{order:7}#cLog{order:8}#cPow{order:9}
+/* idle: a first night's order, polar alignment and focus before the run; during a run, Run stays on top */
+.app.idle #cPa{order:-2}.app.idle #cFo{order:-1}
 @media (min-width:900px){
   body{max-width:1600px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   header{margin:0 0 14px;padding-left:0;padding-right:0}
@@ -56,7 +60,7 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
 @media (min-width:1280px){.tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tools>.col{display:block;min-width:0}}
 
 /* cards: small-capital labels; each folds, and the page remembers which are open */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);padding:14px;margin:0 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);padding:14px;margin:0 0 12px;scroll-margin-top:72px}
 .label{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2)}
 details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
 details>summary::-webkit-details-marker{display:none}
@@ -73,6 +77,9 @@ details.help>summary{border-top:0;padding-top:0;margin-top:-4px}
 
 .big{font-size:22px;font-weight:700;margin:10px 0 2px}
 .sub{color:var(--muted);font-size:13px}
+.start{display:block;border:1px solid var(--accent);background:var(--sel);color:var(--text);padding:10px 12px;border-radius:var(--r-ctl);
+  margin:0 0 12px;font-size:14px;text-decoration:none}
+.start b{color:var(--accent)}
 .sim{border:1px dashed var(--accent);color:var(--accent);padding:8px 10px;border-radius:var(--r-ctl);margin:0 0 12px;font-size:13px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
 .grid div span{display:block;font-size:12px;color:var(--muted)}
@@ -126,8 +133,9 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
 <header>
   <h1 class="title"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="12" width="20" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="19" r="4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12l2-3h6l2 3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26.5 2.2l1.06 2.74 2.74 1.06-2.74 1.06-1.06 2.74-1.06-2.74-2.74-1.06 2.74-1.06z" fill="currentColor"/></svg><span>Star Tracker<span class="long"> Controller</span></span></h1>
   <span class="chip" id="chip" role="status"><span id="chipState">…</span><span id="chipBatt"></span></span>
-  <button id="night" aria-pressed="false" aria-label="Night mode (red)" title="Night mode (red)" onclick="toggleNight()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  <button id="night" aria-pressed="false" aria-label="Night mode" title="Night mode: red, to keep your eyes dark-adapted" onclick="toggleNight()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="nl">Night mode</span></button>
 </header>
+<a class="start" id="startHere" href="#cSet" hidden onclick="openSettings(event)"><b>Start here: Settings</b> · your camera and lens, the mount and ST-4 outputs, and your latitude and longitude</a>
 <div class="sim" id="sim" hidden>Simulation: no camera, mount or motor is connected. Nothing moves.</div>
 
 <template id="chevT"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
@@ -402,6 +410,7 @@ function toggleNight(){const n=document.documentElement.dataset.theme!=='night';
   if(n)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;
   try{localStorage.setItem('rig-theme',n?'night':'dark')}catch(e){}showNight()}
 showNight();
+function openSettings(e){e.preventDefault();const d=$('cSet');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}
 let st={},lastLog=-1,latestFile=null;
 // Folds: a chevron on each, and each device remembers which were left open. On wide screens the "pin" cards
 // (Mosaic, Camera, Log) stay open.
@@ -619,6 +628,8 @@ async function save(){
 async function poll(){
   try{st=await (await fetch('/status')).json()}catch(e){$('state').textContent=off?'Shut down: safe to unplug in about 20 s':'No connection to the rig';$('chipState').textContent=off?'Shut down':'Offline';$('chipBatt').textContent='';$('chip').classList.remove('busy');return}
   $('sim').hidden=!st.simulation;
+  $('startHere').hidden=!st.polar||st.polar.site_set!==false;
+  document.querySelector('.app').classList.toggle('idle',!st.busy);
   const pol=(st.polar||{}).state,poi=(st.pointing||{}).state;
   const rcBusy=!!(st.ra_check&&st.ra_check.state!=='idle');
   const camUse=st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;
