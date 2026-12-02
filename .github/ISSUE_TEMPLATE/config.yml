@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: About Star Tracker Controller
+    url: https://dgsgc.github.io/star-tracker-controller/
+    about: What it does, how to install it, and how it works

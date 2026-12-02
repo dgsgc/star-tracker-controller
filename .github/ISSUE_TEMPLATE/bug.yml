@@ -1,0 +1,39 @@
+name: Bug
+description: Something in Star Tracker Controller didn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Please leave out anything private (addresses, passwords, keys, your location) from what you paste.
+  - type: input
+    id: installed
+    attributes:
+      label: When you installed or last updated it
+      description: The installer always fetches the latest version
+      placeholder: e.g. 2 Dec 2026
+  - type: input
+    id: kit
+    attributes:
+      label: Pi, camera and tracker
+      placeholder: e.g. Pi Zero 2 W, Canon EOS 60D, Star Adventurer 2i
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps, so someone else can try the same
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or screenshot
+      description: "The Log card on the controller's page, or `journalctl -u star-tracker-controller -n 200` on the Pi."
