@@ -3,7 +3,7 @@
 **Run a star tracker from your phone, with no laptop at the mount.** A Raspberry Pi takes the pictures, dithers
 between them, plate-solves for polar alignment and points you at each panel of a mosaic. Free and open source (MIT).
 
-**[Project page](https://dgsgc.github.io/star-tracker-controller/)** (screenshots and an overview)
+**[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
 ## What you need
 
@@ -49,7 +49,7 @@ handy to print.
   direction itself if the leads are swapped.
 - **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
   turn the mount's adjusters.
-- **Mosaics and push-to:** plan in the [Astro Target Planner](https://dgsgc.github.io/astro-target-planner/) and
+- **Mosaics and push-to:** plan in the [Astro Target Planner](https://astroimagingtools.com/astro-target-planner/) and
   press **Send**: a page from the rig opens in a new tab; press **Save plan**. For each panel the rig solves where
   the camera points and tells you how far to turn RA and DEC, then shoots the panel's frames.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
