@@ -148,6 +148,10 @@ First public release, built from a working personal rig (Star Adventurer, EOS 60
 has been run on the 60D. The ST-4 DEC drive and the installer are new in this release and have been tested in
 simulation only so far: reports from other mounts and cameras are very welcome (open an issue).
 
+## Support
+
+It's free. If it helps your imaging, you can [buy me a coffee](https://buymeacoffee.com/ggkl5sddcp).
+
 ## Licence
 MIT. cedar-solve is Apache 2.0 and is installed separately by the installer. The wide-field database in `data/`
 was built from the Hipparcos catalogue (ESA).
