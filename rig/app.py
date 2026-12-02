@@ -15,7 +15,7 @@ Endpoints:
                    which way RA+ really goes; sets RA direction itself if the leads are swapped)
   POST /focus      {"c": "move", "dir": "Near"|"Far", "size": 1|2|3, "count": n} | {"c": "measure" | "home" | "auto" | "stop"}
                    (drives the STM lens's focus motor; measures star sizes)
-  POST /plan       a send file from the Astro Mosaic Planner (format asiair-plan-sender v1); stored only.
+  POST /plan       a send file from the Astro Target Planner (format asiair-plan-sender v1); stored only.
                    Allowed from the planner opened on localhost (CORS), as well as from this page.
   GET  /plan/add#p=<base64url send file>&id=<id>   a page that shows the plan and saves it with POST /plan.
                    The planner opens it in a new tab (an https page can't post to the rig itself); the plan stays

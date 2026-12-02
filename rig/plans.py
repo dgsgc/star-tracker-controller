@@ -1,4 +1,4 @@
-"""Mosaic plans received from the Astro Mosaic Planner (its "send file", format asiair-plan-sender v1).
+"""Mosaic plans received from the Astro Target Planner (its "send file", format asiair-plan-sender v1).
 
 The planner is the only planner. Its send file carries, per plan: a name, the panels (name, RA, Dec in
 J2000 degrees) and exposure lines; and the rig's name, focal length and field of view. This rig uses:
