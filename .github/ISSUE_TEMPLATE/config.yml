@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Questions and help
+    url: https://github.com/dgsgc/star-tracker-controller/discussions
+    about: Ask how to do something, or share your setup
   - name: About Star Tracker Controller
     url: https://dgsgc.github.io/star-tracker-controller/
     about: What it does, how to install it, and how it works
