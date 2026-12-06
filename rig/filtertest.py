@@ -18,6 +18,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from .decmotor import half_steps_for, move_chunked
+
 MAX_OFFSET_DEG = 14.0      # half the frame's long side is 12.5°: further puts the target outside it
 SETTLE_S = 5.0             # after each DEC move, before the next exposure
 
@@ -116,26 +118,11 @@ class FilterTest:
 
     # ---------------- the test ----------------
     def half_steps_for(self, deg: float) -> int:
-        """DEC half-steps for a move of `deg` degrees, signed so positive degrees go the way positive
-        calibration says (dec_arcsec_per_step < 0 flips it)."""
-        a = self.s.dec_arcsec_per_step
-        # An even count: in full-step drive the motor moves two half-steps at a time, so an odd count
-        # would always come up one short (24 Nov 2026, found in simulation).
-        return int(round(deg * 3600 / abs(a) / 2)) * 2 * (1 if a > 0 else -1)
+        return half_steps_for(deg, self.s.dec_arcsec_per_step)
 
     def _move(self, half_steps: int) -> int:
         """Move in chunks the motor accepts. Returns the half-steps actually made."""
-        made = 0
-        limit = max(2, int(getattr(self.dec, "max_steps", 40000)) // 2 * 2)
-        left = half_steps
-        while left:
-            chunk = max(-limit, min(limit, left))
-            got = self.dec.move(chunk)
-            made += got
-            if got != chunk:
-                break
-            left -= chunk
-        return made
+        return move_chunked(self.dec, half_steps)
 
     def _offset_now(self) -> float:
         return self._steps_out * self.s.dec_arcsec_per_step / 3600

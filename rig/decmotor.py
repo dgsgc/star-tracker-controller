@@ -65,8 +65,9 @@ class DecMotor:
             self._sleep(self.step_delay_s)
         return done * direction
 
-    def move(self, half_steps: int) -> int:
-        """Blocking move with backlash handling. Returns the net half-steps moved (0 if refused)."""
+    def move(self, half_steps: int, delay_s: float | None = None) -> int:
+        """Blocking move with backlash handling. Returns the net half-steps moved (0 if refused).
+        delay_s: time per step for this move only (Go to uses a faster one than dithers)."""
         if half_steps == 0:
             return 0
         if abs(half_steps) > self.max_steps or self._inhibit:
@@ -74,6 +75,9 @@ class DecMotor:
         with self._lock:
             self._stop.clear()
             self.moving = True
+            normal = self.step_delay_s
+            if delay_s:
+                self.step_delay_s = delay_s
             try:
                 if (1 if half_steps > 0 else -1) == self.approach_dir or self.backlash_steps == 0:
                     moved = self._drive(half_steps)
@@ -83,6 +87,7 @@ class DecMotor:
                     b = self._drive(extra) if not self._stop.is_set() else 0  # come back in approach_dir
                     moved = a + b
             finally:
+                self.step_delay_s = normal
                 self._coils_off()
                 self.moving = False
             self.position += moved
@@ -100,3 +105,27 @@ class DecMotor:
         self._stop.set()
         with self._lock:
             self._coils_off()
+
+
+def half_steps_for(deg: float, arcsec_per_step: float) -> int:
+    """DEC half-steps for a move of `deg` degrees, signed so positive degrees go the way positive
+    calibration says (arcsec_per_step < 0 flips it). An even count: in full-step drive the motor moves two
+    half-steps at a time, so an odd count would always come up one short (24 Nov 2026, found in simulation)."""
+    a = arcsec_per_step
+    return int(round(deg * 3600 / abs(a) / 2)) * 2 * (1 if a > 0 else -1)
+
+
+def move_chunked(motor, half_steps: int, delay_s: float | None = None) -> int:
+    """Move in chunks the motor accepts (max_steps each). Returns the half-steps actually made; stops early
+    if a chunk comes up short (Stop, inhibit)."""
+    made = 0
+    limit = max(2, int(getattr(motor, "max_steps", 40000)) // 2 * 2)
+    left = half_steps
+    while left:
+        chunk = max(-limit, min(limit, left))
+        got = motor.move(chunk, delay_s) if delay_s else motor.move(chunk)
+        made += got
+        if got != chunk:
+            break
+        left -= chunk
+    return made

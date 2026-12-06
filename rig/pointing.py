@@ -15,8 +15,21 @@ The solver's roll is the angle of north counter-clockwise from the image's up, s
 same convention is roll + 180. More than ANGLE_TOLERANCE_DEG out (ignoring a 180 deg flip, which covers the
 same sky) gives a warning, because the panels may not overlap as planned.
 
+Automatic DEC (Settings: "DEC by motor in Go to", on by default once DEC is calibrated): after each solve
+the DEC motor drives DEC to the panel's DEC while you turn RA by hand (DEC lock stays locked), then another
+frame checks it; up to MAX_DEC_MOVES moves per Go to / Update. Every move is checked against the next solve:
+  - DEC went the wrong way (the camera is on the other side of the mount, e.g. after a meridian flip):
+    the direction is reversed for the rest of the session and the next (short) move checks it again; a
+    second wrong way on the same panel hands DEC back to you, so a fault can't make the moves grow;
+  - DEC moved less than a third of what was asked (lock loose, belt off, motor stalled): automatic DEC stops
+    for this panel and the advice says to turn DEC by hand.
+Until a move has been checked in this session, the first move is at most PROBE_DEG, so a wrong direction
+costs seconds rather than minutes. Moves bigger than goto_dec_max_deg are left to you (cables, tripod legs).
+The motor runs at GOTO_STEP_DELAY_S per step (as in the 29 Nov 2026 star test: about 5.7 deg a minute).
+
 Simulation: a pretend mount starts well off the panel, and each frame it closes most of the gap, as if
-you'd moved it, so the flow can be tried by day.
+you'd moved it, so the flow can be tried by day. With automatic DEC you only "move" RA; the pretend
+motor moves DEC.
 """
 from __future__ import annotations
 
@@ -24,8 +37,15 @@ import math
 import threading
 import time
 
+from .decmotor import half_steps_for, move_chunked
+
 D2R = math.pi / 180
 ANGLE_TOLERANCE_DEG = 10.0
+MAX_DEC_MOVES = 4               # per Go to / Update: a move, then small corrections
+PROBE_DEG = 1.0                 # first move of a session, until its direction has been checked
+GOTO_STEP_DELAY_S = 0.004       # per motor step during Go to (dithers use the motor's slower default)
+HALF_STEPS_PER_S = 393          # measured at 4 ms per step on 29 Nov 2026 (27,933 half-steps in 71 s)
+SIM_SPEEDUP = 30                # simulated moves run this much faster than the real motor
 
 
 def camera_angle(roll_deg: float) -> float:
@@ -75,24 +95,36 @@ class SimPointer:
     def __init__(self, ra, dec, angle=None):
         self.ra, self.dec = (ra - 18.0) % 360.0, max(-89.0, dec - 7.0)
         self.roll = ((angle if angle is not None else 90.0) - 180.0) % 360.0   # camera as the plan has it
+        self.dec_sign = 1          # -1: the motor's "north" goes south (camera on the other side)
+        self.dec_gain = 0.98       # the pretend motor comes up 2% short; 0 = clutch slipping
 
-    def move_towards(self, ra, dec, fraction=0.6):
+    def move_towards(self, ra, dec, fraction=0.6, dec_too=True):
         d_ra = ((ra - self.ra + 540.0) % 360.0) - 180.0
         self.ra = (self.ra + d_ra * fraction) % 360.0
-        self.dec += (dec - self.dec) * fraction
+        if dec_too:
+            self.dec += (dec - self.dec) * fraction
+
+    def motor(self, deg):
+        self.dec = max(-90.0, min(90.0, self.dec + deg * self.dec_sign * self.dec_gain))
 
 
 class PointingSession:
     def __init__(self, camera, settings, log, sim: bool, solver=None, is_busy=lambda: False,
-                 fov_width_deg=lambda: 25.0):
+                 fov_width_deg=lambda: 25.0, dec=None):
         self.camera, self.s, self.log, self.sim, self.solver = camera, settings, log, sim, solver
+        self.dec = dec                  # the DEC motor (None: push-to only)
+        self.dec_sign = 1               # -1 once a move showed + steps going south (other side of the mount)
+        self.dec_checked = False        # a move's direction has been confirmed by a solve this session
+        self._pending = None            # (DEC before, degrees asked) of the last move, checked by the next solve
+        self.dec_manual = False         # automatic DEC gave up for this panel: turn it by hand
+        self._flips = 0                 # wrong-way reversals for this panel
         self.is_busy = is_busy
         self.fov_width_deg = fov_width_deg
         self.before_frame = None        # e.g. switch the camera to the alignment ISO
         self._stop = threading.Event()
         self._thread = None
         self.sim_ptr = None
-        self.state = "idle"          # idle | capturing | live | pointed
+        self.state = "idle"          # idle | capturing | moving | live | pointed
         self.target = None           # {plan_id, index, name, ra, dec}
         self.result = None
         self.solve = None
@@ -101,14 +133,20 @@ class PointingSession:
 
     @property
     def active(self) -> bool:
-        return self.state in ("capturing", "live")
+        return self.state in ("capturing", "moving", "live")
+
+    @property
+    def auto_dec(self) -> bool:
+        return (self.dec is not None and getattr(self.s, "dec_drive", "stepper") == "stepper"
+                and bool(getattr(self.s, "goto_dec_motor", False))
+                and bool(self.s.dec_arcsec_per_step) and not self.dec_manual)
 
     def _measure(self):
         """Where the camera points: (ra, dec) or None (message set)."""
         if self.sim:
             time.sleep(1.0)
             if self.frames:                                  # you moved it since the last frame
-                self.sim_ptr.move_towards(self.target["ra"], self.target["dec"])
+                self.sim_ptr.move_towards(self.target["ra"], self.target["dec"], dec_too=not self.auto_dec)
             self.solve = {"ra": round(self.sim_ptr.ra, 3), "dec": round(self.sim_ptr.dec, 3),
                           "roll": round(self.sim_ptr.roll, 1), "matches": 0, "seconds": 1.0}
             return self.sim_ptr.ra, self.sim_ptr.dec
@@ -138,18 +176,99 @@ class PointingSession:
             self.log(f"Pointing: {self.message}")
             return False
         self.frames += 1
+        note = self._check_move(pos[1])
         t = self.target
         self.result = offsets(pos[0], pos[1], t["ra"], t["dec"], on_target_deg(self.fov_width_deg()))
         self.result.update(self._angle_check(t.get("angle")))
         if self.result["on_target"]:
             self.message = f"On {t['name']} ({self.result['sep_deg']:.1f}° off). Lock RA and DEC, then Shoot."
+        elif self.auto_dec:
+            self.message = (f"{self.result['sep_deg']:.1f}° from {t['name']}. Turn RA, lock it, then press Update: "
+                            f"the motor does DEC.")
         else:
             self.message = f"{self.result['sep_deg']:.1f}° from {t['name']}. Move, lock, then press Update."
+        if note:
+            self.message = note + " " + self.message
         if self.result.get("angle_warning"):
             self.message += " " + self.result["angle_warning"]
             self.log(f"Pointing: {self.result['angle_warning']}")
         self.log(f"Pointing: {self.result['sep_deg']:.1f}° from {t['name']} "
                  f"(RA {self.result['ra_deg']:+.1f}°, DEC {self.result['dec_deg']:+.1f}°)")
+        return True
+
+    def _check_move(self, dec_now: float) -> str | None:
+        """Compare the last DEC move with what the solve shows. Returns a note for the message, if any."""
+        if not self._pending:
+            return None
+        before, asked = self._pending
+        self._pending = None
+        got = dec_now - before
+        if got * asked < 0 and abs(got) > 0.5 * abs(asked):
+            self._flips += 1
+            if self._flips > 1:
+                self.dec_manual = True
+                msg = ("DEC went the wrong way twice: something isn't right (check the DEC lock and belt). "
+                       "Turn DEC by hand for this panel.")
+                self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
+                return msg
+            self.dec_sign = -self.dec_sign
+            self.dec_checked = False            # the next move is a short one again, to confirm
+            msg = ("DEC went the wrong way (the camera is on the other side of the mount, e.g. after a meridian "
+                   "flip): reversed, the next move corrects it.")
+            self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
+            return msg
+        if abs(got) < abs(asked) / 3:
+            self.dec_manual = True
+            msg = (f"DEC moved only {abs(got):.1f}° of {abs(asked):.1f}°: check the DEC lock is locked and the "
+                   f"belt is on. Turn DEC by hand for this panel.")
+            self.log(f"Pointing: {msg}")
+            return msg
+        self.dec_checked = True
+        return None
+
+    def _dec_wanted(self) -> float | None:
+        """Degrees of DEC to move now (+ north), or None when there's nothing for the motor to do."""
+        if not self.auto_dec or not self.result or self._stop.is_set():
+            return None
+        d = self.result["dec_deg"]
+        if abs(d) <= 0.5 * on_target_deg(self.fov_width_deg()):
+            return None
+        limit = float(getattr(self.s, "goto_dec_max_deg", 45.0))
+        if abs(d) > limit:
+            self.message += (f" DEC is {abs(d):.0f}° away, more than the motor's {limit:g}° limit (Settings): "
+                             f"turn DEC by hand this time.")
+            return None
+        if not self.dec_checked:
+            d = max(-PROBE_DEG, min(PROBE_DEG, d))
+        return d
+
+    def _dec_move(self, deg: float) -> bool:
+        """Drive DEC `deg` degrees (+ north). Returns False if stopped or refused."""
+        before = (self.solve or {}).get("dec")
+        way = "north" if deg > 0 else "south"
+        hs = half_steps_for(deg * self.dec_sign, self.s.dec_arcsec_per_step)
+        secs = abs(hs) / HALF_STEPS_PER_S
+        self.state = "moving"
+        self.message = (f"DEC motor: {abs(deg):.1f}° {way}"
+                        f"{f' (about {secs / 60:.0f} min)' if secs >= 90 else f' ({secs:.0f} s)'}. "
+                        f"Turn RA meanwhile if it needs it.")
+        self.log(f"Pointing: DEC motor {deg:+.2f}° ({hs:+d} half-steps)")
+        if self.sim:
+            end = time.monotonic() + secs / SIM_SPEEDUP
+            while time.monotonic() < end and not self._stop.is_set():
+                time.sleep(0.05)
+            made = 0 if self._stop.is_set() else hs
+            if made:
+                self.sim_ptr.motor(deg * self.dec_sign)     # what the steps do on the pretend mount
+        else:
+            made = move_chunked(self.dec, hs, GOTO_STEP_DELAY_S)
+        if made != hs:
+            self.message = ("DEC move stopped part way." if self._stop.is_set()
+                            else "The DEC motor refused the move (the camera may be exposing).")
+            self.log(f"Pointing: {self.message} ({made:+d} of {hs:+d} half-steps)")
+            return False
+        if before is not None:
+            self._pending = (before, deg)
         return True
 
     def _angle_check(self, plan_angle) -> dict:
@@ -166,8 +285,8 @@ class PointingSession:
     def command(self, c: str, target: dict | None = None) -> str | None:
         if c == "stop":
             self._stop.set()
-            if self.state == "live":
-                self.state = "pointed" if self.result else "idle"
+            if self.dec is not None:
+                self.dec.stop()
             return None
         if self.is_busy():
             return "The camera is in use (a run, polar alignment or focusing): stop it first"
@@ -177,12 +296,15 @@ class PointingSession:
             if not target:
                 return "No panel chosen"
             self.target, self.result, self.solve, self.frames = target, None, None, 0
+            self.dec_manual, self._pending, self._flips = False, None, 0
+            self._stop.clear()
             if self.sim:
                 self.sim_ptr = SimPointer(target["ra"], target["dec"], target.get("angle"))
             self._run(self._once)
         elif c == "update":
             if not self.target:
                 return "Choose a panel first (Go to)"
+            self._stop.clear()
             self._run(self._once)
         elif c == "live":
             if not self.target:
@@ -198,19 +320,36 @@ class PointingSession:
         self._thread.start()
 
     def _once(self):
-        self.state = "capturing"
-        self.message = f"Taking a frame for {self.target['name']}"
-        self._frame()
-        self.state = "pointed" if self.result else "idle"
+        try:
+            self.state = "capturing"
+            self.message = f"Taking a frame for {self.target['name']}"
+            if not self._frame():
+                return
+            for _ in range(MAX_DEC_MOVES):
+                d = self._dec_wanted()
+                if d is None or not self._dec_move(d) or self._stop.is_set():
+                    break
+                self.state = "capturing"
+                self.message = f"Checking DEC: taking a frame for {self.target['name']}"
+                if not self._frame():
+                    break
+        finally:
+            self.state = "pointed" if self.result else "idle"
 
     def _live(self):
-        self.state = "live"
         self.message = "Live: move the camera; the numbers update after each frame"
-        while not self._stop.is_set():
-            if not self._frame():
-                time.sleep(1.0)
-        self.state = "pointed" if self.result else "idle"
+        try:
+            while not self._stop.is_set():
+                self.state = "live"
+                if not self._frame():
+                    time.sleep(1.0)
+                    continue
+                d = self._dec_wanted()
+                if d is not None:
+                    self._dec_move(d)
+        finally:
+            self.state = "pointed" if self.result else "idle"
 
     def status(self) -> dict:
         return {"state": self.state, "target": self.target, "result": self.result, "solve": self.solve,
-                "message": self.message, "frames": self.frames}
+                "message": self.message, "frames": self.frames, "auto_dec": self.auto_dec}

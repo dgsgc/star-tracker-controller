@@ -216,7 +216,7 @@ LIMITS = {  # name: (min, max)
     "dither_every": (0, 100), "max_dither_px": (0, 100), "min_step_px": (0, 100), "settle_s": (0, 120),
     "close_guard_s": (0.2, 10), "focal_mm": (5, 2000), "pixel_um": (1, 20), "guide_rate": (0.05, 2),
     "ra_plus_cal": (0, 100), "ra_minus_cal": (0, 100), "dec_arcsec_per_step": (-100, 100),
-    "dec_backlash_steps": (0, 5000), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
+    "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 90), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
     "site_lat": (-90, 90), "site_lon": (-180, 180), "pa_exposure_s": (0.5, 30), "refocus_pct": (0, 100),
 }
 
@@ -261,7 +261,7 @@ class Rig:
         self.pointing = PointingSession(self.camera, self.settings, self.log, sim, solver=solver,
                                         is_busy=lambda: self.seq.busy or self.polar.active or self.focus.active
                                         or self.ftest.active or self.racheck.active,
-                                        fov_width_deg=self.fov_width_deg)
+                                        fov_width_deg=self.fov_width_deg, dec=self.dec)
         self.focus = FocusSession(self.camera, self.settings, self.log, sim,
                                   is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
                                   or self.ftest.active or self.racheck.active)
@@ -824,6 +824,7 @@ class Rig:
             self.log(f"DEC drive couldn't start ({e}): restart the rig to use it")
         self.seq.dec = self.dec
         self.ftest.dec = self.dec
+        self.pointing.dec = self.dec
         self.log(f"DEC drive: {self.settings.dec_drive}")
 
     def command(self, c: str, shoot=None) -> str | None:

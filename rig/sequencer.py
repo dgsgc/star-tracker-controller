@@ -57,6 +57,8 @@ class Settings:
     refocus_pct: float = 15.0       # refocus during a run when stars grow this much (%) since its start; 0 = never
     first_frame_check: bool = True  # check the first frame of a run or filter test: plate solve and star size against
                                     # the last focus; stop if it fails (29 Nov 2026: 35 min of blurred subs went unnoticed)
+    goto_dec_motor: bool = True     # Go to drives DEC with the motor (needs dec_arcsec_per_step); you turn RA
+    goto_dec_max_deg: float = 45.0  # bigger DEC moves are left to you (cables, tripod legs)
 
     def rates(self, max_pulse_ms: int = 30000) -> Rates:
         nominal = self.guide_rate * SIDEREAL_ARCSEC_PER_S

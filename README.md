@@ -51,7 +51,9 @@ handy to print.
   turn the mount's adjusters.
 - **Mosaics and push-to:** plan in the [Astro Target Planner](https://astroimagingtools.com/astro-target-planner/) and
   press **Send**: a page from the rig opens in a new tab; press **Save plan**. For each panel the rig solves where
-  the camera points and tells you how far to turn RA and DEC, then shoots the panel's frames.
+  the camera points and tells you how far to turn RA and DEC, then shoots the panel's frames. With a DEC stepper,
+  the motor can drive DEC to the panel itself while you turn RA, checking each move with a plate solve
+  (Settings › DEC by motor in Go to; new and not yet tested on stars).
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): auto focus on stars, manual moves, and a star-size watch during
   runs that warns or refocuses when the stars grow. Auto focus ignores hot pixels and noise, and says when its
