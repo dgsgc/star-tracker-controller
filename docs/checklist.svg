@@ -33,7 +33,7 @@
 <text x="638" y="222" font-size="15" fill="#e6e9ee" font-weight="400" text-anchor="start">Tracking on, at sidereal rate</text>
 <rect x="602" y="249" width="22" height="22" rx="5" fill="#0f1216" stroke="#a9b2bf" stroke-width="2"/>
 <polyline points="607,260 612,266 620,254" fill="none" stroke="#5b8ff0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="638" y="266" font-size="15" fill="#e6e9ee" font-weight="400" text-anchor="start">Its guide rate matches Settings › Guide rate</text>
+<text x="638" y="266" font-size="15" fill="#e6e9ee" font-weight="400" text-anchor="start">Its guide rate matches Settings → Guide rate</text>
 <rect x="602" y="293" width="22" height="22" rx="5" fill="#0f1216" stroke="#a9b2bf" stroke-width="2"/>
 <polyline points="607,304 612,310 620,298" fill="none" stroke="#5b8ff0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="638" y="310" font-size="15" fill="#e6e9ee" font-weight="400" text-anchor="start">ST-4 lead plugged in</text>

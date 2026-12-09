@@ -62,7 +62,7 @@
 <text x="96" y="590" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Wire relay 1 NO to RA+, relay 2 NO to RA−, and both COMs to common on the breakout. Leave NC empty.</text>
 <circle cx="72" cy="623" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="628" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">3</text>
-<text x="96" y="628" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Settings › ST-4 outputs: “Zero Relay board”. Save.</text>
+<text x="96" y="628" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Settings → ST-4 outputs: “Zero Relay board”. Save.</text>
 <circle cx="72" cy="661" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="666" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">4</text>
 <text x="96" y="666" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Plug an ST-4 lead from the breakout to the mount: 6P6C with all six wires, straight-through.</text>
@@ -70,8 +70,8 @@
 <circle cx="72" cy="721" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="726" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">5</text>
 <text x="96" y="726" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Mount on: a meter reads about 3–5 V between RA+ and common, and RA− and common.</text>
-<text x="96" y="748" font-size="14" fill="#a9b2bf" font-weight="400" text-anchor="start">Settings › Test ST-4 outputs: the relay clicks and that line drops to near 0 V for 2 s.</text>
+<text x="96" y="748" font-size="14" fill="#a9b2bf" font-weight="400" text-anchor="start">Settings → Test ST-4 outputs: the relay clicks and that line drops to near 0 V for 2 s.</text>
 <circle cx="72" cy="781" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="786" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">6</text>
-<text x="96" y="786" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">At night: Settings › Check RA with the camera. It sets RA direction itself if RA+ and RA− are swapped.</text>
+<text x="96" y="786" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">At night: Settings → Check RA with the camera. It sets RA direction itself if RA+ and RA− are swapped.</text>
 </svg>

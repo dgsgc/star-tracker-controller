@@ -254,7 +254,7 @@
 <circle cx="600" cy="810" r="3" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="612" y="814" font-size="13" fill="#e6e9ee" font-weight="400" text-anchor="start">Software keeps every output low at start and after pulses.</text>
 <circle cx="600" cy="832" r="3" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
-<text x="612" y="836" font-size="13" fill="#e6e9ee" font-weight="400" text-anchor="start">At night, Settings › Check RA with the camera</text>
+<text x="612" y="836" font-size="13" fill="#e6e9ee" font-weight="400" text-anchor="start">At night, Settings → Check RA with the camera</text>
 <text x="612" y="858" font-size="13" fill="#e6e9ee" font-weight="400" text-anchor="start">finds a dead or swapped line and fixes the direction.</text>
 <circle cx="600" cy="876" r="3" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="612" y="880" font-size="13" fill="#e6e9ee" font-weight="400" text-anchor="start">Pinouts differ between drawings: trust your meter.</text>
