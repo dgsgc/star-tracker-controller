@@ -457,7 +457,7 @@ class FocusSession:
             return self._stopped()
         if all(v is None for v in sizes.values()):
             self.message = (f"Too few stars at every focus (under {MIN_STARS}): use longer focus frames "
-                            "(Settings › Alignment exposure), or wait until it's darker or clearer"
+                            "(Settings → Alignment exposure), or wait until it's darker or clearer"
                             if (self.last or {}).get("stars") else
                             "No stars found at any focus: check the lens cap and cloud, or use longer focus frames")
             self.log(f"Focus: {self.message}")
@@ -467,7 +467,7 @@ class FocusSession:
             # 29 Nov 2026: hot pixels and noise read 44-48" at every focus and auto focus picked one of them
             self.message = (f"Star size hardly changed across the focus range ({min(valid):.0f}–{max(valid):.0f}\"): "
                             "these are probably hot pixels or noise, not stars. Use longer focus frames "
-                            "(Settings › Alignment exposure) and try again")
+                            "(Settings → Alignment exposure) and try again")
             self.log(f"Focus: {self.message}")
             return
         # 2. fine steps from one medium step before the best, through it

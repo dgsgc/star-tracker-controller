@@ -610,7 +610,7 @@ class Rig:
             return None
         if solved is False:
             return ("no star pattern found in the first frame (the plate solve failed): out of focus, cloud or "
-                    "the lens cap? Refocus with the filter in. (Settings › Check the first frame turns this off)")
+                    "the lens cap? Refocus with the filter in. (Settings → Check the first frame turns this off)")
         if ref and arcsec and arcsec > REF_TOLERANCE * ref:
             return (f"the first frame's stars are {arcsec:.0f}\", {arcsec / ref:.1f}× the last focus ({ref:.0f}\"): "
                     "out of focus? Refocus with the filter in")

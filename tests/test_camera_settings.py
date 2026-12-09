@@ -104,7 +104,7 @@ if __name__ == "__main__":
 
 
 class St4TestTests(unittest.TestCase):
-    """Settings › Test ST-4 outputs, in simulation."""
+    """Settings → Test ST-4 outputs, in simulation."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
