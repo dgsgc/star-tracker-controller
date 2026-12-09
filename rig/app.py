@@ -766,7 +766,7 @@ class Rig:
         if new.dec_drive == "st4" and not OUTPUTS[new.st4_outputs]["dec"]:
             return "That ST-4 output board has no DEC outputs: choose another DEC drive"
         if self.st4.pulsing or self.dec.moving:
-            return "Wait for the guide pulse or DEC move to finish"
+            return "Wait for the guide pulse or Dec move to finish"
         drive_changed = new.dec_drive != self.settings.dec_drive
         outputs_changed = (new.st4_outputs, new.ra_direction) != (self.settings.st4_outputs, self.settings.ra_direction)
         for f in fields(Settings):
@@ -801,7 +801,7 @@ class Rig:
         elif line in ("DEC+", "DEC-"):
             from .decdrive import St4Dec
             if not isinstance(self.dec, St4Dec):
-                return "The DEC lines are only used with DEC drive “ST-4 port” (Settings)"
+                return "DEC+ and DEC− are only used with DEC drive “ST-4 port” (Settings)"
             r = self.dec._st4.pulse(line == "DEC+", self.ST4_TEST_MS)
         else:
             return "Line must be RA+, RA-, DEC+ or DEC-"

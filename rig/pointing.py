@@ -181,10 +181,10 @@ class PointingSession:
         self.result = offsets(pos[0], pos[1], t["ra"], t["dec"], on_target_deg(self.fov_width_deg()))
         self.result.update(self._angle_check(t.get("angle")))
         if self.result["on_target"]:
-            self.message = f"On {t['name']} ({self.result['sep_deg']:.1f}° off). Lock RA and DEC, then Shoot."
+            self.message = f"On {t['name']} ({self.result['sep_deg']:.1f}° off). Lock RA and Dec, then Shoot."
         elif self.auto_dec:
             self.message = (f"{self.result['sep_deg']:.1f}° from {t['name']}. Turn RA, lock it, then press Update: "
-                            f"the motor does DEC.")
+                            f"the motor does Dec.")
         else:
             self.message = f"{self.result['sep_deg']:.1f}° from {t['name']}. Move, lock, then press Update."
         if note:
@@ -193,7 +193,7 @@ class PointingSession:
             self.message += " " + self.result["angle_warning"]
             self.log(f"Pointing: {self.result['angle_warning']}")
         self.log(f"Pointing: {self.result['sep_deg']:.1f}° from {t['name']} "
-                 f"(RA {self.result['ra_deg']:+.1f}°, DEC {self.result['dec_deg']:+.1f}°)")
+                 f"(RA {self.result['ra_deg']:+.1f}°, Dec {self.result['dec_deg']:+.1f}°)")
         return True
 
     def _check_move(self, dec_now: float) -> str | None:
@@ -207,20 +207,20 @@ class PointingSession:
             self._flips += 1
             if self._flips > 1:
                 self.dec_manual = True
-                msg = ("DEC went the wrong way twice: something isn't right (check the DEC lock and belt). "
-                       "Turn DEC by hand for this panel.")
+                msg = ("Dec went the wrong way twice: something isn't right (check the Dec lock and belt). "
+                       "Turn Dec by hand for this panel.")
                 self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
                 return msg
             self.dec_sign = -self.dec_sign
             self.dec_checked = False            # the next move is a short one again, to confirm
-            msg = ("DEC went the wrong way (the camera is on the other side of the mount, e.g. after a meridian "
+            msg = ("Dec went the wrong way (the camera is on the other side of the mount, such as after a meridian "
                    "flip): reversed, the next move corrects it.")
             self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
             return msg
         if abs(got) < abs(asked) / 3:
             self.dec_manual = True
-            msg = (f"DEC moved only {abs(got):.1f}° of {abs(asked):.1f}°: check the DEC lock is locked and the "
-                   f"belt is on. Turn DEC by hand for this panel.")
+            msg = (f"Dec moved only {abs(got):.1f}° of {abs(asked):.1f}°: check the Dec lock is locked and the "
+                   f"belt is on. Turn Dec by hand for this panel.")
             self.log(f"Pointing: {msg}")
             return msg
         self.dec_checked = True
@@ -235,8 +235,8 @@ class PointingSession:
             return None
         limit = float(getattr(self.s, "goto_dec_max_deg", 45.0))
         if abs(d) > limit:
-            self.message += (f" DEC is {abs(d):.0f}° away, more than the motor's {limit:g}° limit (Settings): "
-                             f"turn DEC by hand this time.")
+            self.message += (f" Dec is {abs(d):.0f}° away, more than the motor's {limit:g}° limit (Settings): "
+                             f"turn Dec by hand this time.")
             return None
         if not self.dec_checked:
             d = max(-PROBE_DEG, min(PROBE_DEG, d))
@@ -249,10 +249,10 @@ class PointingSession:
         hs = half_steps_for(deg * self.dec_sign, self.s.dec_arcsec_per_step)
         secs = abs(hs) / HALF_STEPS_PER_S
         self.state = "moving"
-        self.message = (f"DEC motor: {abs(deg):.1f}° {way}"
+        self.message = (f"Dec motor: {abs(deg):.1f}° {way}"
                         f"{f' (about {secs / 60:.0f} min)' if secs >= 90 else f' ({secs:.0f} s)'}. "
                         f"Turn RA meanwhile if it needs it.")
-        self.log(f"Pointing: DEC motor {deg:+.2f}° ({hs:+d} half-steps)")
+        self.log(f"Pointing: Dec motor {deg:+.2f}° ({hs:+d} half-steps)")
         if self.sim:
             end = time.monotonic() + secs / SIM_SPEEDUP
             while time.monotonic() < end and not self._stop.is_set():
@@ -263,8 +263,8 @@ class PointingSession:
         else:
             made = move_chunked(self.dec, hs, GOTO_STEP_DELAY_S)
         if made != hs:
-            self.message = ("DEC move stopped part way." if self._stop.is_set()
-                            else "The DEC motor refused the move (the camera may be exposing).")
+            self.message = ("Dec move stopped part way." if self._stop.is_set()
+                            else "The Dec motor refused the move (the camera may be exposing).")
             self.log(f"Pointing: {self.message} ({made:+d} of {hs:+d} half-steps)")
             return False
         if before is not None:

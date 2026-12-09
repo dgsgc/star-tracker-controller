@@ -135,7 +135,7 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   <span class="chip" id="chip" role="status"><span id="chipState">…</span><span id="chipBatt"></span></span>
   <button id="night" aria-pressed="false" aria-label="Night mode" title="Night mode: red, to keep your eyes dark-adapted" onclick="toggleNight()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="nl">Night mode</span></button>
 </header>
-<a class="start" id="startHere" href="#cSet" hidden onclick="openSettings(event)"><b>Start here: Settings</b> · your camera and lens, the mount and ST-4 outputs, and your latitude and longitude</a>
+<a class="start" id="startHere" href="#cSet" hidden onclick="openSettings(event)"><b>Start here: Settings</b> · your camera and lens, the mount and ST-4 outputs and your latitude and longitude</a>
 <div class="sim" id="sim" hidden>Simulation: no camera, mount or motor is connected. Nothing moves.</div>
 
 <template id="chevT"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
@@ -180,7 +180,7 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
 <details class="card pin" id="cLog"><summary><span class="label">Log</span><span class="sumr" id="logLast"></span></summary><div id="log"></div></details>
 
 <details class="card" id="cPow"><summary><span class="label">Power</span></summary>
-  <p class="sub" style="margin:10px 0 0">Shuts the Pi down cleanly so it's safe to unplug (wait about 20 s; the LED stays dark).
+  <p class="sub" style="margin:10px 0 0">Shuts the Pi down cleanly so it's safe to unplug (wait about 20 seconds; the LED stays dark).
   Not available while the camera is in use.</p>
   <div class="row"><button class="stop" id="bOff" onclick="powerOff()">Shut down the Pi</button></div>
 </details>
@@ -216,12 +216,12 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
 
 <details class="card" id="cFo"><summary><span class="label">Focus</span><span class="sumr" id="foSum"></span></summary>
   <details class="help" id="foHelp"><summary>How to use</summary>
-    <p>Needs a Canon EOS camera and a focus-by-wire (STM) lens. Lens switch on MF, pointed at a patch of sky with plenty of stars. <b>Auto focus</b> starts from the infinity end and
+    <p>Needs a Canon EOS camera and a focus-by-wire (STM) lens. Lens switch on MF, pointed at a patch of sky with plenty of stars. <b>Autofocus</b> starts from the infinity end and
     finds the smallest stars by itself (a few minutes). Under More you can move it by hand: each move takes a short frame
     and shows the star size. Smaller is sharper.</p></details>
   <div class="big" id="foSize">–</div>
   <div class="row">
-    <button class="main" id="foAuto" onclick="fo('auto')">Auto focus</button>
+    <button class="main" id="foAuto" onclick="fo('auto')">Autofocus</button>
     <button class="stop" id="foStop" onclick="fo('stop')">Stop</button>
   </div>
   <div class="msg" id="foMsg" role="status"></div>
@@ -249,12 +249,12 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   <details class="help" id="ftHelp" open><summary>How to use</summary>
     <p>Measures how much a narrowband filter loses away from the centre of the frame.
     <b>Before you start:</b> filter on, focused with it, tracking on, a bright emission nebula in the <b>centre</b>
-    (Go to on the Mosaic card, or by hand). <b>Start</b> takes frames at the centre, moves DEC so the nebula slides towards
+    (Go to on the Mosaic card, or by hand). <b>Start</b> takes frames at the centre, moves Dec so the nebula slides towards
     the edge (it stays in the frame), takes frames at each position, comes back and shoots the centre again.
     Leave the mount alone while it runs. Uses the imaging ISO and aperture (Camera card).</p></details>
   <label for="ftExp">Exposure (s)<input id="ftExp" type="number" min="1" max="600" step="any" value="120"></label>
   <label for="ftN">Frames at each position<input id="ftN" type="number" min="1" max="20" value="3"></label>
-  <label for="ftOff"><span>Positions (° from the centre)<small>DEC moves; the frame's long side is ±12.5°</small></span><input id="ftOff" type="text" value="0, 4, 8, 12"></label>
+  <label for="ftOff"><span>Positions (° from the centre)<small>Dec moves; the frame's long side is ±12.5°</small></span><input id="ftOff" type="text" value="0, 4, 8, 12"></label>
   <div class="grid">
     <div><span>Now</span><b id="ftNow">–</b></div>
     <div><span>Frames</span><b id="ftDone">–</b></div>
@@ -274,9 +274,9 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
 <details class="card pin" id="cMo" open><summary><span class="label">Mosaic and Go to</span><span class="sumr" id="moSum"></span></summary>
   <details class="help" id="moHelp"><summary>How to use</summary>
     <p>Send a plan from the mosaic planner (or load its send file under More). For each panel: <b>Go to</b> takes and solves a
-    frame and says how far to turn RA and DEC. Loosen the RA clutch / DEC lock, move, lock, press <b>Update</b>; repeat until
+    frame and says how far to turn RA and Dec. Loosen the RA clutch / Dec lock, move, lock, press <b>Update</b>; repeat until
     it says on target, then <b>Shoot</b>. Tracking stays on.</p>
-    <p class="dec-stepper">With a DEC stepper and <b>DEC by motor</b> on (Settings), keep the DEC lock locked: the motor drives DEC to the panel and a frame
+    <p class="dec-stepper">With a Dec stepper and <b>DEC by motor</b> on (Settings), keep the Dec lock locked: the motor drives Dec to the panel and a frame
     checks it, while you turn RA by hand. The first move of the night is a short one to check which way north is.
     <b>Stop</b> stops the motor.</p></details>
   <div class="row" style="margin-top:10px"><select id="moPlan" aria-label="Plan" onchange="planCmd('select',this.value)"></select></div>
@@ -327,7 +327,7 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   </details>
 </details>
 
-<details class="card" id="cSet"><summary><span class="label">Settings</span><span class="sumr">dither, mount, ST-4, site, WiFi</span></summary>
+<details class="card" id="cSet"><summary><span class="label">Settings</span><span class="sumr">dither, mount, ST-4, site, Wi-Fi</span></summary>
   <form id="f" onsubmit="save();return false">
   <h3>Sequence</h3>
   <label for="gap_s"><span>Gap after each frame (s)<small>camera write time</small></span><input id="gap_s" name="gap_s" type="number" step="any" min="0"></label>
@@ -350,12 +350,12 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
     <option value="optos">Optocouplers (GPIO17/27)</option><option value="zero_relay">Zero Relay board (GPIO22/5)</option></select></label>
   <label for="ra_direction"><span>RA direction<small>reverse if dithers move the wrong way</small></span><select id="ra_direction" name="ra_direction">
     <option value="normal">Normal</option><option value="reversed">Reversed (RA+ and RA− swapped)</option></select></label>
-  <label for="dec_drive"><span>DEC drive<small>how DEC dithers move</small></span><select id="dec_drive" name="dec_drive" onchange="showDecFields()">
-    <option value="none">None (RA-only dithers)</option><option value="st4">ST-4 port (mount guides DEC)</option><option value="stepper">Stepper motor on DEC</option></select></label>
+  <label for="dec_drive"><span>DEC drive<small>how Dec dithers move</small></span><select id="dec_drive" name="dec_drive" onchange="showDecFields()">
+    <option value="none">None (RA-only dithers)</option><option value="st4">ST-4 port (mount guides Dec)</option><option value="stepper">Stepper motor on Dec</option></select></label>
   <label for="dec_plus_cal" class="dec-st4"><span>DEC measured ("/s)<small>0 = use guide rate</small></span><input id="dec_plus_cal" name="dec_plus_cal" type="number" step="any" min="0"></label>
   <label for="dec_arcsec_per_step" class="dec-stepper"><span>DEC per motor step (")<small>from tools/dec_calibrate.py</small></span><input id="dec_arcsec_per_step" name="dec_arcsec_per_step" type="number" step="any"></label>
   <label for="dec_backlash_steps" class="dec-stepper"><span>DEC backlash (steps)<small>slack taken up on reversal</small></span><input id="dec_backlash_steps" name="dec_backlash_steps" type="number" min="0"></label>
-  <label for="goto_dec_motor" class="dec-stepper"><span>DEC by motor in Go to<small>you turn RA; DEC lock stays locked</small></span><input id="goto_dec_motor" name="goto_dec_motor" type="checkbox"></label>
+  <label for="goto_dec_motor" class="dec-stepper"><span>DEC by motor in Go to<small>you turn RA; Dec lock stays locked</small></span><input id="goto_dec_motor" name="goto_dec_motor" type="checkbox"></label>
   <label for="goto_dec_max_deg" class="dec-stepper"><span>Largest DEC move (°)<small>bigger ones by hand (cables, legs)</small></span><input id="goto_dec_max_deg" name="goto_dec_max_deg" type="number" step="any" min="1" max="90"></label>
   <h3>Site &amp; alignment</h3>
   <label for="site_lat"><span>Latitude (°)<small>north +</small></span><input id="site_lat" name="site_lat" type="number" step="any"></label>
@@ -366,8 +366,8 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   </form>
   <details class="more" id="st4More"><summary>Test ST-4 outputs</summary>
     <p class="sub" style="margin:4px 0 0">Checks the wiring with a meter: each button switches one guide
-    line on for 2 s, and the meter between that ST-4 pin and common should drop from about 3–5 V to near 0 V.
-    The mount moves a few arcseconds meanwhile, and a relay board clicks. DEC lines only with DEC drive “ST-4 port”
+    line on for 2 seconds, and the meter between that ST-4 pin and common should drop from about 3–5V to near 0V.
+    The mount moves a few arcseconds meanwhile, and a relay board clicks. DEC+ and DEC− only with DEC drive “ST-4 port”
     (not on the Zero Relay board, which has two relays).</p>
     <div class="row" id="st4Btns">
       <button type="button" onclick="st4test('RA+')">RA+</button><button type="button" onclick="st4test('RA-')">RA−</button>
@@ -377,8 +377,8 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   </details>
   <details class="more" id="rcMore"><summary>Check RA with the camera</summary>
     <p class="sub" style="margin:4px 0 0">At night, on stars, tracking on and focused. It takes three frames with an
-    RA+ and an RA− guide pulse of 30 s between them (about 1½ minutes), then says whether both lines move the stars,
-    how fast, and which way RA+ really goes. If the RA leads are swapped it sets RA direction for you
+    RA+ and an RA− guide pulse of 30 seconds between them (about 1½ minutes), then says whether both lines move the stars,
+    how fast and which way RA+ really goes. If the RA leads are swapped it sets RA direction for you
     (that part needs the plate solver, as for polar alignment).</p>
     <div class="row">
       <button type="button" class="main" id="rcStart" onclick="rc('start')">Check RA</button>
@@ -393,8 +393,8 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
     </div>
     <div class="row" id="rcUseRow" hidden><button type="button" id="rcUse" onclick="rc('use_rates')">Save these speeds as RA+ and RA− measured</button></div>
   </details>
-  <h3>Field WiFi</h3>
-  <p class="sub" style="margin:4px 0 0">Away from home, the rig makes its own WiFi about a minute after power-on.
+  <h3>Field Wi-Fi</h3>
+  <p class="sub" style="margin:4px 0 0">Away from home, the rig makes its own Wi-Fi about a minute after power-on.
   Join it on the phone, then open http://<span class="hostName">this rig</span> (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>
   <div class="grid">
     <div><span>Now on</span><b id="netNow">–</b></div>
@@ -450,7 +450,7 @@ async function saveRun(){const body={};
 RUN.forEach(k=>$(k).addEventListener('change',()=>{if(!st.busy)saveRun()}));
 async function startRun(){if(await saveRun())cmd('start')}
 async function st4test(line){
-  const m=$('st4Msg');m.textContent=line.replace('-','−')+' on for 2 s…';
+  const m=$('st4Msg');m.textContent=line.replace('-','−')+' on for 2 seconds…';
   try{const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:'st4test',line})});
     if(!r.ok){m.textContent=await r.text();return}
     setTimeout(()=>{if(m.textContent.startsWith(line.replace('-','−')))m.textContent=line.replace('-','−')+' off again'},2100)}
@@ -478,7 +478,7 @@ async function powerOff(){const b=$('bOff');
   if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to shut down';
     setTimeout(()=>{if(!off){delete b.dataset.armed;b.textContent='Shut down the Pi'}},4000);return}
   if(await post('/cmd',{c:'shutdown'})){off=true;b.disabled=true;b.textContent='Shutting down…';
-    say('Shutting down: unplug in about 20 s')}else{delete b.dataset.armed;b.textContent='Shut down the Pi'}}
+    say('Shutting down: unplug in about 20 seconds')}else{delete b.dataset.armed;b.textContent='Shut down the Pi'}}
 function pauseResume(){cmd(st.pause_requested?'resume':'pause')}
 async function pa(c){
   try{const r=await fetch('/polar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c})});
@@ -514,7 +514,7 @@ async function ft(c){
     if(!r.ok)$('ftMsg').textContent=await r.text();poll()}catch(e){$('ftMsg').textContent='No connection to the rig'}}
 function showFilterTest(T){
   const busy=T.state!=='idle',p=T.plan;
-  const names={moving:'Moving DEC',settling:'Settling',exposing:'Exposing',returning:'Moving DEC back'};
+  const names={moving:'Moving Dec',settling:'Settling',exposing:'Exposing',returning:'Moving Dec back'};
   $('ftNow').textContent=busy?(names[T.state]||T.state):'Idle';
   $('ftSum').textContent=busy&&p?T.done+' / '+T.total:'';
   $('ftDone').textContent=p?T.done+' / '+T.total:'–';
@@ -577,7 +577,7 @@ function showMosaic(){
       const s=document.createElement('button');s.textContent='Shoot';s.className='main';s.disabled=busy||ptBusy||(want&&x.frames>=want);s.onclick=()=>pt('shoot',i);
       const t1=document.createElement('td'),t2=document.createElement('td');t1.style.width='22%';t2.style.width='22%';t1.append(g);t2.append(s);tr.append(t1,t2);tb.append(tr)})}
   const r=P.result,t=P.target;
-  $('ptSep').textContent=P.state==='capturing'?'Taking a frame…':P.state==='moving'?'DEC motor moving…':r?(r.on_target?'On target: ':r.sep_deg.toFixed(1)+'° from ')+t.name:'–';
+  $('ptSep').textContent=P.state==='capturing'?'Taking a frame…':P.state==='moving'?'Dec motor moving…':r?(r.on_target?'On target: ':r.sep_deg.toFixed(1)+'° from ')+t.name:'–';
   $('ptRa').textContent=r?r.advice[0].replace('RA: ',''):'–';
   $('ptDec').textContent=P.state==='moving'?'motor moving':r?r.advice[1].replace('DEC: ','')+(P.auto_dec&&!r.advice[1].includes('on target')?' (motor)':''):'–';
   $('ptAt').textContent=P.solve?hm(P.solve.ra)+' '+dms(P.solve.dec):'–';
@@ -631,7 +631,7 @@ async function save(){
   try{const r=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     $('setMsg').textContent=r.ok?'Settings saved':await r.text();if(r.ok)loadSettings()}catch(e){$('setMsg').textContent='No connection to the rig'}}
 async function poll(){
-  try{st=await (await fetch('/status')).json()}catch(e){$('state').textContent=off?'Shut down: safe to unplug in about 20 s':'No connection to the rig';$('chipState').textContent=off?'Shut down':'Offline';$('chipBatt').textContent='';$('chip').classList.remove('busy');return}
+  try{st=await (await fetch('/status')).json()}catch(e){$('state').textContent=off?'Shut down: safe to unplug in about 20 seconds':'No connection to the rig';$('chipState').textContent=off?'Shut down':'Offline';$('chipBatt').textContent='';$('chip').classList.remove('busy');return}
   $('sim').hidden=!st.simulation;
   $('startHere').hidden=!st.polar||st.polar.site_set!==false;
   document.querySelector('.app').classList.toggle('idle',!st.busy);
@@ -639,7 +639,7 @@ async function poll(){
   const rcBusy=!!(st.ra_check&&st.ra_check.state!=='idle');
   const camUse=st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='moving'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;
   const act=st.busy?(st.state+(st.total?' '+st.frame+'/'+st.total:'')):pol==='capturing'||pol==='live'?'Polar alignment':
-    poi==='moving'?'DEC motor':poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':rcBusy?'Checking RA':st.state;
+    poi==='moving'?'Dec motor':poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':rcBusy?'Checking RA':st.state;
   $('chipState').textContent=act;$('chipBatt').textContent=st.camera&&st.camera.batterylevel?' · '+st.camera.batterylevel:'';
   $('chip').classList.toggle('busy',!!camUse);
   $('state').textContent=st.state+(st.pause_requested&&st.busy?' (pausing after this frame)':'')+(st.error?': '+st.error:'');
@@ -676,7 +676,7 @@ async function sendTime(){
     $('netClock').textContent=r.changed?'set from this phone':(r.reason==='synced from the internet'?'internet time':(r.reason==='already right'?'right':r.reason||'–'))}catch(e){}}
 async function loadNetwork(){
   try{const n=await (await fetch('/network')).json(),f=n.field_wifi||{};
-    $('netNow').textContent=n.hotspot?'its own WiFi ('+(f.ssid||'hotspot')+')':(n.connection||'–');
+    $('netNow').textContent=n.hotspot?'its own Wi-Fi ('+(f.ssid||'hotspot')+')':(n.connection||'–');
     $('netSsid').textContent=f.ssid||'not set up';$('netPsk').textContent=f.password||'–'}catch(e){}}
 sendTime();loadNetwork();loadSettings();poll();setInterval(poll,1000);setInterval(sendTime,600000);
 if($('cCam').open)loadCamera();

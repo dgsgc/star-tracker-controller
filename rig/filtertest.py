@@ -70,7 +70,7 @@ class FilterTest:
                 self._cancel.set()
                 if self.state == "moving":
                     self.dec.stop()             # an outward move stops; the move back always runs
-                self.message = "Stopping: closing the shutter, then DEC goes back to where it started"
+                self.message = "Stopping: closing the shutter, then Dec goes back to where it started"
             return None
         if c != "start":
             return f"Unknown command {c}"
@@ -79,9 +79,9 @@ class FilterTest:
         if self.is_busy():
             return "The camera is in use (a run, polar alignment, pointing or focus): stop it first"
         if getattr(self.s, "dec_drive", "stepper") != "stepper":
-            return "The filter test needs a DEC stepper motor (DEC drive in Settings)"
+            return "The filter test needs a Dec stepper motor (DEC drive in Settings)"
         if not self.s.dec_arcsec_per_step:
-            return "The DEC motor isn't calibrated (DEC arcsec per step is 0 in Settings)"
+            return "The Dec motor isn't calibrated (DEC per motor step is 0 in Settings)"
         try:
             exposure = float(body.get("exposure", 120))
             frames = int(body.get("frames", 3))
@@ -145,18 +145,18 @@ class FilterTest:
                 self.position, self.frame = i, 0
                 if i == last:
                     if not self._return_to_start():
-                        self._fail("DEC didn't get back to the start: the last centre frames weren't taken")
+                        self._fail("Dec didn't get back to the start: the last centre frames weren't taken")
                         break
                 elif i:
                     want = self.half_steps_for(off) - self._steps_out
                     self.state = "moving"
-                    self.message = f"Moving DEC to {off:g}° from the start"
+                    self.message = f"Moving Dec to {off:g}° from the start"
                     made = self._move(want)
                     self._steps_out += made
                     self.offset_deg = self._offset_now()
                     if made != want:
                         if not self._stop.is_set():
-                            self._fail(f"DEC move fell short ({made} of {want} half-steps)")
+                            self._fail(f"Dec move fell short ({made} of {want} half-steps)")
                         break
                     self.state = "settling"
                     self.message = f"At {off:g}°: letting the mount settle"
@@ -196,14 +196,14 @@ class FilterTest:
                 self.log(f"Filter test: return move failed: {e}")
                 back = False
             if not back:
-                self.message = (f"DEC did NOT get back to the start ({self._offset_now():+.2f}°): "
+                self.message = (f"Dec did NOT get back to the start ({self._offset_now():+.2f}°): "
                                 f"move it back by hand. {nf} taken")
             elif self._failed:
-                self.message = f"{self._failed}. {nf} taken; DEC is back where it started"
+                self.message = f"{self._failed}. {nf} taken; Dec is back where it started"
             elif self._stop.is_set():
-                self.message = f"Stopped after {nf}. DEC is back where it started"
+                self.message = f"Stopped after {nf}. Dec is back where it started"
             else:
-                self.message = f"Done: {nf}. DEC is back where it started"
+                self.message = f"Done: {nf}. Dec is back where it started"
             self.log(f"Filter test: {self.message}")
             self.state = "idle"
 
@@ -211,7 +211,7 @@ class FilterTest:
         if not self._steps_out:
             return True
         self.state = "returning"
-        self.message = "Moving DEC back to where the test started"
+        self.message = "Moving Dec back to where the test started"
         self.dec.set_inhibit(False)
         made = self._move(-self._steps_out)       # the motor clears its own stop flag when a move begins
         self._steps_out += made

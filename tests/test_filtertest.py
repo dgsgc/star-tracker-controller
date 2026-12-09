@@ -166,7 +166,7 @@ class FilterTestTests(unittest.TestCase):
         self.assertEqual(self.ft.done, 1)
         self.assertEqual(self.dec.position, 0)
         self.assertIn("4.8× the last focus", self.ft.message)
-        self.assertIn("DEC is back", self.ft.message)
+        self.assertIn("Dec is back", self.ft.message)
 
     def test_first_frame_check_passes(self):
         self.make()

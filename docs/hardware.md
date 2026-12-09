@@ -8,15 +8,15 @@ GPIO numbers are BCM.
 ## Parts
 | Part | Notes | About |
 |---|---|---|
-| Raspberry Pi Zero 2 WH | the "H" has the 40-pin header fitted; a Pi 3, 4 or 5 also works | £15–60 |
+| Raspberry Pi Zero 2 WH | the “H” has the 40-pin header fitted; a Pi 3, 4 or 5 also works | £15–60 |
 | microSD card, 16 GB or more | | £5 |
-| 5 V supply, 2.5 A | USB power bank, or a 12 V to 5 V converter if you run everything from 12 V | £5–15 |
+| 5V supply, 2.5A | USB power bank, or a 12V to 5V converter if you run everything from 12V | £5–15 |
 | USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
 | ST-4 lead (6P6C / RJ12, all six wires, straight-through) | many trackers and guide cameras come with one | £3 |
 | ST-4 outputs | the relay board below (no soldering), or the soldered optocoupler lead | £1–15 |
 
-Optional DEC stepper (trackers with a manual DEC axis): a 28BYJ-48 5 V motor on a ULN2003 board, a GT2 belt and
-pulleys on the DEC slow-motion, and a bracket you make to suit your mount.
+Optional Dec stepper (trackers with a manual Dec axis): a 28BYJ-48 5V motor on a ULN2003 board, a GT2 belt and
+pulleys on the Dec slow-motion and a bracket you make to suit your mount.
 
 ## Easiest: a relay board, no soldering (being tested)
 ![No-solder build: Pi, relay board, RJ12 socket breakout and an ST-4 lead](nosolder.svg)
@@ -34,28 +34,28 @@ soldered lead below is the proven route.**
 
 1. Push the relay board onto the Pi's header so it sits over the Pi. Leave its small jumpers on: they connect
    relay 1 to GPIO22 (pin 15) and relay 2 to GPIO5 (pin 29).
-2. Wire **relay 1 NO** to the breakout's **RA+** (ST-4 pin 3), **relay 2 NO** to **RA−** (pin 6), and **both COMs**
+2. Wire **relay 1 NO** to the breakout's **RA+** (ST-4 pin 3), **relay 2 NO** to **RA−** (pin 6) and **both COMs**
    to **common** (pin 2). Leave NC empty.
-3. In **Settings › ST-4 outputs**, choose **Zero Relay board** and save.
+3. In **Settings → ST-4 outputs**, choose **Zero Relay board** and save.
 4. Plug an ST-4 lead from the breakout to the mount. It must be **6P6C** (all six contacts wired) and
    **straight-through**: a 4-wire phone lead (6P4C) looks the same but has no pin 6, which is RA−.
 5. Check the lines as in [Check before connecting](#check-before-connecting) below: the relay clicks and the line
-   drops to near 0 V.
-6. At night, on stars: **Settings › Check RA with the camera**. It checks that both lines move the stars, measures
-   how fast, and sets **RA direction** to **Reversed** itself if RA+ and RA− are swapped; no rewiring.
+   drops to near 0V.
+6. At night, on stars: **Settings → Check RA with the camera**. It checks that both lines move the stars, measures
+   how fast and sets **RA direction** to **Reversed** itself if RA+ and RA− are swapped; no rewiring.
 
-**DEC stepper:** the stacking header brings all 40 pins out on top of the relay board, at the same positions as on
+**Dec stepper:** the stacking header brings all 40 pins out on top of the relay board, at the same positions as on
 the Pi, so the motor's jumper wires go there (pins 2, 16, 18, 22, 25, 32). The relays don't use any of the motor's
-pins. The Zero Relay has two relays, so it does RA only; for DEC on the ST-4 port use the optocoupler build.
+pins. The Zero Relay has two relays, so it does RA only; for Dec on the ST-4 port use the optocoupler build.
 
 **Why not a ready-made optocoupler module?** The common 4-channel PC817 modules have 3 kΩ input resistors made for
-5 V and up. Tested from 3.1 V (28 Nov 2026), one switched only weakly, which may not pull a guide line low on every
-mount. Ordinary "5 V relay modules" are often switched on by a *low* input, so they'd hold the guide lines on while
+5V and up. Tested from 3.1V (28 Nov 2026), one switched only weakly, which may not pull a guide line low on every
+mount. Ordinary “5V relay modules” are often switched on by a *low* input, so they'd hold the guide lines on while
 the Pi is idle. The relay board above has neither problem.
 
 ## Soldered: ST-4 through optocouplers
-The proven build: **2** PC817 optocouplers for RA only (**4** with DEC on ST-4), a 330 Ω resistor for each, heatshrink
-or a small box to keep the legs insulated, and an ST-4 lead with one end cut off (or a socket breakout).
+The proven build: **2** PC817 optocouplers for RA only (**4** with Dec on ST-4), a 330 Ω resistor for each, heatshrink
+or a small box to keep the legs insulated and an ST-4 lead with one end cut off (or a socket breakout).
 In Settings, leave **ST-4 outputs** on **Optocouplers**.
 
 ![Wiring: Pi header pins through 330 Ω resistors and PC817 optocouplers to the ST-4 plug](wiring.svg)
@@ -84,9 +84,9 @@ end and RA− (pin 6) at the other. Plug contacts counted left to right run oppo
 the view from the other side is mirrored; don't go by wire colours either, as flat leads reverse them.
 
 <a id="check-before-connecting"></a>**Check before connecting** (any build): ST-4 pin numbering differs between drawings,
-cables and breakout labels. Once wired, **Settings › Test ST-4 outputs** switches each guide line on for 2 s: the meter between that pin and
-common should drop to near 0 V. With the mount on and the lead plugged in, a meter should read about 3–5 V between each guide
-line and common. Then, at night, **Settings › Check RA with the camera** confirms both RA lines move the stars and sets
+cables and breakout labels. Once wired, **Settings → Test ST-4 outputs** switches each guide line on for 2 seconds: the meter between that pin and
+common should drop to near 0V. With the mount on and the lead plugged in, a meter should read about 3–5V between each guide
+line and common. Then, at night, **Settings → Check RA with the camera** confirms both RA lines move the stars and sets
 **RA direction** itself if the RA leads are swapped. (Swapped leads don't spoil dithering, which just mirrors, but they
 mislabel the two lines.)
 
@@ -94,14 +94,14 @@ mislabel the two lines.)
 A Pi Zero-size board with the optocoupler circuit above, which plugs onto the header and takes an ST-4 lead. The design
 and JLCPCB order files are in [hardware/st4-board](../hardware/st4-board/); the first boards haven't been made yet.
 
-## DEC stepper (optional)
+## Dec stepper (optional)
 | ULN2003 | Pi pin (GPIO) |
 |---|---|
 | IN1 | 16 (GPIO23) |
 | IN2 | 18 (GPIO24) |
 | IN3 | 22 (GPIO25) |
 | IN4 | 32 (GPIO12) |
-| + / − | 5 V from the Pi's supply (pin 2) / ground (pin 25) |
+| + / − | 5V from the Pi's supply (pin 2) / ground (pin 25) |
 
 The coils are switched off between moves, so the motor doesn't warm or vibrate the rig while exposing. Measure the
 scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then enter them in Settings.
@@ -111,9 +111,9 @@ scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then
 
 ## Camera
 - Canon EOS with a USB port, mode dial on **B**, lens switch on **MF**.
-- Turn off the camera's auto power-off, and use a mains or 12 V dummy battery for long nights.
+- Turn off the camera's auto power-off, and use a mains or 12V dummy battery for long nights.
 - Long-exposure noise reduction is the camera's own setting; leave it off unless you want its extra dark frames.
 
 ## Power
-A power bank or a 5 V converter for the Pi is enough. If the Pi resets when the stepper moves, its supply sags:
-use a stronger supply, shorter thicker wires, or a capacitor (470 µF) across 5 V and ground near the Pi.
+A power bank or a 5V converter for the Pi is enough. If the Pi resets when the stepper moves, its supply sags:
+use a stronger supply, shorter thicker wires or a capacitor (470 µF) across 5V and ground near the Pi.

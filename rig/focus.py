@@ -302,7 +302,7 @@ class FocusSession:
     def _home_only(self):
         self.focus_pair = None
         self._home(full=True)
-        self.message = "At the infinity end. Auto focus, or move Near to find focus"
+        self.message = "At the infinity end. Autofocus, or move Near to find focus"
         self.log("Focus: at the infinity end")
 
     def _move_and_measure(self, direction, size, count):
@@ -426,7 +426,7 @@ class FocusSession:
     def _auto(self):
         self.best = None
         self.history = []
-        self.log("Focus: auto focus started")
+        self.log("Focus: autofocus started")
         self._home(full=True)
         if self._stop.is_set():
             return self._stopped()
@@ -516,7 +516,7 @@ class FocusSession:
         try:
             if self.focus_pair is None:
                 self._auto()
-                return True, "no known focus position, so a full auto focus: " + self.message
+                return True, "no known focus position, so a full autofocus: " + self.message
             m, f = self.focus_pair
             span = REFOCUS_SPAN
             back = 0 if f >= span else min(m, math.ceil((span - f) / STEP_FINE[2]))

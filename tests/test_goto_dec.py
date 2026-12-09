@@ -67,7 +67,7 @@ class AutoDecTests(unittest.TestCase):
         self.assertLessEqual(abs(ps.result["dec_deg"]), 0.5)          # DEC done; RA is still yours
         self.assertEqual(ps.result["advice"][1], "DEC: on target")
         self.assertIn("RA: turn", ps.result["advice"][0])
-        moves = [m for m in logs if "DEC motor" in m]
+        moves = [m for m in logs if "Dec motor" in m]
         self.assertGreaterEqual(len(moves), 2)
         self.assertIn("+1.00°", moves[0])                             # the first move is the short check
         self.assertTrue(ps.dec_checked)
@@ -76,7 +76,7 @@ class AutoDecTests(unittest.TestCase):
         ps.sim_ptr = None
         n = len(logs)
         goto(ps)
-        self.assertIn("+7.00°", [m for m in logs[n:] if "DEC motor" in m][0])
+        self.assertIn("+7.00°", [m for m in logs[n:] if "Dec motor" in m][0])
 
     def test_then_turning_ra_reaches_the_panel(self):
         ps, _ = session()
@@ -108,7 +108,7 @@ class AutoDecTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not ps.active))
         self.assertTrue(ps.dec_manual)
         self.assertIn("wrong way twice", ps.message)
-        moves = [m for m in logs if "DEC motor" in m]
+        moves = [m for m in logs if "Dec motor" in m]
         self.assertEqual(len(moves), 2)
         self.assertTrue(all("1.00°" in m for m in moves))   # both short: the moves never grew
 
@@ -120,7 +120,7 @@ class AutoDecTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not ps.active))
         self.assertTrue(ps.dec_manual)
         self.assertFalse(ps.auto_dec)
-        self.assertIn("Turn DEC by hand", ps.message)
+        self.assertIn("Turn Dec by hand", ps.message)
         self.assertIn("DEC: turn", ps.result["advice"][1])
         # a new panel tries the motor again
         ps.command("goto", dict(PANEL))
@@ -131,13 +131,13 @@ class AutoDecTests(unittest.TestCase):
         ps, logs = session(goto_dec_max_deg=3.0)
         goto(ps)
         self.assertIn("more than the motor's 3° limit", ps.message)
-        self.assertFalse(any("DEC motor" in m for m in logs))
+        self.assertFalse(any("Dec motor" in m for m in logs))
 
     def test_off_when_switched_off_or_not_calibrated(self):
         ps, logs = session(goto_dec_motor=False)
         self.assertFalse(ps.auto_dec)
         goto(ps)
-        self.assertFalse(any("DEC motor" in m for m in logs))
+        self.assertFalse(any("Dec motor" in m for m in logs))
         self.assertIn("Move, lock", ps.message)
         ps2 = PointingSession(None, Settings(), lambda m: None, sim=True, dec=FakeMotor())
         self.assertFalse(ps2.auto_dec)                # dec_arcsec_per_step 0

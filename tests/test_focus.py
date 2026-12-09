@@ -299,7 +299,7 @@ class SessionTests(unittest.TestCase):
     def test_quick_refocus_without_known_focus_runs_auto(self):
         f = self.rig.focus
         changed, msg = f.quick_refocus()
-        self.assertIn("full auto focus", msg)
+        self.assertIn("full autofocus", msg)
         self.assertLessEqual(abs(f.sim_lens.pos - SimLens.BEST), 2)
 
 
