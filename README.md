@@ -143,7 +143,7 @@ Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
 ```sh
 venv/bin/python -m unittest discover -s tests -t .
 ```
-About 105 tests with fake hardware; a few take a few seconds each.
+About 155 tests with fake hardware; a few take a few seconds each.
 
 ## Status
 First public release, built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
