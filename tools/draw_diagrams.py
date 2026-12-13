@@ -212,7 +212,7 @@ def setup():
     box(520, 230, 260, 180, "Raspberry Pi", ["Zero 2 W, 3, 4 or 5", "opto board for ST-4", "Star Tracker Controller",
                                               "page at http://<name>.local"], BLUE)
     box(520, 500, 260, 100, "Power", ["USB power bank, or", "12 V → 5 V converter (2.5 A)"])
-    box(860, 120, 220, 150, "Phone", ["any browser", "home WiFi, or the Pi's own", "network StarTracker-XXXX",
+    box(860, 120, 220, 150, "Phone", ["any browser", "home Wi-Fi, or the Pi's own", "network StarTracker-XXXX",
                                        "(away from home)"])
     box(860, 360, 220, 130, "Optional", ["DEC stepper on the", "tracker's DEC axis", "(ULN2003 + 28BYJ-48)"])
 
@@ -225,7 +225,7 @@ def setup():
     s.line([(650, 500), (650, 410)], WARN, 3)
     s.text(660, 462, "5 V", 12, WARN)
     s.line([(780, 290), (820, 290), (820, 195), (860, 195)], MUT, 2.5, "7 6")
-    s.text(790, 280, "WiFi", 12, MUT)
+    s.text(790, 280, "Wi-Fi", 12, MUT)
     s.line([(780, 370), (820, 370), (820, 425), (860, 425)], MUT, 2.5, "3 5")
     s.text(784, 362, "6 wires", 11, MUT)
     s.save("setup.svg")

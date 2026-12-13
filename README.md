@@ -111,7 +111,7 @@ Settings → Optics & mount → **DEC drive**:
 | DEC drive | For | Dithers |
 |---|---|---|
 | None (default) | trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) | RA only |
-| ST-4 port | mounts that guide Dec too (Star Adventurer GTi) | RA and Dec; two more optocouplers |
+| ST-4 port | mounts that guide Dec too (Star Adventurer GTi) | RA and Dec; two more optocouplers. Not yet tried on a real mount |
 | Stepper motor | trackers with a manual Dec axis, with a small motor and belt on its slow-motion | RA and Dec; also runs the narrowband Filter test |
 
 ## Copying frames to your computer

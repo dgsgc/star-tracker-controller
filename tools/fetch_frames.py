@@ -6,7 +6,7 @@
 
   --from / --to   first and last frame number to copy (IMG_0800 or 800); leave out to copy everything not yet in DEST
   --raw-only      skip the JPEGs
-  --host          the rig's address: its hostname plus .local, or 10.42.0.1 on its own WiFi
+  --host          the rig's address: its hostname plus .local, or 10.42.0.1 on its own Wi-Fi
 
 Files already in DEST are skipped, so it can be run again after a break. Nothing is ever deleted from the card.
 During a run each file waits for the gap between frames and makes that gap a few seconds longer; it's quickest

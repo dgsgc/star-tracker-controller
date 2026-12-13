@@ -27,7 +27,7 @@
 <rect x="860" y="120" width="220" height="150" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
 <text x="876" y="148" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Phone</text>
 <text x="876" y="172" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">any browser</text>
-<text x="876" y="190" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">home WiFi, or the Pi's own</text>
+<text x="876" y="190" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">home Wi-Fi, or the Pi's own</text>
 <text x="876" y="208" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">network StarTracker-XXXX</text>
 <text x="876" y="226" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">(away from home)</text>
 <rect x="860" y="360" width="220" height="130" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
@@ -43,7 +43,7 @@
 <polyline points="650,500 650,410" fill="none" stroke="#e0a050" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="660" y="462" font-size="12" fill="#e0a050" font-weight="400" text-anchor="start">5 V</text>
 <polyline points="780,290 820,290 820,195 860,195" fill="none" stroke="#a9b2bf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
-<text x="790" y="280" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">WiFi</text>
+<text x="790" y="280" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Wi-Fi</text>
 <polyline points="780,370 820,370 820,425 860,425" fill="none" stroke="#a9b2bf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
 <text x="784" y="362" font-size="11" fill="#a9b2bf" font-weight="400" text-anchor="start">6 wires</text>
 </svg>
