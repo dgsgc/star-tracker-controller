@@ -156,4 +156,4 @@ It's free. If it helps your imaging, you can [buy me a coffee](https://buymeacof
 
 ## Licence
 MIT. cedar-solve is Apache 2.0 and is installed separately by the installer. The wide-field database in `data/`
-was built from the Hipparcos catalogue (ESA).
+was built from the Hipparcos catalogue: ESA, 1997, *The Hipparcos and Tycho Catalogues*, ESA SP-1200.

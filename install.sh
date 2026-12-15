@@ -7,7 +7,7 @@
 # your settings. What it does:
 #   - installs the system packages (camera library, GPIO, numpy/scipy, hotspot support) and the plate solver
 #   - puts the code in ~/star-tracker-controller and your settings, plans and logs in ~/star-tracker-controller-data
-#   - makes the field WiFi name and a random password, kept only on the Pi (/etc/star-tracker-controller/hotspot.conf)
+#   - makes the field Wi-Fi name and a random password, kept only on the Pi (/etc/star-tracker-controller/hotspot.conf)
 #   - keeps the system logs across restarts (capped at 50 MB), so problems in the field can be looked into later
 #   - starts Star Tracker Controller at power-on: open http://<this Pi's name>.local on your phone
 set -eu
@@ -39,7 +39,7 @@ echo "== Python environment and plate solver"
 "$APP/venv/bin/pip" install -q --no-deps cedar-solve==0.5.1
 mkdir -p "$HOME/star-tracker-controller-data"
 
-echo "== Field WiFi"
+echo "== Field Wi-Fi"
 if [ ! -f /etc/star-tracker-controller/hotspot.conf ]; then
   sudo mkdir -p /etc/star-tracker-controller
   SUFFIX=$(tr -dc 'A-Z0-9' </dev/urandom | head -c 4)
@@ -70,8 +70,8 @@ if systemctl is-active -q star-tracker-controller.service; then
   . /etc/star-tracker-controller/hotspot.conf 2>/dev/null || true
   echo
   echo "Star Tracker Controller is running. On your phone open:  http://$(hostname).local"
-  echo "Away from home WiFi it makes its own network: ${HOTSPOT_SSID:-see the page}  (password on the page, Settings > Field WiFi)"
-  echo "First: Settings > Optics & mount (focal length, pixel size, sensor width, guide rate, DEC drive) and Site."
+  echo "Away from home Wi-Fi it makes its own network: ${HOTSPOT_SSID:-see the page}  (password on the page, Settings → Field Wi-Fi)"
+  echo "First: Settings → Optics & mount (focal length, pixel size, sensor width, guide rate, DEC drive) and Site."
 else
   echo "Star Tracker Controller didn't start. See:  journalctl -u star-tracker-controller -n 40"
   exit 1
