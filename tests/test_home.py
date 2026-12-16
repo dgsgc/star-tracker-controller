@@ -258,3 +258,17 @@ class WindUpDuringRunTest(unittest.TestCase):
             r.mount.position_deg = lambda: 120.0
             r._check_wind_up()
             self.assertEqual(stopped, [1])                # well inside: nothing
+
+
+class ModeDialAtStartTest(unittest.TestCase):
+    def test_start_names_the_mode_dial_first(self):
+        from unittest import mock
+        from rig import app as rigapp
+        msg = "Mode dial is on Tv: turn it to B (or to M on cameras with no B on the dial)"
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rigapp, "SETTINGS_PATH", Path(d) / "s.json"):
+            r = rigapp.Rig(sim=True)
+            r.sim = False
+            r.camera.connected = True
+            r.camera.describe = lambda: {"warnings": [msg]}
+            r.camera.ensure = mock.Mock(side_effect=AssertionError("ISO/aperture set before the dial check"))
+            self.assertEqual(r.command("start"), msg)

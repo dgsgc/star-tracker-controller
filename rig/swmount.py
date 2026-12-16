@@ -638,6 +638,7 @@ class MountLink:
             else:
                 m.count_shift = int(self.home.ra_shift)
         self.mount = m
+        self.text = "connected, " + ("tracking" if m.status().running else "stopped")
         self.log(f"Mount on USB: motor controller {info.version}, {info.arcsec_per_count:.3f}″ per count, "
                  f"{'Advanced' if self.advanced(m) else 'Standard'} firmware")
         return m
@@ -740,6 +741,7 @@ class MountLink:
             try:
                 m = self._connect()
                 if not m.status().running:
+                    self.text = "stopped"
                     return None
                 m.stop()
                 self.text = f"tracking stopped (RA at {m.position_deg():+.2f}° from power-on)"

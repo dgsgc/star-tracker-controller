@@ -1011,6 +1011,17 @@ class Rig:
         self.pointing.dec = self.dec
         self.log(f"DEC drive: {self.settings.dec_drive}")
 
+    def _mode_dial_problem(self) -> str | None:
+        """The camera's mode dial is wrong for the rig (say Tv): checked first at Start, as it's the real cause
+        when the ISO or aperture then can't be set."""
+        if self.sim:
+            return None
+        try:
+            w = [x for x in self.camera.describe()["warnings"] if x.startswith("Mode dial")]
+        except Exception:
+            return None
+        return w[0] if w else None
+
     def command(self, c: str, shoot=None) -> str | None:
         if c == "start":
             if self.seq.busy:
@@ -1025,6 +1036,9 @@ class Rig:
                 return "Focusing is using the camera: wait for it or press Stop in the Focus card"
             if self.ftest.active or self.racheck.active:
                 return "The filter test or the RA check is running: stop it first"
+            err = self._mode_dial_problem()
+            if err:
+                return err
             try:
                 self.camera.ensure("iso", self.settings.image_iso)
             except Exception as e:
