@@ -25,7 +25,23 @@ frame checks it; up to MAX_DEC_MOVES moves per Go to / Update. Every move is che
     for this panel and the advice says to turn DEC by hand.
 Until a move has been checked in this session, the first move is at most PROBE_DEG, so a wrong direction
 costs seconds rather than minutes. Moves bigger than goto_dec_max_deg are left to you (cables, tripod legs).
-The motor runs at GOTO_STEP_DELAY_S per step (as in the 29 Nov 2026 star test: about 5.7 deg a minute).
+The motor runs at GOTO_STEP_DELAY_S per step: 2 ms, about 13.5 deg a minute (bench, 16 Dec 2026: 4, 3, 2.5, 2 and
+1.75 ms all came back to a mark over 2 deg out and back; 1.5 ms stalled going out, with the belt tightened too and
+with a 2 -> 1.5 ms ramp, so 2 ms leaves a third in hand).
+
+Automatic RA (Settings: "RA by motor in Go to", off by default; 16 Dec 2026): with the Star Adventurer on the
+rig's USB (Advanced firmware, switch in the middle) the mount turns RA too, at goto_ra_rate × sidereal (72× =
+18° a minute), then tracks at 1× again. Same pattern as DEC: the first move of a session is at most PROBE_DEG
+and is checked against the next solve (which way the motor's "forward" goes on the sky depends on the
+hemisphere; north: west); a wrong way reverses it once, twice hands RA back to you; an RA that barely moved
+(clutch loose) hands RA back to you; moves bigger than goto_ra_max_deg are left to you. RA and DEC move at the
+same time, so a Go to takes as long as the slower axis (DEC, at about 13.5° a minute, against RA's 18°).
+
+Home and wind-up (16 Dec 2026): with a rig.home.Home, no motor move may end more than HOME_RANGE_DEG from home
+on either axis (cables: half a turn of slack each way is usual). If the short way round in RA would
+pass it, RA goes the long way round. Park drives both axes back to home together (end of the night: nothing
+left wound up); Set home makes the present position home. With motors on, Go to refuses targets lower than
+goto_min_alt_deg right now.
 
 Simulation: a pretend mount starts well off the panel, and each frame it closes most of the gap, as if
 you'd moved it, so the flow can be tried by day. With automatic DEC you only "move" RA; the pretend
@@ -41,11 +57,14 @@ from .decmotor import half_steps_for, move_chunked
 
 D2R = math.pi / 180
 ANGLE_TOLERANCE_DEG = 10.0
-MAX_DEC_MOVES = 4               # per Go to / Update: a move, then small corrections
+MAX_MOVES = 4                   # per Go to / Update: a move, then small corrections
+MAX_DEC_MOVES = MAX_MOVES
 PROBE_DEG = 1.0                 # first move of a session, until its direction has been checked
-GOTO_STEP_DELAY_S = 0.004       # per motor step during Go to (dithers use the motor's slower default)
-HALF_STEPS_PER_S = 393          # measured at 4 ms per step on 29 Nov 2026 (27,933 half-steps in 71 s)
+GOTO_STEP_DELAY_S = 0.002       # per motor step during Go to (dithers use the motor's slower default)
+HALF_STEPS_PER_S = 935          # measured at 2 ms per step on 16 Dec 2026 (8,324 half-steps in 8.9 s)
 SIM_SPEEDUP = 30                # simulated moves run this much faster than the real motor
+SIDEREAL_DEG_S = 360.0 / 86164.0905
+HOME_RANGE_DEG = 180.0          # neither axis goes further than this from home (cables)
 
 
 def camera_angle(roll_deg: float) -> float:
@@ -97,20 +116,27 @@ class SimPointer:
         self.roll = ((angle if angle is not None else 90.0) - 180.0) % 360.0   # camera as the plan has it
         self.dec_sign = 1          # -1: the motor's "north" goes south (camera on the other side)
         self.dec_gain = 0.98       # the pretend motor comes up 2% short; 0 = clutch slipping
+        self.ra_sign = 1           # +1: the mount's forward turns the camera west (northern hemisphere)
+        self.ra_gain = 0.99        # 0 = RA clutch loose
 
-    def move_towards(self, ra, dec, fraction=0.6, dec_too=True):
+    def move_towards(self, ra, dec, fraction=0.6, dec_too=True, ra_too=True):
         d_ra = ((ra - self.ra + 540.0) % 360.0) - 180.0
-        self.ra = (self.ra + d_ra * fraction) % 360.0
+        if ra_too:
+            self.ra = (self.ra + d_ra * fraction) % 360.0
         if dec_too:
             self.dec += (dec - self.dec) * fraction
 
     def motor(self, deg):
         self.dec = max(-90.0, min(90.0, self.dec + deg * self.dec_sign * self.dec_gain))
 
+    def ra_motor(self, deg):
+        """The mount turned RA deg degrees forward (+) or backward (-)."""
+        self.ra = (self.ra - deg * self.ra_sign * self.ra_gain) % 360.0
+
 
 class PointingSession:
     def __init__(self, camera, settings, log, sim: bool, solver=None, is_busy=lambda: False,
-                 fov_width_deg=lambda: 25.0, dec=None):
+                 fov_width_deg=lambda: 25.0, dec=None, ra=None, home=None):
         self.camera, self.s, self.log, self.sim, self.solver = camera, settings, log, sim, solver
         self.dec = dec                  # the DEC motor (None: push-to only)
         self.dec_sign = 1               # -1 once a move showed + steps going south (other side of the mount)
@@ -118,6 +144,16 @@ class PointingSession:
         self._pending = None            # (DEC before, degrees asked) of the last move, checked by the next solve
         self.dec_manual = False         # automatic DEC gave up for this panel: turn it by hand
         self._flips = 0                 # wrong-way reversals for this panel
+        self.ra = ra                    # the mount's USB link (rig.swmount.MountLink); None: RA by hand
+        # +1: the mount's forward turns the camera west (RA goes down), as in the northern hemisphere
+        self.ra_sign = -1 if float(getattr(settings, "site_lat", 0) or 0) < 0 else 1
+        self.ra_checked = False
+        self._ra_pending = None         # (RA before, sky degrees asked) of the last RA move
+        self.ra_manual = False
+        self._ra_flips = 0
+        self._ra_note = None
+        self.home = home                # rig.home.Home (None: no wind-up guard)
+        self.sim_ra_home = 0.0          # simulation: RA motor degrees from home
         self.is_busy = is_busy
         self.fov_width_deg = fov_width_deg
         self.before_frame = None        # e.g. switch the camera to the alignment ISO
@@ -141,12 +177,28 @@ class PointingSession:
                 and bool(getattr(self.s, "goto_dec_motor", False))
                 and bool(self.s.dec_arcsec_per_step) and not self.dec_manual)
 
+    @property
+    def auto_ra(self) -> bool:
+        if self.ra is None or not bool(getattr(self.s, "goto_ra_motor", False)) or self.ra_manual:
+            return False
+        return self.sim or self.ra.present()
+
+    def _both_hint(self) -> str:
+        if self.auto_ra and self.auto_dec:
+            return "The motors move RA and Dec."
+        if self.auto_ra:
+            return "The mount turns RA; turn Dec by hand, lock it, then press Update."
+        if self.auto_dec:
+            return "Turn RA, lock it, then press Update: the motor does Dec."
+        return "Move, lock, then press Update."
+
     def _measure(self):
         """Where the camera points: (ra, dec) or None (message set)."""
         if self.sim:
             time.sleep(1.0)
             if self.frames:                                  # you moved it since the last frame
-                self.sim_ptr.move_towards(self.target["ra"], self.target["dec"], dec_too=not self.auto_dec)
+                self.sim_ptr.move_towards(self.target["ra"], self.target["dec"], dec_too=not self.auto_dec,
+                                            ra_too=not self.auto_ra)
             self.solve = {"ra": round(self.sim_ptr.ra, 3), "dec": round(self.sim_ptr.dec, 3),
                           "roll": round(self.sim_ptr.roll, 1), "matches": 0, "seconds": 1.0}
             return self.sim_ptr.ra, self.sim_ptr.dec
@@ -176,17 +228,20 @@ class PointingSession:
             self.log(f"Pointing: {self.message}")
             return False
         self.frames += 1
-        note = self._check_move(pos[1])
+        ra_note = self._check_ra(pos[0])
+        if ra_note and self.ra_manual:
+            self._ra_note = ra_note                     # keep saying why while Dec carries on
+        elif self.ra_manual and self._ra_note:
+            ra_note = self._ra_note
+        notes = [n for n in (ra_note, self._check_move(pos[1])) if n]
+        note = " ".join(notes) if notes else None
         t = self.target
         self.result = offsets(pos[0], pos[1], t["ra"], t["dec"], on_target_deg(self.fov_width_deg()))
         self.result.update(self._angle_check(t.get("angle")))
         if self.result["on_target"]:
             self.message = f"On {t['name']} ({self.result['sep_deg']:.1f}° off). Lock RA and Dec, then Shoot."
-        elif self.auto_dec:
-            self.message = (f"{self.result['sep_deg']:.1f}° from {t['name']}. Turn RA, lock it, then press Update: "
-                            f"the motor does Dec.")
         else:
-            self.message = f"{self.result['sep_deg']:.1f}° from {t['name']}. Move, lock, then press Update."
+            self.message = f"{self.result['sep_deg']:.1f}° from {t['name']}. {self._both_hint()}"
         if note:
             self.message = note + " " + self.message
         if self.result.get("angle_warning"):
@@ -226,6 +281,124 @@ class PointingSession:
         self.dec_checked = True
         return None
 
+    def _check_ra(self, ra_now: float) -> str | None:
+        """Compare the last RA move with what the solve shows (as _check_move does for DEC)."""
+        if not self._ra_pending:
+            return None
+        before, asked = self._ra_pending
+        self._ra_pending = None
+        got = ((ra_now - before + 540.0) % 360.0) - 180.0
+        if got * asked < 0 and abs(got) > 0.5 * abs(asked):
+            self._ra_flips += 1
+            if self._ra_flips > 1:
+                self.ra_manual = True
+                msg = "RA went the wrong way twice: something isn't right. Turn RA by hand for this panel."
+                self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
+                return msg
+            self.ra_sign = -self.ra_sign
+            self.ra_checked = False
+            msg = "RA went the wrong way (southern hemisphere?): reversed, the next move corrects it."
+            self.log(f"Pointing: {msg} (asked {asked:+.2f}°, moved {got:+.2f}°)")
+            return msg
+        if abs(got) < abs(asked) / 3:
+            self.ra_manual = True
+            msg = (f"RA moved only {abs(got):.1f}° of {abs(asked):.1f}°: check the RA clutch is tight. "
+                   f"Turn RA by hand for this panel.")
+            self.log(f"Pointing: {msg}")
+            return msg
+        self.ra_checked = True
+        return None
+
+    def _ra_from_home(self) -> float | None:
+        if self.sim:
+            return self.sim_ra_home
+        if self.ra is None:
+            return None
+        pos = self.ra.position_deg()
+        return self.home.ra_deg(pos) if self.home is not None else pos
+
+    def _dec_from_home(self) -> float | None:
+        return self.home.dec_deg() if self.home is not None else None
+
+    def _ra_wanted(self) -> float | None:
+        """Sky degrees of RA to move now (+ east, higher RA), or None."""
+        if not self.auto_ra or not self.result or self._stop.is_set():
+            return None
+        d = self.result["ra_deg"]
+        cos_dec = math.cos(self.target["dec"] * D2R)
+        if abs(d) * cos_dec <= 0.5 * on_target_deg(self.fov_width_deg()):
+            return None
+        limit = float(getattr(self.s, "goto_ra_max_deg", 360.0))
+        now = self._ra_from_home()
+        choices = [d, d - math.copysign(360.0, d)]           # the short way round, then the long way
+        ok = [c for c in choices if abs(c) <= limit
+              and (now is None or abs(now - c * self.ra_sign) <= HOME_RANGE_DEG)]
+        if not ok:
+            if abs(d) > limit:
+                self.message += (f" RA is {abs(d):.0f}° away, more than the mount's {limit:g}° limit (Settings): "
+                                 f"turn RA by hand this time.")
+            else:
+                self.message += (f" RA can't get there without going more than {HOME_RANGE_DEG:.0f}° from home "
+                                 f"(cables): press Park, then Go to again.")
+            return None
+        d = ok[0]
+        if d != choices[0]:
+            self.log(f"Pointing: RA goes the long way round ({d:+.1f}°) to stay within {HOME_RANGE_DEG:.0f}° of home")
+        if not self.ra_checked:
+            d = max(-PROBE_DEG, min(PROBE_DEG, d))
+        return d
+
+    def _ra_move(self, deg: float) -> bool:
+        """Turn RA so the camera moves deg sky degrees (+ east). Returns False if stopped or it failed."""
+        before = (self.solve or {}).get("ra")
+        motor = -deg * self.ra_sign                   # + forward (west, north) on the mount
+        rate = float(getattr(self.s, "goto_ra_rate", 72.0))
+        self.log(f"Pointing: RA motor {deg:+.2f}° ({'forward' if motor > 0 else 'backward'} {abs(motor):.2f}° "
+                 f"at {rate:g}×)")
+        if self.sim:
+            end = time.monotonic() + abs(motor) / (rate * SIDEREAL_DEG_S) / SIM_SPEEDUP
+            while time.monotonic() < end and not self._stop.is_set():
+                time.sleep(0.05)
+            if self._stop.is_set():
+                return False
+            self.sim_ptr.ra_motor(motor)
+            self.sim_ra_home += motor
+        else:
+            try:
+                self.ra.move_ra(motor, rate=rate, abort=self._stop.is_set)
+            except Exception as e:
+                self.ra_manual = True
+                self.message = f"The RA move failed ({e}). Turn RA by hand for this panel."
+                self.log(f"Pointing: {self.message}")
+                return False
+            if self._stop.is_set():
+                return False
+        if before is not None:
+            self._ra_pending = (before, deg)
+        return True
+
+    def _moves(self, d_dec, d_ra) -> bool:
+        """Move DEC and RA together (either may be None). True if the moves were made."""
+        self.state = "moving"
+        parts = []
+        if d_ra is not None:
+            rate = float(getattr(self.s, "goto_ra_rate", 72.0))
+            secs = abs(d_ra) / (rate * SIDEREAL_DEG_S)
+            parts.append(f"RA {abs(d_ra):.1f}° {'east' if d_ra > 0 else 'west'} ({secs:.0f} s)")
+        ra_ok = [True]
+        th = None
+        if d_ra is not None:
+            th = threading.Thread(target=lambda: ra_ok.__setitem__(0, self._ra_move(d_ra)), daemon=True)
+            th.start()
+        dec_ok = True
+        if d_dec is not None:
+            dec_ok = self._dec_move(d_dec, also=parts)
+        else:
+            self.message = "Mount: " + ", ".join(parts) + "."
+        if th is not None:
+            th.join()
+        return dec_ok and ra_ok[0] and not self._stop.is_set()
+
     def _dec_wanted(self) -> float | None:
         """Degrees of DEC to move now (+ north), or None when there's nothing for the motor to do."""
         if not self.auto_dec or not self.result or self._stop.is_set():
@@ -233,25 +406,33 @@ class PointingSession:
         d = self.result["dec_deg"]
         if abs(d) <= 0.5 * on_target_deg(self.fov_width_deg()):
             return None
-        limit = float(getattr(self.s, "goto_dec_max_deg", 45.0))
+        limit = float(getattr(self.s, "goto_dec_max_deg", 180.0))
         if abs(d) > limit:
             self.message += (f" Dec is {abs(d):.0f}° away, more than the motor's {limit:g}° limit (Settings): "
                              f"turn Dec by hand this time.")
+            return None
+        now = self._dec_from_home()
+        if now is not None and abs(now + d * self.dec_sign) > HOME_RANGE_DEG:
+            self.message += (f" Dec can't get there without going more than {HOME_RANGE_DEG:.0f}° from home "
+                             f"(cables): press Park, then Go to again.")
             return None
         if not self.dec_checked:
             d = max(-PROBE_DEG, min(PROBE_DEG, d))
         return d
 
-    def _dec_move(self, deg: float) -> bool:
+    def _dec_move(self, deg: float, also=()) -> bool:
         """Drive DEC `deg` degrees (+ north). Returns False if stopped or refused."""
         before = (self.solve or {}).get("dec")
         way = "north" if deg > 0 else "south"
         hs = half_steps_for(deg * self.dec_sign, self.s.dec_arcsec_per_step)
         secs = abs(hs) / HALF_STEPS_PER_S
         self.state = "moving"
-        self.message = (f"Dec motor: {abs(deg):.1f}° {way}"
-                        f"{f' (about {secs / 60:.0f} min)' if secs >= 90 else f' ({secs:.0f} s)'}. "
-                        f"Turn RA meanwhile if it needs it.")
+        dec_txt = (f"Dec {abs(deg):.1f}° {way}"
+                   f"{f' (about {secs / 60:.0f} min)' if secs >= 90 else f' ({secs:.0f} s)'}")
+        if also:
+            self.message = "Moving: " + ", ".join([dec_txt, *also]) + "."
+        else:
+            self.message = f"Dec motor: {dec_txt[4:]}. Turn RA meanwhile if it needs it."
         self.log(f"Pointing: Dec motor {deg:+.2f}° ({hs:+d} half-steps)")
         if self.sim:
             end = time.monotonic() + secs / SIM_SPEEDUP
@@ -260,6 +441,8 @@ class PointingSession:
             made = 0 if self._stop.is_set() else hs
             if made:
                 self.sim_ptr.motor(deg * self.dec_sign)     # what the steps do on the pretend mount
+                if self.home is not None:
+                    self.home.dec_moved(self.home.dec_pos + made)
         else:
             made = move_chunked(self.dec, hs, GOTO_STEP_DELAY_S)
         if made != hs:
@@ -288,6 +471,14 @@ class PointingSession:
             if self.dec is not None:
                 self.dec.stop()
             return None
+        if c in ("park", "sethome"):
+            if self.active:
+                return "Busy: wait for the current move or frame"
+            if c == "sethome":
+                return self._set_home()
+            self._stop.clear()
+            self._run(self._park)
+            return None
         if self.is_busy():
             return "The camera is in use (a run, polar alignment or focusing): stop it first"
         if self.active:
@@ -295,8 +486,12 @@ class PointingSession:
         if c == "goto":
             if not target:
                 return "No panel chosen"
+            low = self._too_low(target)
+            if low:
+                return low
             self.target, self.result, self.solve, self.frames = target, None, None, 0
             self.dec_manual, self._pending, self._flips = False, None, 0
+            self.ra_manual, self._ra_pending, self._ra_flips, self._ra_note = False, None, 0, None
             self._stop.clear()
             if self.sim:
                 self.sim_ptr = SimPointer(target["ra"], target["dec"], target.get("angle"))
@@ -315,6 +510,84 @@ class PointingSession:
             return f"Unknown command {c}"
         return None
 
+    def _too_low(self, target) -> str | None:
+        """With motors on: refuse a target below goto_min_alt_deg now (it would slew into the ground or hedge)."""
+        if not (self.auto_ra or self.auto_dec):
+            return None
+        lat, lon = float(getattr(self.s, "site_lat", 0) or 0), float(getattr(self.s, "site_lon", 0) or 0)
+        if lat == 0 and lon == 0:
+            return None
+        from datetime import datetime, timezone
+        from . import polar
+        v = polar.pointing_from_solve(target["ra"], target["dec"], datetime.now(timezone.utc), polar.Site(lat, lon))
+        alt = math.degrees(polar.alt_az(v)[0])
+        lim = float(getattr(self.s, "goto_min_alt_deg", 15.0))
+        if alt < lim:
+            return (f"{target['name']} is {alt:.0f}° up just now, below the {lim:g}° limit (Settings): "
+                    f"wait for it to rise, or pick another")
+        return None
+
+    def _set_home(self) -> str | None:
+        if self.active:
+            return "Busy: wait for the current move"
+        if self.sim:
+            self.sim_ra_home = 0.0
+        if self.home is not None:
+            pos = None if self.sim or self.ra is None else self.ra.position_deg()
+            self.home.set_here(pos)
+        self.message = "Home set here: Park comes back to this position"
+        self.log("Pointing: home set here")
+        return None
+
+    def _park(self):
+        """Drive RA and DEC back to home together, and leave the mount stopped."""
+        self.state = "moving"
+        ra_now = self._ra_from_home() if (self.ra is not None) else None
+        dec_now = self._dec_from_home()
+        self.message = (f"Parking: RA {-(ra_now or 0):+.1f}°, Dec {-(dec_now or 0):+.1f}° back to home. "
+                        f"Keep clear of the camera.")
+        self.log(f"Pointing: park (RA {ra_now if ra_now is None else round(ra_now, 2)}°, "
+                 f"Dec {dec_now if dec_now is None else round(dec_now, 2)}° from home)")
+        errors = []
+
+        def ra_back():
+            if ra_now is None or abs(ra_now) < 0.05:
+                return
+            if self.sim:
+                self.sim_ra_home = 0.0
+                return
+            try:
+                self.ra.move_ra(-ra_now, rate=float(getattr(self.s, "goto_ra_rate", 72.0)),
+                                abort=self._stop.is_set, track_after=False)
+            except Exception as e:
+                errors.append(f"RA: {e}")
+
+        th = threading.Thread(target=ra_back, daemon=True)
+        th.start()
+        try:
+            if (self.home is not None and self.dec is not None and self.home.dec_half_steps
+                    and getattr(self.s, "dec_drive", "stepper") == "stepper"):
+                hs = -self.home.dec_half_steps
+                made = hs if self.sim else move_chunked(self.dec, hs, GOTO_STEP_DELAY_S)
+                if self.sim:
+                    self.home.dec_moved(self.home.dec_pos + hs)
+                if made != hs:
+                    errors.append(f"Dec stopped part way ({made:+d} of {hs:+d} half-steps)")
+        finally:
+            th.join()
+            if self.ra is not None and not self.sim:
+                note = self.ra.ensure_stopped()        # tracking off, even if RA was already home
+                if note and "Couldn't" in note:
+                    errors.append(note)
+            self.state = "pointed" if self.result else "idle"
+        if errors:
+            self.message = "Park didn't finish: " + "; ".join(errors)
+        elif self._stop.is_set():
+            self.message = "Park stopped part way"
+        else:
+            self.message = "Parked at home (tracking off)"
+        self.log(f"Pointing: {self.message}")
+
     def _run(self, fn):
         self._thread = threading.Thread(target=fn, daemon=True)
         self._thread.start()
@@ -325,12 +598,12 @@ class PointingSession:
             self.message = f"Taking a frame for {self.target['name']}"
             if not self._frame():
                 return
-            for _ in range(MAX_DEC_MOVES):
-                d = self._dec_wanted()
-                if d is None or not self._dec_move(d) or self._stop.is_set():
+            for _ in range(MAX_MOVES):
+                d, r = self._dec_wanted(), self._ra_wanted()
+                if (d is None and r is None) or not self._moves(d, r):
                     break
                 self.state = "capturing"
-                self.message = f"Checking DEC: taking a frame for {self.target['name']}"
+                self.message = f"Checking: taking a frame for {self.target['name']}"
                 if not self._frame():
                     break
         finally:
@@ -344,12 +617,14 @@ class PointingSession:
                 if not self._frame():
                     time.sleep(1.0)
                     continue
-                d = self._dec_wanted()
-                if d is not None:
-                    self._dec_move(d)
+                d, r = self._dec_wanted(), self._ra_wanted()
+                if d is not None or r is not None:
+                    self._moves(d, r)
         finally:
             self.state = "pointed" if self.result else "idle"
 
     def status(self) -> dict:
         return {"state": self.state, "target": self.target, "result": self.result, "solve": self.solve,
-                "message": self.message, "frames": self.frames, "auto_dec": self.auto_dec}
+                "message": self.message, "frames": self.frames, "auto_dec": self.auto_dec,
+                "auto_ra": self.auto_ra,
+                "dec_from_home": None if self.home is None else round(self.home.dec_deg(), 1)}

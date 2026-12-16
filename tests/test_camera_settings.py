@@ -154,7 +154,7 @@ class St4TestTests(unittest.TestCase):
         self.assertIsNone(self.rig.set_settings({"st4_outputs": "zero_relay"}))
         self.assertEqual(self._pulse_pin("RA+"), {22})
         self.assertEqual(self._pulse_pin("RA-"), {5})
-        self.assertIs(self.rig.seq.st4, self.rig.st4)
+        self.assertIs(self.rig.seq.st4.st4, self.rig.st4)   # the sequencer dithers through RaGuide
         self.assertEqual(rigapp.load_settings().st4_outputs, "zero_relay")
 
     def test_reversed_swaps_ra(self):

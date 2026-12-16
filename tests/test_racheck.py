@@ -87,7 +87,7 @@ class SimCheckTests(unittest.TestCase):
         self.assertEqual(r["changed"], "reversed")
         self.assertEqual(self.rig.settings.ra_direction, "reversed")
         self.assertEqual(rigapp.load_settings().ra_direction, "reversed")
-        self.assertIs(self.rig.seq.st4, self.rig.st4)
+        self.assertIs(self.rig.seq.st4.st4, self.rig.st4)   # the sequencer dithers through RaGuide
         r = self.run_check()                                  # with the setting reversed it's right now
         self.assertEqual(r["direction"], "normal")
         self.assertEqual(self.rig.settings.ra_direction, "reversed")

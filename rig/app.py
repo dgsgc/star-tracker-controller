@@ -8,7 +8,8 @@ Endpoints:
   GET  /status     JSON status (polled every second by the page)
   GET  /settings   JSON settings
   POST /settings   JSON settings (refused while a run is going)
-  POST /cmd        {"c": "start" | "pause" | "resume" | "stop" | "shutdown"}  (shutdown: powers the Pi off when idle)
+  POST /cmd        {"c": "start" | "pause" | "resume" | "stop" | "shutdown" | "mount_stop" | "mount_track"}
+                   (shutdown: powers the Pi off when idle; mount_*: a Star Adventurer over USB, not during a run)
                    | {"c": "st4test", "line": "RA+" | "RA-" | "DEC+" | "DEC-"}  (one ST-4 output on for 2 s)
   POST /polar      {"c": "start" | "next" | "update" | "live" | "stop"}   (polar alignment)
   POST /racheck    {"c": "start" | "stop" | "use_rates"}  (Check RA with the camera: both lines, their speed, and
@@ -69,6 +70,7 @@ from .plans import PlanError, PlanStore, parse_send_file
 from .pointing import PointingSession
 from .polar_session import PolarSession
 from .sequencer import Sequencer, Settings, State
+from .swmount import MountLink, RaGuide
 from .st4 import DIRECTIONS, OUTPUTS, St4, ra_pins
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
@@ -216,7 +218,8 @@ LIMITS = {  # name: (min, max)
     "dither_every": (0, 100), "max_dither_px": (0, 100), "min_step_px": (0, 100), "settle_s": (0, 120),
     "close_guard_s": (0.2, 10), "focal_mm": (5, 2000), "pixel_um": (1, 20), "guide_rate": (0.05, 2),
     "ra_plus_cal": (0, 100), "ra_minus_cal": (0, 100), "dec_arcsec_per_step": (-100, 100),
-    "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 90), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
+    "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 180), "goto_min_alt_deg": (0, 80),
+    "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "pa_ra_turn_deg": (-120, 120), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
     "site_lat": (-90, 90), "site_lon": (-180, 180), "pa_exposure_s": (0.5, 30), "refocus_pct": (0, 100),
 }
 
@@ -248,20 +251,29 @@ class Rig:
             self.settings.dec_drive = "none"
         self.st4 = self._make_st4()
         self.dec = make_dec(self.settings.dec_drive, self.backend, self.settings.dec_backlash_steps)
-        self.seq = Sequencer(self.camera, self.st4, self.dec, self.settings, log=self.log)
+        from .home import Home
+        self.home = Home(None if sim else SETTINGS_PATH.parent / "home.json",
+                         arcsec_per_step=lambda: self.settings.dec_arcsec_per_step, log=self.log)
+        self._hook_dec_home()
+        self.mount = MountLink(sim, self.log, enabled=lambda: self.settings.mount_usb)
+        self.mount.home = self.home
+        self.ra = RaGuide(self.st4, self.mount, use_usb=lambda: self.settings.ra_dither_usb,
+                          settings=lambda: self.settings, log=self.log)
+        self.seq = Sequencer(self.camera, self.ra, self.dec, self.settings, log=self.log)
         solver = None
         if not sim:
             from .solver import Solver
             solver = Solver()
             threading.Thread(target=self._preload_solver, args=(solver,), daemon=True).start()
         self.solver = solver
-        self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver,
+        self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver, ra=self.mount,
                                   is_busy=lambda: self.seq.busy or self.pointing.active or self.focus.active
                                   or self.ftest.active or self.racheck.active)
         self.pointing = PointingSession(self.camera, self.settings, self.log, sim, solver=solver,
                                         is_busy=lambda: self.seq.busy or self.polar.active or self.focus.active
                                         or self.ftest.active or self.racheck.active,
-                                        fov_width_deg=self.fov_width_deg, dec=self.dec)
+                                        fov_width_deg=self.fov_width_deg, dec=self.dec, ra=self.mount,
+                                        home=self.home)
         self.focus = FocusSession(self.camera, self.settings, self.log, sim,
                                   is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
                                   or self.ftest.active or self.racheck.active)
@@ -276,12 +288,16 @@ class Rig:
         self.polar.before_frame = self._alignment_camera
         self.pointing.before_frame = self._alignment_camera
         self.plans = PlanStore()
+        self.plan_run = {"active": False, "panel": None, "message": ""}   # Run whole plan (16 Dec 2026)
+        self._plan_stop = threading.Event()
+        self._limit_hit = False       # tracking reached the wind-up limit: the run was stopped, park after it
         self.shooting = None          # (plan id, panel index) the current run's frames count towards
         self.seq.on_frame = self._on_frame
         self._ff_lock = threading.Lock()
         self._measuring = threading.Lock()
         self._last_refocus = -1e9
         self.seq.between_frames = self._between_frames
+        self.seq.on_finish = self._run_finished
         self._reset_frame_focus()
         self.cam_status = {}
         self.latest = None            # (file name, JPEG bytes, wall time) of the last run frame
@@ -340,14 +356,15 @@ class Rig:
         st = self.seq.status()
         st.update(busy=self.seq.busy, remaining_s=self.seq.remaining_s(), camera=self.cam_status,
                   simulation=self.sim, log=list(self.log.lines), log_seq=self.log.seq,
-                  st4_pulsing=self.st4.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
+                  st4_pulsing=self.ra.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
                   plans=self.plans.summary(), pointing=self.pointing.status(), focus=self.focus.status(),
-                  filter_test=self.ftest.status(),
+                  filter_test=self.ftest.status(), mount=self.mount.status(),
                   ra_check=self.racheck.status(),
                   frame_focus=self.frame_focus,
                   latest=None if not self.latest else {"file": self.latest[0],
                                                        "time": time.strftime("%H:%M:%S", time.localtime(self.latest[2]))},
-                  shooting=None if not self.shooting else {"plan": self.shooting[0], "index": self.shooting[1]})
+                  shooting=None if not self.shooting else {"plan": self.shooting[0], "index": self.shooting[1]},
+                  plan_run=dict(self.plan_run))
         st.pop("settings", None)
         return st
 
@@ -389,7 +406,60 @@ class Rig:
                            "light": (f"{p['exposure']['exposure']:g} s x {p['exposure']['count']}"
                                      if p["exposure"] else None)} for p in plans]}
 
+    def _panels_left(self) -> int:
+        """Panels of the plan being shot that still want frames (0 for a run that isn't from a plan)."""
+        if not self.shooting:
+            return 0
+        p = self.plans.get(self.shooting[0])
+        return 0 if not p else sum(1 for x in p["panels"] if not x.get("done"))
+
+    def _run_finished(self, state):
+        if self._limit_hit:
+            self._limit_hit = False
+            self.log("Tracking reached the wind-up limit: parking")
+            err = self.pointing.command("park")
+            if err:
+                self.log(f"Park: {err}")
+            return
+        if state == State.DONE and self.settings.park_at_end:
+            left = self._panels_left()
+            if left:
+                self.log(f"Run finished: {left} more panel{'s' if left > 1 else ''} to shoot in the plan, so not parking")
+                return
+            self.log("Run finished: parking (RA and Dec back to home, tracking off)")
+            err = self.pointing.command("park")
+            if err:
+                self.log(f"Park: {err}")
+                err = self.mount.stop_tracking()
+                if err:
+                    self.log(f"Mount: {err}")
+            return
+        if state == State.DONE and self.settings.mount_stop_at_end:
+            self.log("Run finished: stopping the mount's tracking")
+            err = self.mount.stop_tracking()
+            if err:
+                self.log(f"Mount: {err}")
+
+    LIMIT_MARGIN_DEG = 3.0            # stop this far before the wind-up limit (a 5 min frame tracks 1.25°)
+
+    def _check_wind_up(self):
+        """During a run: if tracking has taken RA close to the wind-up limit from home, stop the run (it parks)."""
+        if self.sim or self.home is None or not self.mount.present():
+            return
+        from .pointing import HOME_RANGE_DEG
+        ra = self.home.ra_deg(self.mount.position_deg())
+        if ra is not None and abs(ra) >= HOME_RANGE_DEG - self.LIMIT_MARGIN_DEG and not self._limit_hit:
+            self._limit_hit = True
+            self.log(f"RA is {ra:+.0f}° from home after tracking, near the {HOME_RANGE_DEG:.0f}° limit (cables): "
+                     f"ending the run and parking")
+            self._plan_stop.set()
+            self.seq.request_stop()
+
     def _on_frame(self, exp):
+        try:
+            self._check_wind_up()
+        except Exception as e:
+            self.log(f"Wind-up check: {e}")
         try:
             self._watch_focus(exp)
         except Exception as e:
@@ -417,6 +487,16 @@ class Rig:
         c = str(body.get("c", ""))
         if c == "shoot":
             return self.shoot(body.get("index"))
+        if c in ("park", "sethome") and (self.seq.busy or self.plan_run["active"]):
+            return "A run is going: Park and Set home wait until it ends"
+        if c == "runplan":
+            return self.run_plan()
+        if c == "stopplan":
+            self._plan_stop.set()
+            if self.plan_run["active"]:
+                self.seq.request_stop()
+                self.pointing.command("stop")
+            return None
         target = None
         if c == "goto":
             p, i, err = self._panel(body.get("index"))
@@ -426,6 +506,100 @@ class Rig:
             target = {"plan_id": p["id"], "index": i, "name": x["name"], "ra": x["ra"], "dec": x["dec"],
                       "angle": p.get("angle")}
         return self.pointing.command(c, target)
+
+    # ---------------- Run whole plan ----------------
+    def run_plan(self) -> str | None:
+        """Go to each unfinished panel of the active plan in turn, shoot its frames, then the next; parks at the
+        end if Park when the night's runs end is on. Stops on Stop, a failed run, or a panel it can't reach."""
+        p = self.plans.get()
+        if not p:
+            return "No plan: send one from the planner first"
+        if self.plan_run["active"] or self.seq.busy or self.pointing.active:
+            return "Busy: a run, Go to or plan is already going"
+        if not (self.pointing.auto_ra and self.pointing.auto_dec):
+            return ("Run whole plan needs RA and DEC by motor in Go to (Settings), and the mount on USB")
+        if not any(not x.get("done") for x in p["panels"]):
+            return f"Every panel of {p['name']} is done"
+        self._plan_stop.clear()
+        self.plan_run = {"active": True, "panel": None, "message": f"Starting {p['name']}"}
+        threading.Thread(target=self._plan_loop, args=(p["id"],), daemon=True).start()
+        return None
+
+    def _plan_say(self, msg, panel=None):
+        self.plan_run.update(message=msg, panel=panel)
+        self.log(f"Plan: {msg}")
+
+    def _wait(self, busy, step=0.5) -> bool:
+        """Wait while busy(); False if the plan was stopped meanwhile."""
+        while busy():
+            if self._plan_stop.is_set():
+                return False
+            time.sleep(step)
+        return not self._plan_stop.is_set()
+
+    def _plan_loop(self, pid):
+        skipped, done_all = [], False
+        try:
+            while not self._plan_stop.is_set():
+                p = self.plans.get(pid)
+                if not p:
+                    self._plan_say("The plan was deleted: stopped")
+                    return
+                todo = [i for i, x in enumerate(p["panels"]) if not x.get("done") and i not in skipped]
+                if not todo:
+                    done_all = True
+                    break
+                i = todo[0]
+                x = p["panels"][i]
+                target = {"plan_id": pid, "index": i, "name": x["name"], "ra": x["ra"], "dec": x["dec"],
+                          "angle": p.get("angle")}
+                low = self.pointing._too_low(target)
+                if low:
+                    skipped.append(i)
+                    self._plan_say(f"Skipping {x['name']}: {low}", x["name"])
+                    continue
+                self._plan_say(f"Go to {x['name']} ({len(todo)} panel{'s' if len(todo) > 1 else ''} left)", x["name"])
+                for attempt in ("goto", "update"):
+                    if attempt == "update" and self.pointing.result and self.pointing.result.get("on_target"):
+                        break
+                    err = self.pointing.command(attempt, target if attempt == "goto" else None)
+                    if err:
+                        self._plan_say(f"Go to {x['name']} refused: {err}. Plan stopped.", x["name"])
+                        return
+                    time.sleep(0.2)
+                    if not self._wait(lambda: self.pointing.active):
+                        self.pointing.command("stop")
+                        self._plan_say("Plan stopped", x["name"])
+                        return
+                r = self.pointing.result
+                if not r or not r.get("on_target"):
+                    self._plan_say(f"Couldn't get onto {x['name']} ({self.pointing.message}). Plan stopped.", x["name"])
+                    return
+                self._plan_say(f"Shooting {x['name']}", x["name"])
+                err = self.shoot(i)
+                if err:
+                    self._plan_say(f"Couldn't start {x['name']}: {err}. Plan stopped.", x["name"])
+                    return
+                time.sleep(0.5)
+                if not self._wait(lambda: self.seq.busy or (self.seq._thread and self.seq._thread.is_alive()), 1.0):
+                    self._plan_say("Plan stopped", x["name"])
+                    return
+                if self.seq.state != State.DONE:
+                    self._plan_say(f"{x['name']} ended {self.seq.state.lower()}: plan stopped", x["name"])
+                    return
+            if done_all:
+                if skipped:
+                    self._plan_say(f"Plan done except {len(skipped)} panel(s) too low just now")
+                    if self.settings.park_at_end and not self._limit_hit:
+                        self.pointing.command("park")
+                else:
+                    self._plan_say("Plan done")
+            else:
+                self._plan_say("Plan stopped")
+        except Exception as e:
+            self._plan_say(f"Plan stopped by an error: {e}")
+        finally:
+            self.plan_run["active"] = False
 
     def shoot(self, index) -> str | None:
         p, i, err = self._panel(index)
@@ -765,7 +939,7 @@ class Rig:
             return "Min step can't be more than twice the max offset"
         if new.dec_drive == "st4" and not OUTPUTS[new.st4_outputs]["dec"]:
             return "That ST-4 output board has no DEC outputs: choose another DEC drive"
-        if self.st4.pulsing or self.dec.moving:
+        if self.ra.pulsing or self.dec.moving:
             return "Wait for the guide pulse or Dec move to finish"
         drive_changed = new.dec_drive != self.settings.dec_drive
         outputs_changed = (new.st4_outputs, new.ra_direction) != (self.settings.st4_outputs, self.settings.ra_direction)
@@ -779,7 +953,7 @@ class Rig:
             self.dec.close()
             self.st4.close()
             self.st4 = self._make_st4()
-            self.seq.st4 = self.st4
+            self.ra.st4 = self.st4
             self._swap_dec()
             if outputs_changed:
                 self.log(f"ST-4 outputs: {OUTPUTS[self.settings.st4_outputs]['label']}, RA {self.settings.ra_direction}")
@@ -810,6 +984,15 @@ class Rig:
         self.log(f"ST-4 test: {line} on for {self.ST4_TEST_MS / 1000:g} s")
         return None
 
+    def _hook_dec_home(self):
+        """Home keeps DEC from home for the stepper only (an ST-4 DEC "step" is a millisecond of guide pulse, and
+        a mount with its own DEC drive keeps its own position). A new motor starts counting from zero."""
+        from .decmotor import DecMotor
+        self.home.dec_base += self.home.dec_pos
+        self.home.dec_pos = 0
+        if isinstance(self.dec, DecMotor):
+            self.dec.on_moved = self.home.dec_moved
+
     def _swap_dec(self):
         """Switch the DEC drive after a settings change (nothing is running: set_settings refuses during runs)."""
         try:
@@ -822,6 +1005,7 @@ class Rig:
             from .decdrive import NoDec
             self.dec = NoDec()
             self.log(f"DEC drive couldn't start ({e}): restart the rig to use it")
+        self._hook_dec_home()
         self.seq.dec = self.dec
         self.ftest.dec = self.dec
         self.pointing.dec = self.dec
@@ -853,6 +1037,11 @@ class Rig:
                 self.camera.ensure("imageformat", self.settings.image_format)
             except Exception as e:
                 return f"Couldn't set the image format ({self.settings.image_format}): {e}"
+            msg, err = self.mount.ensure_tracking()
+            if err:
+                return f"Not started: {err}. Check the mount is on and its switch is in the middle (or on N)"
+            if msg:
+                self.log(msg)
             self._reset_frame_focus()
             self.shooting = shoot
             self.seq.resume()
@@ -864,11 +1053,18 @@ class Rig:
             self.seq.resume()
             self.log("Resumed")
         elif c == "stop":
+            self._plan_stop.set()                 # Stop ends a whole-plan run too
             self.seq.request_stop()
             self.focus.command("stop")          # a refocus in the middle of the run stops too
             self.log("Stop requested")
         elif c == "shutdown":
             return self.shutdown()
+        elif c in ("mount_stop", "mount_track"):
+            if self.seq.busy:
+                return "A run is going: the mount keeps tracking until it ends"
+            if not self.settings.mount_usb:
+                return "Turn on Star Adventurer on USB in Settings first"
+            return self.mount.stop_tracking() if c == "mount_stop" else self.mount.track(1.0)
         else:
             return f"Unknown command {c}"
         return None
@@ -994,7 +1190,7 @@ def make_handler(rig: Rig):
                 return self._send(200, b"OK", "text/plain")
             if self.path == "/point":
                 b = self._body()
-                if not rig.sim and not rig.camera.connected and b.get("c") != "stop":
+                if not rig.sim and not rig.camera.connected and b.get("c") not in ("stop", "park", "sethome"):
                     err = "Camera not connected: switch it on and check the USB cable"
                 else:
                     err = rig.point(b)

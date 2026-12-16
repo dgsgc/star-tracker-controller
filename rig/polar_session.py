@@ -1,7 +1,8 @@
 """Polar alignment session: the steps behind the phone page's Polar alignment card.
 
-  start  -> takes and solves frame 1
-  next   -> (after the user turns RA 45-90 deg by hand and locks it; the angle needn't be known) takes
+  start  -> takes and solves frame 1 (with the RA turn by motor: then turns RA and takes frame 2 itself)
+  next   -> (after the user turns RA 45-90 deg by hand and locks it; the angle needn't be known; or, with
+            "RA by motor in polar alignment" and the mount on USB, the mount turns RA itself first) takes
             and solves another frame; from 2 frames on, finds the RA axis from how the camera rotated
             and shows the error. Further points are optional and averaged in.
   update -> takes one frame and refreshes the error (the user turns a bolt, then presses Update)
@@ -64,8 +65,9 @@ def _rot(k, ang):
 
 
 class PolarSession:
-    def __init__(self, camera, settings, log, sim: bool, solver=None, is_busy=lambda: False):
+    def __init__(self, camera, settings, log, sim: bool, solver=None, is_busy=lambda: False, ra=None):
         self.camera, self.s, self.log, self.sim = camera, settings, log, sim
+        self.ra = ra                    # the mount's USB link (rig.swmount.MountLink); None: RA by hand
         self.solver = solver
         self.is_busy = is_busy
         self.before_frame = None        # e.g. switch the camera to the alignment ISO
@@ -85,10 +87,26 @@ class PolarSession:
         self.last_solve = None
         self.live_count = 0
         self.ref_att = None      # camera orientation at the last good frame, for tracking the bolts
+        self.ra_by_hand = False  # the motor turn failed this session: back to turning RA by hand
 
     @property
     def active(self) -> bool:
-        return self.state in ("capturing", "live")
+        return self.state in ("capturing", "turning", "live")
+
+    @property
+    def auto_ra(self) -> bool:
+        if self.ra is None or not bool(getattr(self.s, "pa_ra_motor", False)) or self.ra_by_hand:
+            return False
+        return self.sim or self.ra.present()
+
+    def _turn_deg(self) -> float:
+        d = float(getattr(self.s, "pa_ra_turn_deg", 45.0) or 45.0)
+        return math.copysign(max(10.0, abs(d)), d)
+
+    def _turn_text(self) -> str:
+        d = self._turn_deg()
+        secs = abs(d) / (float(getattr(self.s, "goto_ra_rate", 72.0)) * 360.0 / 86164.0905)
+        return f"{abs(d):.0f}° {'forward' if d > 0 else 'backward'} (about {secs / 60:.0f} min)"
 
     def site(self):
         return polar.Site(self.s.site_lat, self.s.site_lon)
@@ -100,6 +118,11 @@ class PolarSession:
             time.sleep(1.0)
             self.last_solve = {"ra": None, "dec": None, "matches": 0, "seconds": 1.0}
             return self.sim_sky.attitude()
+        shot = self._capture()
+        return None if shot is None else self._solve_att(shot)
+
+    def _capture(self):
+        """Take a frame: (jpeg, mid-exposure time, file name), or None (message set)."""
         if self.before_frame:
             try:
                 self.before_frame()
@@ -111,14 +134,18 @@ class PolarSession:
         if not exp.ok:
             self.message = exp.error or "Exposure failed"
             return None
-        jpeg = self.camera.download(*exp.jpeg)
+        return self.camera.download(*exp.jpeg), t_mid, exp.jpeg[1]
+
+    def _solve_att(self, shot):
+        """Plate-solve a captured frame: the camera attitude, or None (message set)."""
+        jpeg, t_mid, name = shot
         sol = self.solver.solve(jpeg, self.s.focal_mm, self.s.sensor_width_mm())
         if sol is None:
             self.message = ("No plate solve: check the lens cap is off, focus, cloud, and try a longer "
                             "exposure or higher ISO")
             return None
         self.last_solve = {"ra": round(sol.ra_deg, 3), "dec": round(sol.dec_deg, 3),
-                           "matches": sol.matches, "seconds": round(sol.seconds, 1), "file": exp.jpeg[1]}
+                           "matches": sol.matches, "seconds": round(sol.seconds, 1), "file": name}
         return polar.attitude_from_solve(sol.ra_deg, sol.dec_deg, sol.roll_deg, t_mid, self.site())
 
     # ---------------- commands ----------------
@@ -132,6 +159,8 @@ class PolarSession:
             if self.state == "live":
                 self.state = "fitted"
                 self.message = "Live adjustment stopped"
+            elif self.state == "turning":
+                pass                                # the turn stops at once and says so
             elif not self.active:
                 self.reset()
             return None
@@ -139,15 +168,20 @@ class PolarSession:
             return "Busy: wait for the current frame"
         if c == "start":
             self.reset()
+            self._stop.clear()
             if self.sim:
                 self.sim_sky = SimSky(self.site())
-            self._run(self._add_point)
+            self._run(self._start)
         elif c == "next":
             if not self.points:
                 return "Press Start first"
-            if self.sim:
-                self.sim_sky.turn_ra(70.0)
-            self._run(self._add_point)
+            self._stop.clear()
+            if self.auto_ra:
+                self._run(self._turn_then_point)
+            else:
+                if self.sim:
+                    self.sim_sky.turn_ra(70.0)
+                self._run(self._add_point)
         elif c == "update":
             if self.axis is None:
                 return "Need two points first"
@@ -165,10 +199,93 @@ class PolarSession:
         self._thread = threading.Thread(target=fn, daemon=True)
         self._thread.start()
 
-    def _add_point(self):
+    def _start(self):
+        if self.ra is not None and not self.sim:
+            self.state = "capturing"
+            self.message = "Checking the mount isn't tracking"
+            note = self.ra.ensure_stopped()
+            if note:
+                self.log(f"Polar: {note}")
+        if self.auto_ra and not self.sim:
+            self._first_point_while_turning()
+            return
+        self._add_point()
+        if len(self.points) == 1 and self.auto_ra and not self._stop.is_set():
+            self._turn_then_point()             # hands off: point 1, the turn, point 2 in one go
+
+    def _first_point_while_turning(self):
+        """Point 1, the turn and point 2 in one go, solving frame 1 while the mount turns (saves the solve)."""
         self.state = "capturing"
-        self.message = f"Taking point {len(self.points) + 1}"
-        att = self._measure()
+        self.message = "Taking point 1"
+        shot = self._capture()
+        if shot is None:
+            self.state = "idle"
+            self.log(f"Polar: {self.message}")
+            return
+        result = {}
+        turner = threading.Thread(target=lambda: result.update(self._turn()), daemon=True)
+        turner.start()
+        att = self._solve_att(shot)
+        if att is None:                                      # no point 1: stop the turn, nothing to measure
+            msg = self.message
+            self._stop.set()
+            turner.join()
+            self.state, self.message = "idle", msg
+            self.log(f"Polar: {msg}")
+            return
+        self._add_point(att)
+        self.state = "turning"
+        self.message = f"Point 1 done. The mount is turning RA {self._turn_text()}. Keep clear of the camera."
+        turner.join()
+        if self._after_turn(result):
+            self._add_point()
+
+    def _turn(self) -> dict:
+        """Turn RA (blocking). {"error": text} if it failed."""
+        d = self._turn_deg()
+        self.state = "turning"
+        self.message = f"The mount is turning RA {self._turn_text()}. Keep clear of the camera."
+        self.log(f"Polar: turning RA {d:+.0f}°")
+        try:
+            if self.sim:
+                end = time.monotonic() + 1.0
+                while time.monotonic() < end and not self._stop.is_set():
+                    time.sleep(0.05)
+                if not self._stop.is_set():
+                    self.sim_sky.turn_ra(-d)
+            else:
+                rate = float(getattr(self.s, "goto_ra_rate", 72.0))
+                got = self.ra.move_ra(d, rate=rate, abort=self._stop.is_set, track_after=False)
+                self.log(f"Polar: RA turned {got:+.1f}°")
+        except Exception as e:
+            return {"error": str(e)}
+        return {}
+
+    def _after_turn(self, result: dict) -> bool:
+        """After a turn: True to take the next point; False (message set) if it failed or was stopped."""
+        if result.get("error"):
+            self.ra_by_hand = True
+            self.state = "fitted" if self.axis is not None else "waiting"
+            self.message = (f"The RA turn failed ({result['error']}). Loosen the RA clutch, turn RA by hand 45-90°, "
+                            f"lock it, then press Next point.")
+            self.log(f"Polar: {self.message}")
+            return False
+        if self._stop.is_set():
+            self.state = "fitted" if self.axis is not None else "waiting"
+            self.message = "RA turn stopped. Press Next point to turn again."
+            self.log("Polar: RA turn stopped")
+            return False
+        return True
+
+    def _turn_then_point(self):
+        if self._after_turn(self._turn()):
+            self._add_point()
+
+    def _add_point(self, att=None):
+        if att is None:
+            self.state = "capturing"
+            self.message = f"Taking point {len(self.points) + 1}"
+            att = self._measure()
         if att is None:
             self.state = "fitted" if self.axis is not None else ("waiting" if self.points else "idle")
             self.log(f"Polar: {self.message}")
@@ -201,8 +318,12 @@ class PolarSession:
                      f"(alt {self.err.alt_arcmin:+.1f}', az {self.err.az_arcmin:+.1f}'), RA turned {self.spread:.0f} deg ({self.last_solve.get('file', '')})")
         else:
             self.state = "waiting"
-            self.message = ("Point 1 done. Loosen the RA clutch, turn RA by hand 45-90 deg (no need to be exact), "
-                            "lock it, then press Next point.")
+            if self.auto_ra:
+                self.message = (f"Point 1 done. Press Next point: the mount turns RA {self._turn_text()}, "
+                                f"then takes point 2.")
+            else:
+                self.message = ("Point 1 done. Loosen the RA clutch, turn RA by hand 45-90 deg (no need to be exact), "
+                                "lock it, then press Next point.")
             self.log(f"Polar: point 1 solved ({self.last_solve.get('file', '')})")
 
     def _update(self):
@@ -255,4 +376,5 @@ class PolarSession:
                 "alt_arcmin": round(e.alt_arcmin, 1), "az_arcmin": round(e.az_arcmin, 1),
                 "total_arcmin": round(e.total_arcmin, 1), "advice": list(e.advice())},
             "site_set": not (self.s.site_lat == 0 and self.s.site_lon == 0),
+            "auto_ra": self.auto_ra,
         }

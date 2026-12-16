@@ -42,6 +42,7 @@ class DecMotor:
         self._phase = 1 if full_step else 0   # odd phases have two coils on
         self.position = 0                     # half-steps commanded since start (not counting backlash)
         self.moving = False
+        self.on_moved = None                  # called with position after each move (rig.home keeps DEC from home)
         for p in pins:
             backend.claim_output(p)
         self._coils_off()
@@ -91,6 +92,11 @@ class DecMotor:
                 self._coils_off()
                 self.moving = False
             self.position += moved
+            if self.on_moved and moved:
+                try:
+                    self.on_moved(self.position)
+                except Exception:
+                    pass
             return moved
 
     def stop(self):

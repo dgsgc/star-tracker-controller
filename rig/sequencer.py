@@ -58,7 +58,28 @@ class Settings:
     first_frame_check: bool = True  # check the first frame of a run or filter test: plate solve and star size against
                                     # the last focus; stop if it fails (29 Nov 2026: 35 min of blurred subs went unnoticed)
     goto_dec_motor: bool = True     # Go to drives DEC with the motor (needs dec_arcsec_per_step); you turn RA
-    goto_dec_max_deg: float = 45.0  # bigger DEC moves are left to you (cables, tripod legs)
+    goto_dec_max_deg: float = 45.0  # bigger DEC moves are left to you (cables, tripod legs); Go to also never
+                                    # takes DEC more than 180° from home (rig.home)
+    mount_usb: bool = False         # a Sky-Watcher Star Adventurer on the rig's USB (rig/swmount.py); off: the rig
+                                    # never opens a USB-serial port, and every setting below that uses it is idle
+    goto_ra_motor: bool = False     # Go to drives RA over the mount's USB too (Advanced firmware, switch in the
+                                    # middle; 16 Dec 2026); off: you turn RA
+    goto_ra_max_deg: float = 30.0   # bigger RA moves are left to you (cables, tripod legs); up to 360 lets Go to
+                                    # go the long way round when the short way would wind RA past 180° from home
+    goto_ra_rate: float = 72.0      # RA speed in Go to and the polar-alignment turn, × sidereal (72× = 18° a
+                                    # minute). Followed exactly up to 72× (period 6); anything higher runs at the
+                                    # mount's ceiling of ~74× (0.31°/s), low or high-speed mode (bench, 16 Dec 2026)
+    goto_min_alt_deg: float = 15.0  # with motors in Go to, targets lower than this (now) are refused
+    pa_ra_motor: bool = False       # polar alignment turns RA itself between points (mount on USB, as Go to)
+    pa_ra_turn_deg: float = 20.0    # how far, + forward (the way it tracks), − backward; at goto_ra_rate. 20° (~70 s)
+                                    # finds the pole within ~3' (8' at worst; solver roll noise ~80", 16 Dec
+                                    # 2026): fine at 50 mm; 30° for 135 mm or longer
+    ra_dither_usb: bool = False     # dither RA over the mount's USB (exact, read from the mount) instead of ST-4;
+                                    # falls back to ST-4 when no mount is on USB
+    park_at_end: bool = False       # when a run finishes all its frames and it's a single run or a plan's last
+                                    # panel left: Park (RA and DEC back to home, tracking off; 16 Dec 2026)
+    mount_stop_at_end: bool = False # when a run finishes all its frames, stop the mount's tracking over USB
+                                    # (needs the mount's mini-USB on the Pi; 15 Dec 2026)
 
     def rates(self, max_pulse_ms: int = 30000) -> Rates:
         nominal = self.guide_rate * SIDEREAL_ARCSEC_PER_S
@@ -110,6 +131,7 @@ class Sequencer:
         self.clock, self.sleep = clock, sleep
         self.on_frame = on_frame          # called with each Exposure (e.g. download + measure the JPEG)
         self.between_frames = None        # called before each exposure after the first (e.g. a refocus); may block
+        self.on_finish = None             # called with the final state when a run ends
         self._log = log or (lambda msg: None)
         self.state = State.IDLE
         self.frames_done = 0
@@ -257,7 +279,9 @@ class Sequencer:
         dec_moved = 0
         if plan.dec_steps:
             dec_moved = self.dec.move(plan.dec_steps)   # runs while the RA pulse is going
-        self.st4.wait(timeout=plan.pulse_ms / 1000.0 + 5.0)
+        self.st4.wait(timeout=plan.pulse_ms / 1000.0 * 1.5 + 10.0)
+        if ra_ok and getattr(self.st4, "last_error", ""):
+            ra_ok = False                               # a USB dither that failed part-way
         self.planner.apply(plan, ra_done=ra_ok, dec_steps_done=dec_moved)
         self.dithers += 1
         self.log(f"Dither {self.dithers}: RA{'+' if plan.ra_plus else '-'} {plan.pulse_ms} ms, "
@@ -276,6 +300,11 @@ class Sequencer:
             pass
         self.state = state
         self.log(f"Run {state.lower()}")
+        if self.on_finish:
+            try:
+                self.on_finish(state)
+            except Exception as e:
+                self.log(f"After the run: {e}")
         return state
 
     # rough estimate for the phone page

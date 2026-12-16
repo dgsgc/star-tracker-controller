@@ -1,0 +1,152 @@
+"""Automatic RA in Go to: the mount turns RA over USB (rig.pointing), in simulation and with a fake link.
+
+Run:  cd pi && python3 -m unittest -v tests.test_goto_ra
+"""
+import time
+import unittest
+
+from rig.pointing import PointingSession
+from rig.sequencer import Settings
+from tests.test_goto_dec import FakeMotor, PANEL, wait_for
+
+
+class FakeLink:
+    """Stands in for rig.swmount.MountLink."""
+
+    def __init__(self, fail=None):
+        self.moves = []
+        self.fail = fail
+
+    def present(self):
+        return True
+
+    def move_ra(self, degrees, rate=60.0, abort=None):
+        if self.fail:
+            raise RuntimeError(self.fail)
+        self.moves.append((round(degrees, 3), rate))
+        return degrees
+
+
+def session(dec=True, **settings):
+    s = Settings(dec_arcsec_per_step=0.865, goto_ra_motor=True, dec_drive="stepper", **settings)
+    logs = []
+    ps = PointingSession(None, s, logs.append, sim=True, dec=FakeMotor() if dec else None, ra=FakeLink())
+    return ps, logs
+
+
+def goto(ps):
+    assert ps.command("goto", dict(PANEL)) is None
+    time.sleep(0.1)
+    assert wait_for(lambda: not ps.active, 60), ps.status()
+
+
+class AutoRaTests(unittest.TestCase):
+    def test_both_motors_reach_the_panel_in_one_go_to(self):
+        ps, logs = session()
+        self.assertTrue(ps.auto_ra and ps.auto_dec)
+        goto(ps)
+        self.assertTrue(ps.result["on_target"], ps.status())
+        ra_moves = [m for m in logs if "RA motor" in m]
+        self.assertIn("+1.00°", ra_moves[0])                  # short first move, east
+        self.assertIn("backward", ra_moves[0])                # east is backward in the north
+        self.assertTrue(ps.ra_checked)
+        self.assertTrue(ps.status()["auto_ra"])
+        # the next panel: no short check
+        ps.sim_ptr = None
+        n = len(logs)
+        goto(ps)
+        self.assertIn("+18.00°", [m for m in logs[n:] if "RA motor" in m][0])
+
+    def test_ra_only_leaves_dec_to_you(self):
+        ps, _ = session(dec=False)
+        self.assertTrue(ps.auto_ra)
+        self.assertFalse(ps.auto_dec)
+        goto(ps)
+        self.assertEqual(ps.result["advice"][0], "RA: on target")
+        self.assertIn("DEC: turn", ps.result["advice"][1])
+        self.assertIn("turn Dec by hand", ps.message)
+
+    def test_wrong_way_is_reversed(self):
+        ps, logs = session()
+        ps.command("goto", dict(PANEL))
+        ps.sim_ptr.ra_sign = -1                               # southern hemisphere
+        time.sleep(0.1)
+        self.assertTrue(wait_for(lambda: not ps.active, 60))
+        self.assertEqual(ps.ra_sign, -1)
+        self.assertTrue(any("RA went the wrong way" in m for m in logs))
+        self.assertTrue(ps.result["on_target"] or abs(ps.result["ra_deg"]) < 1.5, ps.status())
+
+    def test_southern_site_starts_the_other_way(self):
+        ps = PointingSession(None, Settings(goto_ra_motor=True, site_lat=-33.9), lambda m: None, sim=True,
+                             ra=FakeLink())
+        self.assertEqual(ps.ra_sign, -1)
+
+    def test_wrong_way_twice_hands_ra_back(self):
+        ps, logs = session()
+        ps.command("goto", dict(PANEL))
+        sp = ps.sim_ptr                                       # a fault: RA only ever goes west
+        sp.ra_motor = lambda deg: setattr(sp, "ra", (sp.ra - abs(deg)) % 360)
+        time.sleep(0.1)
+        self.assertTrue(wait_for(lambda: not ps.active, 60))
+        self.assertTrue(ps.ra_manual)
+        self.assertFalse(ps.auto_ra)
+        moves = [m for m in logs if "RA motor" in m]
+        self.assertEqual(len(moves), 2)
+        self.assertTrue(all("1.00°" in m for m in moves))
+
+    def test_loose_clutch_hands_ra_back(self):
+        ps, _ = session()
+        ps.command("goto", dict(PANEL))
+        ps.sim_ptr.ra_gain = 0.0
+        time.sleep(0.1)
+        self.assertTrue(wait_for(lambda: not ps.active, 60))
+        self.assertTrue(ps.ra_manual)
+        self.assertIn("RA clutch", ps.message)
+        ps.command("goto", dict(PANEL))                      # a new panel tries again
+        self.assertTrue(ps.auto_ra)
+        wait_for(lambda: not ps.active, 60)
+
+    def test_big_ra_moves_are_left_to_you(self):
+        ps, logs = session(goto_ra_max_deg=5.0)
+        goto(ps)
+        self.assertFalse(any("RA motor" in m for m in logs))
+        self.assertIn("more than the mount's 5° limit", ps.message)
+
+    def test_off_by_default_and_needs_a_link(self):
+        s = Settings(dec_arcsec_per_step=0.865)
+        self.assertFalse(PointingSession(None, s, lambda m: None, sim=True, ra=FakeLink()).auto_ra)
+        s.goto_ra_motor = True
+        self.assertFalse(PointingSession(None, s, lambda m: None, sim=True).auto_ra)
+
+    def test_real_link_gets_the_mount_direction_and_rate(self):
+        link = FakeLink()
+        ps = PointingSession(None, Settings(goto_ra_motor=True, goto_ra_rate=40.0), lambda m: None, sim=False,
+                             ra=link)
+        ps.solve = {"ra": 10.0}
+        self.assertTrue(ps._ra_move(2.0))                    # 2° east = backward in the north
+        self.assertTrue(ps._ra_move(-3.0))
+        self.assertEqual(link.moves, [(-2.0, 40.0), (3.0, 40.0)])
+        self.assertEqual(ps._ra_pending, (10.0, -3.0))
+
+    def test_a_failed_move_hands_ra_back(self):
+        ps = PointingSession(None, Settings(goto_ra_motor=True), lambda m: None, sim=False,
+                             ra=FakeLink(fail="no mount on USB"))
+        ps.solve = {"ra": 10.0}
+        self.assertFalse(ps._ra_move(2.0))
+        self.assertTrue(ps.ra_manual)
+        self.assertIn("Turn RA by hand", ps.message)
+
+
+class MountLinkMoveRaTest(unittest.TestCase):
+    def test_move_then_tracks_at_1x(self):
+        from rig.swmount import MountLink
+        link = MountLink(sim=True, log=lambda m: None)
+        deg = link.move_ra(-0.3, rate=60.0)
+        self.assertAlmostEqual(deg, -0.3, delta=0.06)
+        st = link.mount.status()
+        self.assertTrue(st.running and not st.backward)
+        self.assertIn("tracking at 1×", link.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

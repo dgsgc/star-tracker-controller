@@ -192,6 +192,7 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   <details class="help" id="paHelp"><summary>How to use</summary>
     <p>Tracking off, lens cap off, camera pointing anywhere 30°+ up (Dec 0–60° is best). <b>Start</b> takes and solves a frame.
     Loosen the RA clutch, turn RA by hand 45–90° (it needn't be exact), lock it and press <b>Next point</b>.
+    With <i>RA by motor in polar alignment</i> on in Settings and the mount on USB, <b>Start</b> does it all: frame 1, the RA turn, frame 2.
     Then turn the altitude and azimuth bolts with <b>Live</b> on, until both read near zero.</p></details>
   <div class="big" id="paTot">–</div>
   <div class="grid">
@@ -292,6 +293,11 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
     <button class="stop" id="ptStop" onclick="pt('stop')">Stop</button>
   </div>
   <div class="msg" id="ptMsg" role="status"></div>
+  <div class="row">
+    <button class="main" id="plRun" onclick="pt('runplan')">Run whole plan</button>
+    <button class="stop" id="plStop" onclick="pt('stopplan')">Stop plan</button>
+  </div>
+  <div class="sub" id="plMsg">Goes to each unfinished panel in turn, shoots it, then the next (RA and DEC by motor).</div>
   <details class="more" id="moMore"><summary>More</summary>
     <div class="grid">
       <div><span>Camera points at</span><b id="ptAt">–</b></div>
@@ -302,6 +308,11 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
       <button id="ptLive" onclick="pt('live')">Live (repeats Update)</button>
       <button class="stop" id="moDel" onclick="delPlan()">Delete plan</button>
     </div>
+    <div class="row">
+      <button id="ptPark" onclick="pt('park')">Park (back to home)</button>
+      <button id="ptHome" onclick="pt('sethome')">Set home here</button>
+    </div>
+    <div class="sub">Home: counterweight down, camera at the pole. Park undoes every move, so nothing stays wound up.</div>
     <label for="moFile" style="margin-top:8px"><span>Load a send file<small>.asiairplan from the planner</small></span>
       <input id="moFile" type="file" accept=".asiairplan,.json,application/json" style="width:auto;max-width:55%;padding:6px" onchange="loadPlanFile(this)"></label>
   </details>
@@ -356,7 +367,20 @@ td button{padding:8px 4px;min-width:0;min-height:38px;font-size:13px}tr.sel td{b
   <label for="dec_arcsec_per_step" class="dec-stepper"><span>DEC per motor step (")<small>from tools/dec_calibrate.py</small></span><input id="dec_arcsec_per_step" name="dec_arcsec_per_step" type="number" step="any"></label>
   <label for="dec_backlash_steps" class="dec-stepper"><span>DEC backlash (steps)<small>slack taken up on reversal</small></span><input id="dec_backlash_steps" name="dec_backlash_steps" type="number" min="0"></label>
   <label for="goto_dec_motor" class="dec-stepper"><span>DEC by motor in Go to<small>you turn RA; Dec lock stays locked</small></span><input id="goto_dec_motor" name="goto_dec_motor" type="checkbox"></label>
-  <label for="goto_dec_max_deg" class="dec-stepper"><span>Largest DEC move (°)<small>bigger ones by hand (cables, legs)</small></span><input id="goto_dec_max_deg" name="goto_dec_max_deg" type="number" step="any" min="1" max="90"></label>
+  <label for="goto_dec_max_deg" class="dec-stepper"><span>Largest DEC move (°)<small>bigger ones by hand (cables, legs)</small></span><input id="goto_dec_max_deg" name="goto_dec_max_deg" type="number" step="any" min="1" max="180"></label>
+  <h3>Star Adventurer over USB <small>optional: Advanced firmware, switch in the middle</small></h3>
+  <label for="mount_usb"><span>Star Adventurer on USB<small>its mini-USB on the Pi (hub); off for other trackers</small></span><input id="mount_usb" name="mount_usb" type="checkbox"></label>
+  <label for="goto_ra_motor"><span>RA by motor in Go to<small>over the mount's mini-USB (bench-tested only)</small></span><input id="goto_ra_motor" name="goto_ra_motor" type="checkbox"></label>
+  <label for="goto_ra_max_deg"><span>Largest RA move (°)<small>bigger ones by hand (cables, legs)</small></span><input id="goto_ra_max_deg" name="goto_ra_max_deg" type="number" step="any" min="1" max="360"></label>
+  <label for="goto_ra_rate"><span>RA speed in Go to (×)<small>72× = 18° a minute; the mount tops out at ~74×</small></span><input id="goto_ra_rate" name="goto_ra_rate" type="number" step="any" min="2" max="74"></label>
+  <label for="goto_min_alt_deg"><span>Lowest Go to target (°)<small>with motors in Go to, lower targets are refused</small></span><input id="goto_min_alt_deg" name="goto_min_alt_deg" type="number" step="any" min="0" max="80"></label>
+  <label for="pa_ra_motor"><span>RA by motor in polar alignment<small>the mount turns RA between points</small></span><input id="pa_ra_motor" name="pa_ra_motor" type="checkbox"></label>
+  <label for="pa_ra_turn_deg"><span>Polar alignment RA turn (°)<small>20° takes ~70 s; 30° for 135 mm+; − turns backward</small></span><input id="pa_ra_turn_deg" name="pa_ra_turn_deg" type="number" step="any" min="-120" max="120"></label>
+  <label for="ra_dither_usb"><span>Dither RA over the mount's USB<small>exact, read from the mount; ST-4 if it's not there</small></span><input id="ra_dither_usb" name="ra_dither_usb" type="checkbox"></label>
+  <label for="park_at_end"><span>Park when the night's runs end<small>a run's last frame, or a plan's last panel: back to home, tracking off</small></span><input id="park_at_end" name="park_at_end" type="checkbox"></label>
+  <label for="mount_stop_at_end"><span>Stop tracking when a run ends<small>needs a USB hub for the camera and the mount</small></span><input id="mount_stop_at_end" name="mount_stop_at_end" type="checkbox"></label>
+  <div class="row"><button type="button" onclick="cmd('mount_stop')">Stop mount tracking</button><button type="button" onclick="cmd('mount_track')">Track (1×)</button></div>
+  <div class="sub" id="mountLine"></div>
   <h3>Site &amp; alignment</h3>
   <label for="site_lat"><span>Latitude (°)<small>north +</small></span><input id="site_lat" name="site_lat" type="number" step="any"></label>
   <label for="site_lon"><span>Longitude (°)<small>east +, west −</small></span><input id="site_lon" name="site_lon" type="number" step="any"></label>
@@ -502,7 +526,7 @@ function showFocus(F){
       '<circle cx="'+(bi/n*196+2).toFixed(1)+'" cy="56" r="2.5" fill="var(--accent)"/>'}else g.innerHTML='';
   if(F.crop){$('foStar').src=F.crop;$('foStar').hidden=false}
   if(F.message)$('foMsg').textContent=F.message;
-  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','moving','live'].includes((st.pointing||{}).state)||(st.filter_test&&st.filter_test.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
+  const other=st.busy||['capturing','turning','live'].includes((st.polar||{}).state)||['capturing','moving','live'].includes((st.pointing||{}).state)||(st.filter_test&&st.filter_test.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
   document.querySelectorAll('.foMv').forEach(x=>x.disabled=busy||other);
   $('foAuto').disabled=busy||other;$('foMeas').disabled=busy||other;$('foHome').disabled=busy||other;$('foStop').disabled=!busy}
 async function ft(c){
@@ -522,25 +546,25 @@ function showFilterTest(T){
   $('ftLeft').textContent=busy&&p?fmt((T.total-T.done)*(p.exposure+3)+Math.abs(T.offset_deg)*3600/0.865*0.008*1.5):'–';
   $('ftFiles').textContent=(T.files||[]).map(f=>f.file+' ('+(f.again?'centre again':f.offset+'°')+')').join(' · ');
   if(T.message)$('ftMsg').textContent=T.message;
-  const other=st.busy||['capturing','live'].includes((st.polar||{}).state)||['capturing','moving','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
+  const other=st.busy||['capturing','turning','live'].includes((st.polar||{}).state)||['capturing','moving','live'].includes((st.pointing||{}).state)||(st.focus&&st.focus.state!=='idle')||(st.ra_check&&st.ra_check.state!=='idle');
   $('ftStart').disabled=busy||other;$('ftStop').disabled=!busy;
   ['ftExp','ftN','ftOff'].forEach(i=>$(i).disabled=busy)}
 function showPolar(p){
   const e=p.error;
-  $('paTot').textContent=e?e.total_arcmin.toFixed(1)+'′ from the pole':(p.state==='capturing'?'Taking a frame…':'–');
-  $('paSum').textContent=e?e.total_arcmin.toFixed(1)+'′'+(p.state==='live'?' · live':''):(p.state==='capturing'?'taking a frame…':'');
+  $('paTot').textContent=e?e.total_arcmin.toFixed(1)+'′ from the pole':(p.state==='capturing'?'Taking a frame…':p.state==='turning'?'Mount turning RA…':'–');
+  $('paSum').textContent=e?e.total_arcmin.toFixed(1)+'′'+(p.state==='live'?' · live':''):(p.state==='capturing'?'taking a frame…':p.state==='turning'?'turning RA…':'');
   $('paAlt').textContent=e?e.advice[0].replace('Altitude: ',''):'–';
   $('paAz').textContent=e?e.advice[1].replace('Azimuth: ',''):'–';
   $('paPts').textContent=p.points?p.points+(p.spread_deg?' / '+p.spread_deg+'°':''):'–';
   $('paSolve').textContent=p.last_solve&&p.last_solve.matches?p.last_solve.matches+' stars, '+p.last_solve.seconds+' s':(p.live_frames?p.live_frames+' updates':'–');
   if(p.message)$('paMsg').textContent=p.message;
   if(!p.site_set)$('paMsg').textContent='Set your latitude and longitude in Settings first';
-  const busy=p.state==='capturing';
+  const busy=p.state==='capturing'||p.state==='turning';
   $('paStart').disabled=busy||p.state==='live'||st.busy;
   $('paNext').disabled=busy||p.state==='live'||!p.points||st.busy;
   $('paLive').disabled=busy||p.state!=='fitted'||st.busy;
   $('paUpd').disabled=busy||p.state!=='fitted'||st.busy;
-  $('paStop').disabled=!(p.state==='live'||p.points)}
+  $('paStop').disabled=!(p.state==='live'||p.state==='turning'||p.points)}
 let ptHold=0;function ptMsg(t,hold){if(!hold&&Date.now()<ptHold)return;$('ptMsg').textContent=t||'';if(hold)ptHold=Date.now()+6000}
 async function postMo(url,body){
   try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -559,7 +583,9 @@ function hm(ra){const h=ra/15,m=Math.round((h%1)*60);return Math.floor(h)+(m===6
 function dms(d){return (d<0?'−':'+')+Math.abs(d).toFixed(1)+'°'}
 let moKey='';
 function showMosaic(){
-  const pl=st.plans||{plans:[]},a=pl.active,P=st.pointing||{},busy=st.busy||(st.polar&&['capturing','live'].includes(st.polar.state));
+  const pl=st.plans||{plans:[]},a=pl.active,P=st.pointing||{},busy=st.busy||(st.polar&&['capturing','turning','live'].includes(st.polar.state));
+  const PR=st.plan_run||{};$('plRun').disabled=!a||busy||PR.active||['capturing','moving','live'].includes(P.state);$('plStop').disabled=!PR.active;
+  if(PR.message)$('plMsg').textContent=(PR.active?'▶ ':'')+PR.message;
   const ptBusy=['capturing','moving','live'].includes(P.state);
   const key=JSON.stringify([pl.plans,a&&a.id,a&&a.panels,P.target&&P.target.index,st.shooting,busy||ptBusy]);
   if(key!==moKey){moKey=key;
@@ -577,14 +603,14 @@ function showMosaic(){
       const s=document.createElement('button');s.textContent='Shoot';s.className='main';s.disabled=busy||ptBusy||(want&&x.frames>=want);s.onclick=()=>pt('shoot',i);
       const t1=document.createElement('td'),t2=document.createElement('td');t1.style.width='22%';t2.style.width='22%';t1.append(g);t2.append(s);tr.append(t1,t2);tb.append(tr)})}
   const r=P.result,t=P.target;
-  $('ptSep').textContent=P.state==='capturing'?'Taking a frame…':P.state==='moving'?'Dec motor moving…':r?(r.on_target?'On target: ':r.sep_deg.toFixed(1)+'° from ')+t.name:'–';
-  $('ptRa').textContent=r?r.advice[0].replace('RA: ',''):'–';
+  $('ptSep').textContent=P.state==='capturing'?'Taking a frame…':P.state==='moving'?'Motors moving…':r?(r.on_target?'On target: ':r.sep_deg.toFixed(1)+'° from ')+t.name:'–';
+  $('ptRa').textContent=P.state==='moving'&&P.auto_ra?'motor moving':r?r.advice[0].replace('RA: ','')+(P.auto_ra&&!r.advice[0].includes('on target')?' (motor)':''):'–';
   $('ptDec').textContent=P.state==='moving'?'motor moving':r?r.advice[1].replace('DEC: ','')+(P.auto_dec&&!r.advice[1].includes('on target')?' (motor)':''):'–';
   $('ptAt').textContent=P.solve?hm(P.solve.ra)+' '+dms(P.solve.dec):'–';
   $('ptSolve').textContent=P.solve&&P.solve.matches?P.solve.matches+' stars, '+P.solve.seconds+' s':(P.frames?P.frames+' frames':'–');
   $('ptAng').textContent=r&&r.camera_angle!=null?(r.angle_warning?'⚠ ':'')+r.camera_angle.toFixed(0)+'°'+(r.plan_angle!=null?' (plan '+r.plan_angle.toFixed(0)+'°)':''):'–';
   if(P.message)ptMsg(P.message);
-  $('ptUpd').disabled=!t||busy||ptBusy;$('ptLive').disabled=!t||busy||ptBusy;$('ptStop').disabled=!['live','moving','capturing'].includes(P.state)}
+  $('ptPark').disabled=busy||ptBusy;$('ptHome').disabled=busy||ptBusy;$('ptUpd').disabled=!t||busy||ptBusy;$('ptLive').disabled=!t||busy||ptBusy;$('ptStop').disabled=!['live','moving','capturing'].includes(P.state)}
 function opt(v,t,sel){const o=document.createElement('option');o.value=v;o.textContent=t;o.selected=sel;return o}
 let camBusy=false;
 async function loadCamera(){
@@ -637,8 +663,8 @@ async function poll(){
   document.querySelector('.app').classList.toggle('idle',!st.busy);
   const pol=(st.polar||{}).state,poi=(st.pointing||{}).state;
   const rcBusy=!!(st.ra_check&&st.ra_check.state!=='idle');
-  const camUse=st.busy||pol==='capturing'||pol==='live'||poi==='capturing'||poi==='moving'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;
-  const act=st.busy?(st.state+(st.total?' '+st.frame+'/'+st.total:'')):pol==='capturing'||pol==='live'?'Polar alignment':
+  const camUse=st.busy||pol==='capturing'||pol==='turning'||pol==='live'||poi==='capturing'||poi==='moving'||poi==='live'||(st.focus&&st.focus.state!=='idle')||(st.filter_test&&st.filter_test.state!=='idle')||rcBusy;
+  const act=st.busy?(st.state+(st.total?' '+st.frame+'/'+st.total:'')):pol==='capturing'||pol==='turning'||pol==='live'?'Polar alignment':
     poi==='moving'?'Dec motor':poi==='capturing'||poi==='live'?'Pointing':(st.focus&&st.focus.state!=='idle')?'Focusing':(st.filter_test&&st.filter_test.state!=='idle')?'Filter test':rcBusy?'Checking RA':st.state;
   $('chipState').textContent=act;$('chipBatt').textContent=st.camera&&st.camera.batterylevel?' · '+st.camera.batterylevel:'';
   $('chip').classList.toggle('busy',!!camUse);
@@ -649,6 +675,7 @@ async function poll(){
   $('dith').textContent=st.dithers;
   $('batt').textContent=st.camera.batterylevel??'–';
   $('shots').textContent=st.camera.availableshots??'–';
+  if(st.mount)$('mountLine').textContent='Mount over USB: '+(st.mount.busy?'working…':st.mount.text);
   $('camLine').textContent=st.camera.batterylevel?'Camera battery '+st.camera.batterylevel+' · '+(st.camera.availableshots??'–')+' shots left on the card':'';
   const ff=st.frame_focus||{};
   $('ffSize').textContent=ff.last?ff.last.arcsec.toFixed(0)+'″ ('+ff.last.stars+' stars'+(ff.last.usable===false?', too few: not used':'')+')':'–';

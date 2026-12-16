@@ -54,6 +54,10 @@ handy to print.
   the camera points and tells you how far to turn RA and Dec, then shoots the panel's frames. With a Dec stepper,
   the motor can drive Dec to the panel itself while you turn RA, checking each move with a plate solve
   (Settings → DEC by motor in Go to; new and not yet tested on stars).
+- **Original Star Adventurer over USB (optional, off by default, bench-tested only):** with Sky-Watcher's Advanced
+  firmware and the mount's mini-USB on the Pi, the rig turns RA itself: Go to with RA and Dec by motor, the
+  polar-alignment turn, Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
+  go. See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): autofocus on stars, manual moves and a star-size watch during
   runs that warns or refocuses when the stars grow. Autofocus ignores hot pixels and noise, and says when its
@@ -143,12 +147,14 @@ Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
 ```sh
 venv/bin/python -m unittest discover -s tests -t .
 ```
-About 155 tests with fake hardware; a few take a few seconds each.
+About 240 tests with fake hardware; a few take a few seconds each.
 
 ## Status
 First public release, built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
 has been run on the 60D. The ST-4 Dec drive and the installer are new in this release and have been tested in
-simulation only so far: reports from other mounts and cameras are very welcome (open an issue).
+simulation only so far: reports from other mounts and cameras are very welcome (open an issue). The
+[Star Adventurer over USB](docs/star-adventurer-usb.md) features (December 2026) have been tested on the bench on one
+mount, not yet under the stars.
 
 ## Support
 
