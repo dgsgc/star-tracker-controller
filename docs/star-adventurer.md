@@ -38,7 +38,7 @@ All on one rig, the author's own: original Star Adventurer, Canon EOS 60D and 50
 | Canon EOS camera and lens | see [which cameras](../README.md#cameras); about 24–85 mm on APS-C or 35–135 mm on full frame |
 | Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 also works |
 | 5 V supply, 2.5 A or more | it runs the Pi and the Dec motor, and the mount too if the hub has no supply of its own |
-| USB hub, and an OTG adapter if your Pi is a Zero | powered is safer; an unpowered one has worked on the author's Zero 2 W |
+| USB hub for the camera and the mount | simplest on a Zero: a **USB hub HAT**, a small board that fits on the Pi and gives it full-size USB ports. The author's rig uses one. An ordinary hub works too, with an OTG adapter on a Zero |
 | **Data** lead, hub to mini-USB, for the mount | a charge-only lead won't work |
 | USB lead for the camera | |
 | 28BYJ-48 motor, **5 V** version, with a ULN2003 driver board | usually sold as a pair |
@@ -50,8 +50,9 @@ All on one rig, the author's own: original Star Adventurer, Canon EOS 60D and 50
 | Motor mount and camera riser | you make these to suit your rig: [sizes below](#the-motor-mount-and-the-riser) |
 | A Windows PC, once | to change the mount's firmware |
 
-With a **WH** Pi there is nothing to solder. The author's own rig has its motor wires soldered to a Pi with no header; the
-pins are the same.
+With a **WH** Pi and an ordinary hub there is nothing to solder. **With a hub HAT, check first that the motor's wires can still
+reach the Pi's pins:** some HATs cover them. The author's rig has its motor wires soldered to a Pi with no header, so its HAT
+isn't in the way; the pins are the same.
 
 **Without the Dec motor** you can still use the rest: the rig turns RA by itself and tells you how far to turn Dec.
 
@@ -96,8 +97,8 @@ whenever the motor is moving Dec.
 
 Unplug the Pi first.
 
-**USB.** Plug the hub into the Pi's **data** port (on a Zero, the one marked USB, not PWR IN). Plug the camera and the mount's
-mini-USB into the hub.
+**USB.** Join the hub or HAT to the Pi's **data** port (on a Zero, the one marked USB, not PWR IN). Plug the camera and the mount's
+mini-USB into the hub. If a HAT has a power light, cover it.
 
 **Dec motor.** Plug the motor into the ULN2003 board, then join the board to the Pi:
 
