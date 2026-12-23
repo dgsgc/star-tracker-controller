@@ -1,7 +1,7 @@
 """Star Adventurer RA over its mini-USB serial port, in Sky-Watcher's motor-controller protocol.
 
 Optional, for a Sky-Watcher Star Adventurer on the rig's USB (Settings → Star Adventurer on USB, off by default);
-other trackers use ST-4 only and never reach this module. Bench-tested on one mount (Dec 2026), not yet on the sky.
+other trackers use ST-4 only and never reach this module. Used on one mount for one night on the sky (Dec 2026).
 What it needs (docs/star-adventurer-usb.md):
   - Stopping and starting tracking and RA dithers work on the Standard firmware with the switch on N.
   - Moves both ways (Go to, the polar-alignment turn, Park) need Sky-Watcher's Advanced firmware (3.130, flashed
@@ -612,6 +612,7 @@ class MountLink:
         self.busy = False
         self.text = "not connected yet"
         self.home = None              # rig.home.Home: keeps the driver's count shift across rig restarts
+        self.play_taken_up = False    # the last RA move ended forward, far enough to close the gears' play
 
     def _connect(self) -> StarAdventurer:
         if not self.enabled():
@@ -632,6 +633,8 @@ class MountLink:
         info = m.read_info()
         fresh = not m.status().initialised or m.raw_position() == 0
         m.ask("F")                    # initialise the motor controller, as INDI does
+        if fresh:
+            self.play_taken_up = False
         if self.home is not None:
             if fresh or self.home.ra_shift is None:
                 self.home.mount_fresh()       # switched on since: its count restarted here
@@ -750,11 +753,16 @@ class MountLink:
                 self._drop()
                 return f"Couldn't check the mount on USB ({e}): make sure it isn't tracking"
 
-    def move_ra(self, degrees: float, rate: float = 72.0, abort=None, track_after: bool = True) -> float:
+    def move_ra(self, degrees: float, rate: float = 72.0, abort=None, track_after: bool = True,
+                takeup_deg: float = 0.0) -> float:
         """Turn the RA axis by degrees (+ forward, the way it tracks) at rate × sidereal, then track at 1× again
         (blocking; for Go to), or stay stopped with track_after=False (polar alignment). Returns the degrees
         moved. Raises MountError if there's no mount or it fails; it still tries to leave the mount tracking
-        (or stopped)."""
+        (or stopped).
+
+        takeup_deg: a backward move goes this much further, then comes forward again to the same place, so the
+        gears end up pressed the way they track. Without it, tracking has to close the RA play first and the stars
+        trail meanwhile (about 0.18° lost after moves on the mount this was built on)."""
         with self._lock:
             m = None
             try:
@@ -763,13 +771,25 @@ class MountLink:
                     m = None
                     raise MountError(f"RA moves need Sky-Watcher's Advanced firmware and the switch in the middle "
                                      f"(this mount has {self.mount.info.version}, the Standard firmware)")
-                moved, left = 0, degrees
+                per_count = 360.0 / m._info().counts_per_rev
+                takeup = max(0.0, takeup_deg) if degrees < 0 else 0.0
+                if degrees < 0:
+                    self.play_taken_up = False
+                goal = degrees - takeup
+                moved, left = 0, goal
                 while abs(left) > 1e-6 and not (abort and abort()):
                     part = max(-180.0, min(180.0, left))
                     moved += m.fast_by(part, rate=rate, abort=abort)
-                    left = degrees - moved * 360.0 / m._info().counts_per_rev
+                    left = goal - moved * per_count
                     if abs(left) < 0.2:              # fast_by stops a little short on purpose
                         break
+                turned = moved * per_count           # forward: how far the gears have been pressed that way
+                if takeup and not (abort and abort()):
+                    back = moved
+                    moved += m.fast_by(degrees - moved * per_count, rate=rate, abort=abort)
+                    turned = (moved - back) * per_count
+                if turned >= 0.8 * (takeup_deg or 3.0):   # 0.8: fast_by stops up to 0.05° short
+                    self.play_taken_up = True
                 if track_after:
                     m.track(1.0)
                 deg = moved * 360.0 / m._info().counts_per_rev
@@ -788,6 +808,13 @@ class MountLink:
                 self._drop()
                 self.text = f"RA move failed: {e}"
                 raise MountError(str(e)) from e
+
+    def take_up_play(self, degrees: float, rate: float = 72.0, abort=None) -> float:
+        """Before a Go to's first frame: unless the last move already left the gears pressed forward, turn RA
+        forward by degrees to close the play, then track. Returns the degrees moved (0: nothing to do)."""
+        if degrees <= 0 or self.play_taken_up:
+            return 0.0
+        return self.move_ra(degrees, rate=rate, abort=abort, takeup_deg=degrees)
 
     def dither(self, arcsec: float, guide_rate: float, abort=None) -> float:
         """A dither offset over USB (blocking). Raises MountError if there's no mount or it fails."""

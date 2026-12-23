@@ -36,7 +36,7 @@ soldered lead below is the proven route.**
    relay 1 to GPIO22 (pin 15) and relay 2 to GPIO5 (pin 29).
 2. Wire **relay 1 NO** to the breakout's **RA+** (ST-4 pin 3), **relay 2 NO** to **RA−** (pin 6) and **both COMs**
    to **common** (pin 2). Leave NC empty.
-3. In **Settings → ST-4 outputs**, choose **Zero Relay board** and save.
+3. In **Settings → Tracker → ST-4 outputs**, choose **Zero Relay board**.
 4. Plug an ST-4 lead from the breakout to the mount. It must be **6P6C** (all six contacts wired) and
    **straight-through**: a 4-wire phone lead (6P4C) looks the same but has no pin 6, which is RA−.
 5. Check the lines as in [Check before connecting](#check-before-connecting) below: the relay clicks and the line
@@ -56,7 +56,7 @@ the Pi is idle. The relay board above has neither problem.
 ## Soldered: ST-4 through optocouplers
 The proven build: **2** PC817 optocouplers for RA only (**4** with Dec on ST-4), a 330 Ω resistor for each, heatshrink
 or a small box to keep the legs insulated and an ST-4 lead with one end cut off (or a socket breakout).
-In Settings, leave **ST-4 outputs** on **Optocouplers**.
+In Settings → Tracker, leave **ST-4 outputs** on **Optocouplers**.
 
 ![Wiring: Pi header pins through 330 Ω resistors and PC817 optocouplers to the ST-4 plug](wiring.svg)
 
@@ -104,7 +104,7 @@ and JLCPCB order files are in [hardware/st4-board](../hardware/st4-board/); the 
 | + / − | 5V from the Pi's supply (pin 2) / ground (pin 25) |
 
 The coils are switched off between moves, so the motor doesn't warm or vibrate the rig while exposing. Measure the
-scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then enter them in Settings.
+scale (arcseconds per step) and the backlash with `tools/dec_calibrate.py`, then enter them in Settings → Tracker.
 
 ## Before each night
 ![Checklist for the camera and the tracker](checklist.svg)

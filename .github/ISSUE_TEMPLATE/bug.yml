@@ -36,4 +36,4 @@ body:
     id: log
     attributes:
       label: Log or screenshot
-      description: "The Log card on the controller's page, or `journalctl -u star-tracker-controller -n 200` on the Pi."
+      description: "Settings → Log on the phone page, or `journalctl -u star-tracker-controller -n 200` on the Pi."

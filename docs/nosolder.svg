@@ -62,7 +62,7 @@
 <text x="96" y="590" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Wire relay 1 NO to RA+, relay 2 NO to RA−, and both COMs to common on the breakout. Leave NC empty.</text>
 <circle cx="72" cy="623" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="628" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">3</text>
-<text x="96" y="628" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Settings → ST-4 outputs: “Zero Relay board”. Save.</text>
+<text x="96" y="628" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Settings → Tracker → ST-4 outputs: “Zero Relay board”.</text>
 <circle cx="72" cy="661" r="11" fill="#5b8ff0" stroke="none" stroke-width="1.5"/>
 <text x="72" y="666" font-size="12" fill="#0b0e12" font-weight="700" text-anchor="middle">4</text>
 <text x="96" y="666" font-size="14" fill="#e6e9ee" font-weight="400" text-anchor="start">Plug an ST-4 lead from the breakout to the mount: 6P6C with all six wires, straight-through.</text>

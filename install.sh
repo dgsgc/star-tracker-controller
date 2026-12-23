@@ -8,6 +8,7 @@
 #   - installs the system packages (camera library, GPIO, numpy/scipy, hotspot support) and the plate solver
 #   - puts the code in ~/star-tracker-controller and your settings, plans and logs in ~/star-tracker-controller-data
 #   - makes the field Wi-Fi name and a random password, kept only on the Pi (/etc/star-tracker-controller/hotspot.conf)
+#   - watches the Wi-Fi: restarts a crashed Wi-Fi chip, and starts the field Wi-Fi if the network is lost
 #   - keeps the system logs across restarts (capped at 50 MB), so problems in the field can be looked into later
 #   - starts Star Tracker Controller at power-on: open http://<this Pi's name>.local on your phone
 set -eu
@@ -51,7 +52,7 @@ fi
 
 echo "== Start at power-on"
 sudo usermod -aG gpio,plugdev "$ME" 2>/dev/null || true
-for unit in star-tracker-controller star-tracker-controller-hotspot star-tracker-controller-led-off; do
+for unit in star-tracker-controller star-tracker-controller-hotspot star-tracker-controller-led-off star-tracker-controller-wifi-watchdog; do
   sed -e "s#__USER__#$ME#g" -e "s#__APP__#$APP#g" "$APP/system/$unit.service" \
     | sudo tee "/etc/systemd/system/$unit.service" >/dev/null
 done
@@ -63,6 +64,8 @@ sudo systemctl restart systemd-journald
 sudo systemctl daemon-reload
 sudo systemctl enable -q --now star-tracker-controller-led-off.service
 sudo systemctl enable -q star-tracker-controller-hotspot.service
+sudo systemctl enable -q star-tracker-controller-wifi-watchdog.service
+sudo systemctl restart star-tracker-controller-wifi-watchdog.service
 sudo systemctl enable -q star-tracker-controller.service
 sudo systemctl restart star-tracker-controller.service
 sleep 3
@@ -70,8 +73,8 @@ if systemctl is-active -q star-tracker-controller.service; then
   . /etc/star-tracker-controller/hotspot.conf 2>/dev/null || true
   echo
   echo "Star Tracker Controller is running. On your phone open:  http://$(hostname).local"
-  echo "Away from home Wi-Fi it makes its own network: ${HOTSPOT_SSID:-see the page}  (password on the page, Settings → Field Wi-Fi)"
-  echo "First: Settings → Optics & mount (focal length, pixel size, sensor width, guide rate, DEC drive) and Site."
+  echo "Away from home Wi-Fi it makes its own network: ${HOTSPOT_SSID:-see the page}  (password on the page, Settings → Wi-Fi and clock)"
+  echo "The page starts with three short steps: your site, your lens and camera, and your tracker."
 else
   echo "Star Tracker Controller didn't start. See:  journalctl -u star-tracker-controller -n 40"
   exit 1

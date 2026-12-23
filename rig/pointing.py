@@ -37,6 +37,10 @@ hemisphere; north: west); a wrong way reverses it once, twice hands RA back to y
 (clutch loose) hands RA back to you; moves bigger than goto_ra_max_deg are left to you. RA and DEC move at the
 same time, so a Go to takes as long as the slower axis (DEC, at about 13.5° a minute, against RA's 18°).
 
+RA play: Go to always leaves the RA gears pressed the way they track. Before its first frame it turns RA forward by
+goto_ra_takeup_deg unless the last move already did that; a backward move goes that much too far and comes forward
+again (rig.swmount.MountLink.move_ra). So tracking bites at once and the first sub doesn't trail.
+
 Home and wind-up (16 Dec 2026): with a rig.home.Home, no motor move may end more than HOME_RANGE_DEG from home
 on either axis (cables: half a turn of slack each way is usual). If the short way round in RA would
 pass it, RA goes the long way round. Park drives both axes back to home together (end of the night: nothing
@@ -187,10 +191,10 @@ class PointingSession:
         if self.auto_ra and self.auto_dec:
             return "The motors move RA and Dec."
         if self.auto_ra:
-            return "The mount turns RA; turn Dec by hand, lock it, then press Update."
+            return "The mount turns RA; turn Dec by hand, lock it, then press Check again."
         if self.auto_dec:
-            return "Turn RA, lock it, then press Update: the motor does Dec."
-        return "Move, lock, then press Update."
+            return "Turn RA, lock it, then press Check again: the motor does Dec."
+        return "Move, lock, then press Check again."
 
     def _measure(self):
         """Where the camera points: (ra, dec) or None (message set)."""
@@ -320,6 +324,26 @@ class PointingSession:
     def _dec_from_home(self) -> float | None:
         return self.home.dec_deg() if self.home is not None else None
 
+    def _takeup(self) -> float:
+        return max(0.0, float(getattr(self.s, "goto_ra_takeup_deg", 0.0)))
+
+    def _take_up_play(self):
+        """Before the first frame: close the RA play in the tracking direction, if the last move didn't."""
+        if self.sim or not self.auto_ra or not self._takeup() or self._stop.is_set():
+            return
+        now = self._ra_from_home()
+        if now is not None and now + self._takeup() > HOME_RANGE_DEG:
+            return
+        self.message = "Taking up the play in RA"
+        try:
+            got = self.ra.take_up_play(self._takeup(), rate=float(getattr(self.s, "goto_ra_rate", 72.0)),
+                                       abort=self._stop.is_set)
+            if got:
+                self.log(f"Pointing: RA play taken up ({got:+.2f}° forward)")
+        except Exception as e:
+            self.ra_manual = True
+            self.log(f"Pointing: couldn't take up the RA play ({e}): turn RA by hand for this panel")
+
     def _ra_wanted(self) -> float | None:
         """Sky degrees of RA to move now (+ east, higher RA), or None."""
         if not self.auto_ra or not self.result or self._stop.is_set():
@@ -353,8 +377,14 @@ class PointingSession:
         before = (self.solve or {}).get("ra")
         motor = -deg * self.ra_sign                   # + forward (west, north) on the mount
         rate = float(getattr(self.s, "goto_ra_rate", 72.0))
+        takeup = self._takeup()
+        if motor < 0 and takeup:
+            now = self._ra_from_home()
+            if now is not None and now + motor - takeup < -HOME_RANGE_DEG:
+                takeup = 0.0                          # going further would pass the cable limit
+        extra = f", then {takeup:g}° too far and back to take up the play" if motor < 0 and takeup else ""
         self.log(f"Pointing: RA motor {deg:+.2f}° ({'forward' if motor > 0 else 'backward'} {abs(motor):.2f}° "
-                 f"at {rate:g}×)")
+                 f"at {rate:g}×{extra})")
         if self.sim:
             end = time.monotonic() + abs(motor) / (rate * SIDEREAL_DEG_S) / SIM_SPEEDUP
             while time.monotonic() < end and not self._stop.is_set():
@@ -365,7 +395,7 @@ class PointingSession:
             self.sim_ra_home += motor
         else:
             try:
-                self.ra.move_ra(motor, rate=rate, abort=self._stop.is_set)
+                self.ra.move_ra(motor, rate=rate, abort=self._stop.is_set, takeup_deg=takeup)
             except Exception as e:
                 self.ra_manual = True
                 self.message = f"The RA move failed ({e}). Turn RA by hand for this panel."
@@ -595,6 +625,9 @@ class PointingSession:
     def _once(self):
         try:
             self.state = "capturing"
+            self._take_up_play()
+            if self._stop.is_set():
+                return
             self.message = f"Taking a frame for {self.target['name']}"
             if not self._frame():
                 return

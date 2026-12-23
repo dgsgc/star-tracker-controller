@@ -69,6 +69,8 @@ class Settings:
     goto_ra_rate: float = 72.0      # RA speed in Go to and the polar-alignment turn, × sidereal (72× = 18° a
                                     # minute). Followed exactly up to 72× (period 6); anything higher runs at the
                                     # mount's ceiling of ~74× (0.31°/s), low or high-speed mode (bench, 16 Dec 2026)
+    goto_ra_takeup_deg: float = 0.5 # RA play: a backward move in Go to goes this much further and comes forward again,
+                                    # so tracking starts with the gears already pressed. More than the play; 0 = off
     goto_min_alt_deg: float = 15.0  # with motors in Go to, targets lower than this (now) are refused
     pa_ra_motor: bool = False       # polar alignment turns RA itself between points (mount on USB, as Go to)
     pa_ra_turn_deg: float = 20.0    # how far, + forward (the way it tracks), − backward; at goto_ra_rate. 20° (~70 s)

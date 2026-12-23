@@ -139,7 +139,7 @@ class SimCamera:
         return {"batterylevel": "sim", "availableshots": "sim", "iso": self.cfg["iso"],
                 "imageformat": self.cfg["imageformat"], "autoexposuremode": "Bulb"}
 
-    # a pretend 60D's settings, so the Camera card can be tried in simulation
+    # a pretend 60D's settings, so the Camera screen can be tried in simulation
     CHOICES = {
         "iso": ["Auto", "100", "200", "400", "800", "1600", "3200", "6400"],
         "aperture": ["1.8", "2", "2.2", "2.5", "2.8", "3.2", "3.5", "4", "5.6", "8"],
@@ -219,7 +219,7 @@ LIMITS = {  # name: (min, max)
     "close_guard_s": (0.2, 10), "focal_mm": (5, 2000), "pixel_um": (1, 20), "guide_rate": (0.05, 2),
     "ra_plus_cal": (0, 100), "ra_minus_cal": (0, 100), "dec_arcsec_per_step": (-100, 100),
     "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 180), "goto_min_alt_deg": (0, 80),
-    "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "pa_ra_turn_deg": (-120, 120), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
+    "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "goto_ra_takeup_deg": (0, 3), "pa_ra_turn_deg": (-120, 120), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
     "site_lat": (-90, 90), "site_lon": (-180, 180), "pa_exposure_s": (0.5, 30), "refocus_pct": (0, 100),
 }
 
@@ -784,7 +784,7 @@ class Rig:
             return None
         if solved is False:
             return ("no star pattern found in the first frame (the plate solve failed): out of focus, cloud or "
-                    "the lens cap? Refocus with the filter in. (Settings → Check the first frame turns this off)")
+                    "the lens cap? Refocus with the filter in. (Settings → Focus watch → Check the first frame turns this off)")
         if ref and arcsec and arcsec > REF_TOLERANCE * ref:
             return (f"the first frame's stars are {arcsec:.0f}\", {arcsec / ref:.1f}× the last focus ({ref:.0f}\"): "
                     "out of focus? Refocus with the filter in")
@@ -1031,9 +1031,9 @@ class Rig:
             if self.polar.active:
                 return "Polar alignment is using the camera: stop it first"
             if self.pointing.active:
-                return "Pointing is using the camera: press Stop in the Mosaic card first"
+                return "Pointing is using the camera: press Stop first"
             if self.focus.active:
-                return "Focusing is using the camera: wait for it or press Stop in the Focus card"
+                return "Focusing is using the camera: wait for it or press Stop first"
             if self.ftest.active or self.racheck.active:
                 return "The filter test or the RA check is running: stop it first"
             err = self._mode_dial_problem()

@@ -1,0 +1,12 @@
+[Unit]
+Description=Star Tracker Controller: keep the WiFi going (restart a crashed chip, start the field WiFi when no network)
+After=NetworkManager.service star-tracker-controller-hotspot.service
+Wants=NetworkManager.service
+
+[Service]
+ExecStart=/bin/sh __APP__/system/wifi-watchdog.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

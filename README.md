@@ -28,8 +28,9 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
    curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
    ```
 3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
-4. **Settings:** focal length, pixel size and sensor width (your camera's full image width in pixels), the mount's
-   guide rate, the ST-4 outputs (relay board or optocouplers), the DEC drive and your latitude and longitude. Settings stay on the Pi in `~/star-tracker-controller-data`.
+4. The page starts with **three short steps**: your latitude and longitude; the lens and camera (focal length, pixel
+   size and the full image width in pixels); and the tracker (ST-4 outputs, DEC drive and guide rate). Change them
+   later in **Settings**. They stay on the Pi in `~/star-tracker-controller-data`.
 5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
 
@@ -37,9 +38,17 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
 handy to print.
 
 ## First night
-1. **Polar alignment card:** follow the steps. A 50 mm lens and 2-second frames at ISO 1600–3200 work well.
-2. **Focus card** (Canon STM lenses) or focus by hand on a bright star.
-3. **Mosaic and Go to card** for a plan, or set the sub length, number of subs and dither on the **Run card** and press **Start**. Each card shows the everyday controls; the rest is under **More**.
+The home screen lists the night's steps, and its main button is always the next one.
+
+1. **Polar align:** follow the steps. A 50 mm lens and 2-second frames at ISO 1600–3200 work well.
+2. **Focus:** **Autofocus** with a Canon STM lens. With any other lens, focus on a bright star and press **Focused by
+   hand**.
+3. **Open the plan** and work through its panels, or press **Shoot without a plan** and set the sub length, number of
+   subs and dither.
+4. **Flats and darks** at the end, before the focus or the camera moves.
+
+**Stop** stays in reach while something is running. Everything occasional is under **Settings**, with a red
+**Night view**.
 
 ## What it does
 - **Imaging runs:** Bulb exposures of any length, a set number of frames, gaps for the camera to write, a start
@@ -53,20 +62,23 @@ handy to print.
   press **Send**: a page from the rig opens in a new tab; press **Save plan**. For each panel the rig solves where
   the camera points and tells you how far to turn RA and Dec, then shoots the panel's frames. With a Dec stepper,
   the motor can drive Dec to the panel itself while you turn RA, checking each move with a plate solve
-  (Settings → DEC by motor in Go to; new and not yet tested on stars).
-- **Original Star Adventurer over USB (optional, off by default, bench-tested only):** with Sky-Watcher's Advanced
+  (Settings → Tracker → DEC by motor in Go to). Used on stars on one rig in December 2026.
+- **Original Star Adventurer over USB (optional, off by default, one night on the sky so far):** with Sky-Watcher's Advanced
   firmware and the mount's mini-USB on the Pi, the rig turns RA itself: Go to with RA and Dec by motor, the
   polar-alignment turn, Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
-  go. See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
+  go (which also needs the Dec stepper). See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): autofocus on stars, manual moves and a star-size watch during
   runs that warns or refocuses when the stars grow. Autofocus ignores hot pixels and noise, and says when its
   frames are too short to show real stars.
 - **First-frame check:** the first frame of a run is plate solved and its star size compared with the last
   autofocus, so a run that's out of focus (say after fitting a filter) stops at once instead of wasting the night.
-- **Latest frame and copying:** the run card shows each frame as it's taken, and `tools/fetch_frames.py` copies a
+- **Latest frame and copying:** the home screen shows each frame as it's taken, and `tools/fetch_frames.py` copies a
   night's frames to your computer without stopping the rig.
-- **Field Wi-Fi:** away from home Wi-Fi the Pi makes its own network; its name and password are on the page.
+- **Flats, flat darks and darks:** set the lengths once and start each set from the phone, with dithering off.
+- **Field Wi-Fi:** away from home Wi-Fi the Pi makes its own network; its name and password are on the page
+  (Settings → Wi-Fi and clock). A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
+  the Pi's Wi-Fi chip if it crashes. The watchdog is new, and hasn't yet had a real failure to deal with.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
   status page at `http://<pi>.local/status`.
@@ -110,7 +122,7 @@ Works: everything passed. Partly: imaging works, something else doesn't (focus, 
 USB.
 
 ## Dec dithering
-Settings → Optics & mount → **DEC drive**:
+Settings → Tracker → **DEC drive**:
 
 | DEC drive | For | Dithers |
 |---|---|---|
@@ -127,7 +139,7 @@ python3 tools/fetch_frames.py "M42 2026-11-29" --host tracker.local --from IMG_0
 It skips files it already has, so you can run it again after a break, and never deletes anything from the card.
 `--raw-only` skips the JPEGs; `--list` only lists. The camera's USB is slow (about 14 seconds for a 60D RAW), so copy
 after the run, or only a few files during one: each waits for the gap between frames and makes it longer.
-The run card on the phone also shows the latest frame.
+The phone page also shows the latest frame.
 
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 seconds per frame on a
@@ -147,14 +159,15 @@ Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
 ```sh
 venv/bin/python -m unittest discover -s tests -t .
 ```
-About 240 tests with fake hardware; a few take a few seconds each.
+About 245 tests with fake hardware. They take several minutes in one go.
 
 ## Status
 First public release, built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
 has been run on the 60D. The ST-4 Dec drive and the installer are new in this release and have been tested in
 simulation only so far: reports from other mounts and cameras are very welcome (open an issue). The
-[Star Adventurer over USB](docs/star-adventurer-usb.md) features (December 2026) have been tested on the bench on one
-mount, not yet under the stars.
+[Star Adventurer over USB](docs/star-adventurer-usb.md) features and Dec by motor have been used under the stars on that
+personal rig in December 2026 (USB for one night). This public version shares their code but hasn't itself been out
+under the stars. The RA play take-up and the Wi-Fi watchdog are newer and haven't been proven in use.
 
 ## Support
 

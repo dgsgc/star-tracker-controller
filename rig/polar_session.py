@@ -342,7 +342,7 @@ class PolarSession:
         self.ref_att = att
         self.err = polar.error(self.axis, self.site())
         self.live_count += 1
-        self.message = "Updated. Turn a bolt, then press Update again."
+        self.message = "Updated. Turn a bolt, then measure again, or press Live."
         self.log(f"Polar: {self.err.total_arcmin:.1f}' from the pole "
                  f"(alt {self.err.alt_arcmin:+.1f}', az {self.err.az_arcmin:+.1f}')")
 

@@ -209,7 +209,7 @@ def setup():
     box(60, 120, 300, 170, "Tracker", ["Star Adventurer 2i/GTi, SkyGuider Pro…", "ST-4 (guide) port", "tracking on, polar aligned",
                                         "guide rate = the app's setting"])
     box(60, 360, 300, 150, "Camera", ["Canon EOS, on the tracker", "dial on B (or M), lens on MF", "USB port"])
-    box(520, 230, 260, 180, "Raspberry Pi", ["Zero 2 W, 3, 4 or 5", "opto board for ST-4", "Star Tracker Controller",
+    box(520, 230, 260, 180, "Raspberry Pi", ["Zero 2 W, 3, 4 or 5", "relay board for ST-4", "Star Tracker Controller",
                                               "page at http://<name>.local"], BLUE)
     box(520, 500, 260, 100, "Power", ["USB power bank, or", "12 V → 5 V converter (2.5 A)"])
     box(860, 120, 220, 150, "Phone", ["any browser", "home Wi-Fi, or the Pi's own", "network StarTracker-XXXX",
@@ -239,8 +239,8 @@ def checklist():
     cards = [("Camera", ["Mode dial on B (or M if it has no B)", "Lens switch on MF", "Auto power-off: off",
                          "RAW + JPEG, drive mode Single", "Dummy battery or charged spares for long nights",
                          "USB lead in the Pi's data port"]),
-             ("Tracker", ["Polar aligned first (Polar alignment card)", "Tracking on, at sidereal rate",
-                          "Its guide rate matches Settings → Guide rate", "ST-4 lead plugged in",
+             ("Tracker", ["Polar aligned first (on the home screen)", "Tracking on, at sidereal rate",
+                          "Its guide rate matches Settings → Tracker", "ST-4 lead plugged in",
                           "Balanced; cables free to turn in RA and DEC", "Site latitude and longitude set"])]
     for k, (title, items) in enumerate(cards):
         x = 40 + k * 540
@@ -319,7 +319,7 @@ def nosolder():
     steps = [
         ("1", "Push the relay board onto the Pi so it sits over the Pi. Its relays use GPIO22 and GPIO5."),
         ("2", "Wire relay 1 NO to RA+, relay 2 NO to RA−, and both COMs to common on the breakout. Leave NC empty."),
-        ("3", "Settings → ST-4 outputs: “Zero Relay board”. Save."),
+        ("3", "Settings → Tracker → ST-4 outputs: “Zero Relay board”."),
         ("4", "Plug an ST-4 lead from the breakout to the mount: 6P6C with all six wires, straight-through."),
         ("", "A 4-wire phone lead (6P4C) looks the same but has no RA− (pin 6)."),
         ("5", "Mount on: a meter reads about 3–5 V between RA+ and common, and RA− and common."),

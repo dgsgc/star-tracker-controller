@@ -97,7 +97,7 @@ a{color:var(--accent)}
     post('/plan', body).then(function (r) {
       if (!r.ok) { say(r.error || 'Not saved.', 'err'); btn.disabled = false; return; }
       remember();
-      say('Saved: ' + r.received.map(function (x) { return x.name; }).join(', ') + '. Choose it on the rig page’s Mosaic card.', 'ok');
+      say('Saved: ' + r.received.map(function (x) { return x.name; }).join(', ') + '. It’s on the rig’s home page, under Plan.', 'ok');
       btn.textContent = 'Saved';
       notify();
     }, function () { say('Couldn’t reach the rig: not saved.', 'err'); btn.disabled = false; });

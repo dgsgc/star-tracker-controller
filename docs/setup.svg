@@ -17,7 +17,7 @@
 <rect x="520" y="230" width="260" height="180" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
 <text x="536" y="258" font-size="16" fill="#5b8ff0" font-weight="700" text-anchor="start">Raspberry Pi</text>
 <text x="536" y="282" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Zero 2 W, 3, 4 or 5</text>
-<text x="536" y="300" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">opto board for ST-4</text>
+<text x="536" y="300" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">relay board for ST-4</text>
 <text x="536" y="318" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Star Tracker Controller</text>
 <text x="536" y="336" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">page at http://&lt;name&gt;.local</text>
 <rect x="520" y="500" width="260" height="100" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
