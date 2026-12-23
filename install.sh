@@ -51,7 +51,7 @@ if [ ! -f /etc/star-tracker-controller/hotspot.conf ]; then
 fi
 
 echo "== Start at power-on"
-sudo usermod -aG gpio,plugdev "$ME" 2>/dev/null || true
+sudo usermod -aG gpio,plugdev,dialout "$ME" 2>/dev/null || true
 for unit in star-tracker-controller star-tracker-controller-hotspot star-tracker-controller-led-off star-tracker-controller-wifi-watchdog; do
   sed -e "s#__USER__#$ME#g" -e "s#__APP__#$APP#g" "$APP/system/$unit.service" \
     | sudo tee "/etc/systemd/system/$unit.service" >/dev/null

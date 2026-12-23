@@ -1,26 +1,29 @@
 # Star Tracker Controller
 
 **Run a star tracker from your phone, with no laptop at the mount.** A Raspberry Pi takes the pictures, dithers
-between them, plate-solves for polar alignment and points you at each panel of a mosaic. Free and open source (MIT licence).
+between them, plate-solves for polar alignment and points you at each panel of a mosaic, or goes there itself on an original Star
+Adventurer with a Dec motor. Free and open source (MIT licence).
 
 **[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
-## What you need
+## Which tracker do you have?
 
-- **A tracker with an ST-4 guide port,** such as the Sky-Watcher Star Adventurer 2i or GTi or the iOptron SkyGuider
-  Pro.
+| Your tracker | What you get | How far it's tested |
+|---|---|---|
+| **Original Sky-Watcher Star Adventurer** (mini-USB port, N / TIMELAPSE / S switch) | Everything: polar alignment with RA by motor, dithering, Park and, with a small Dec motor, full Go to. **[Full guide](docs/star-adventurer.md)** | Used under the stars on the author's rig |
+| **Any other tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand. **[ST-4 parts and wiring](docs/hardware.md)** | Should work, but nobody has reported trying one yet ([Status](#status)) |
+
+You also need:
+
 - **A Canon EOS camera** with B on the mode dial, or Bulb in M ([which cameras](#cameras)). Tested on the EOS 60D.
-- **A Raspberry Pi Zero 2 WH** (or a Pi 3, 4 or 5) and a few parts to connect it to the ST-4 port: a plug-on relay
-  board with no soldering, or optocouplers ([parts and wiring](docs/hardware.md)).
+- **A Raspberry Pi Zero 2 WH** (or a Pi 3, 4 or 5) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 
 ## Install
 
-[![A complete rig](docs/setup.svg)](docs/hardware.md)
-
-0. **Build the hardware:** [parts list and wiring](docs/hardware.md). No soldering with a plug-on relay board
-   ([diagram](docs/nosolder.svg), being tested), or soldered optocouplers ([diagram](docs/wiring.svg)).
+0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
+   [ST-4 parts and wiring](docs/hardware.md) for any other tracker.
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your home Wi-Fi and SSH.
 2. Start the Pi on your home Wi-Fi, SSH in and run:
@@ -60,12 +63,15 @@ The home screen lists the night's steps, and its main button is always the next 
   turn the mount's adjusters.
 - **Mosaics and push-to:** plan in the [Astro Target Planner](https://astroimagingtools.com/astro-target-planner/) and
   press **Send**: a page from the rig opens in a new tab; press **Save plan**. For each panel the rig solves where
-  the camera points and tells you how far to turn RA and Dec, then shoots the panel's frames. With a Dec stepper,
-  the motor can drive Dec to the panel itself while you turn RA, checking each move with a plate solve
-  (Settings → Tracker → DEC by motor in Go to). Used on stars on one rig in December 2026.
+  the camera points and tells you how far to turn RA and Dec, then shoots the panel's frames.
+- **Full Go to, once the Dec motor is fitted:** on the original Star Adventurer connected by USB, with a small stepper
+  motor on Dec, pick a panel and press **Go to**. The rig turns both axes, plate-solves and corrects until it's on
+  target. On 22 December 2026 it went from 46.9° away to 0.2° in about 6 minutes. **Shoot the whole plan** then goes
+  round every panel by itself (not yet proven from start to finish). On other trackers the Dec motor does Dec and you
+  turn RA by hand. The [full guide](docs/star-adventurer.md) shows how to build it.
 - **Original Star Adventurer over USB (optional, off by default, one night on the sky so far):** with Sky-Watcher's Advanced
-  firmware and the mount's mini-USB on the Pi, the rig turns RA itself: Go to with RA and Dec by motor, the
-  polar-alignment turn, Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
+  firmware and the mount's mini-USB on the Pi, the rig turns RA itself, for Go to and the
+  polar-alignment turn. It adds Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
   go (which also needs the Dec stepper). See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon with a focus-by-wire STM lens): autofocus on stars, manual moves and a star-size watch during
@@ -163,8 +169,14 @@ About 245 tests with fake hardware. They take several minutes in one go.
 
 ## Status
 First public release, built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
-has been run on the 60D. The ST-4 Dec drive and the installer are new in this release and have been tested in
-simulation only so far: reports from other mounts and cameras are very welcome (open an issue). The
+has been run on the 60D.
+
+**ST-4:** RA dithering with soldered optocouplers worked on that rig's original Star Adventurer in November 2026,
+including 39 dithers in one night's run. The rig has since moved to USB and no longer uses ST-4, so the author can't test
+it further. The relay board hasn't been tested at all, and no other tracker has been tried. If you use ST-4, please
+[say how it went](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
+
+The ST-4 Dec drive has been tested in simulation only, and the installer hasn't been run on a real Pi yet: reports from other mounts and cameras are very welcome (open an issue). The
 [Star Adventurer over USB](docs/star-adventurer-usb.md) features and Dec by motor have been used under the stars on that
 personal rig in December 2026 (USB for one night). This public version shares their code but hasn't itself been out
 under the stars. The RA play take-up and the Wi-Fi watchdog are newer and haven't been proven in use.

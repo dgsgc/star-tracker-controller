@@ -2,7 +2,7 @@
 <title>Star Tracker Controller: no-solder build with a relay board</title>
 <rect width="100%" height="100%" fill="#0f1216"/>
 <text x="40" y="46" font-size="24" fill="#e6e9ee" font-weight="700" text-anchor="start">No-solder build: Pi → relay board → RJ12 socket → ST-4 lead</text>
-<text x="40" y="72" font-size="14" fill="#e0a050" font-weight="400" text-anchor="start">Nothing to solder, no breadboard. Being tested: the first board is on order.</text>
+<text x="40" y="72" font-size="14" fill="#e0a050" font-weight="400" text-anchor="start">Nothing to solder, no breadboard. Not tested yet: check it with a meter first.</text>
 <rect x="40" y="360" width="360" height="70" rx="12" fill="#16301f" stroke="#2f6b45" stroke-width="1.5"/>
 <text x="220" y="402" font-size="14" fill="#e6e9ee" font-weight="700" text-anchor="middle">Raspberry Pi Zero 2 WH (with header)</text>
 <rect x="80" y="324" width="280" height="36" rx="4" fill="#20252d" stroke="#a9b2bf" stroke-width="1.5"/>

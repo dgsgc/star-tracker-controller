@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Star Tracker Controller: the original Star Adventurer over USB with a Dec motor</title>
+<rect width="100%" height="100%" fill="#0f1216"/>
+<text x="40" y="46" font-size="24" fill="#e6e9ee" font-weight="700" text-anchor="start">Original Star Adventurer: RA over USB, Dec by motor</text>
+<text x="40" y="72" font-size="14" fill="#a9b2bf" font-weight="400" text-anchor="start">The build used under the stars. With a Pi Zero 2 WH, every lead pushes on. No ST-4 lead.</text>
+<rect x="40" y="110" width="280" height="150" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="56" y="138" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Star Adventurer (first model)</text>
+<text x="56" y="162" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">mini-USB port</text>
+<text x="56" y="180" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Advanced firmware 3.130</text>
+<text x="56" y="198" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">dial on the star</text>
+<text x="56" y="216" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">switch in the middle (TIMELAPSE)</text>
+<rect x="40" y="300" width="280" height="110" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="56" y="328" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Camera</text>
+<text x="56" y="352" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Canon EOS, USB port</text>
+<text x="56" y="370" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">dial on B, lens on MF</text>
+<rect x="420" y="200" width="190" height="120" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="436" y="228" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">USB hub</text>
+<text x="436" y="252" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">powered is safer</text>
+<rect x="720" y="110" width="360" height="210" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="736" y="138" font-size="16" fill="#5b8ff0" font-weight="700" text-anchor="start">Raspberry Pi Zero 2 WH</text>
+<text x="736" y="162" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Star Tracker Controller</text>
+<text x="736" y="180" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">page at http://&lt;name&gt;.local</text>
+<text x="736" y="198" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">hub on the data port (USB), not PWR IN</text>
+<rect x="420" y="110" width="190" height="66" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="436" y="138" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Phone</text>
+<text x="436" y="162" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">any browser, by Wi-Fi</text>
+<rect x="720" y="360" width="170" height="88" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="736" y="388" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">5 V supply</text>
+<text x="736" y="412" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">2.5 A or more</text>
+<polyline points="320,185 370,185 370,240 420,240" fill="none" stroke="#5b8ff0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="330" y="176" font-size="12" fill="#5b8ff0" font-weight="400" text-anchor="start">data lead</text>
+<polyline points="320,355 370,355 370,290 420,290" fill="none" stroke="#e6e9ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="330" y="374" font-size="12" fill="#e6e9ee" font-weight="400" text-anchor="start">USB</text>
+<polyline points="610,260 720,260" fill="none" stroke="#5b8ff0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="634" y="250" font-size="12" fill="#5b8ff0" font-weight="400" text-anchor="start">USB (OTG)</text>
+<polyline points="610,143 720,143" fill="none" stroke="#a9b2bf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<text x="646" y="134" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Wi-Fi</text>
+<polyline points="805,360 805,320" fill="none" stroke="#e0a050" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="814" y="345" font-size="12" fill="#e0a050" font-weight="400" text-anchor="start">5 V</text>
+<rect x="720" y="480" width="360" height="236" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="736" y="508" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">ULN2003 driver board</text>
+<text x="736" y="534" font-size="11" fill="#a9b2bf" font-weight="400" text-anchor="start">Board</text>
+<text x="850" y="534" font-size="11" fill="#a9b2bf" font-weight="400" text-anchor="start">Pi header</text>
+<text x="736" y="556" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">IN1</text>
+<text x="850" y="556" font-size="13" fill="#5b8ff0" font-weight="700" text-anchor="start">pin 16</text>
+<text x="920" y="556" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">GPIO23</text>
+<text x="736" y="578" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">IN2</text>
+<text x="850" y="578" font-size="13" fill="#5b8ff0" font-weight="700" text-anchor="start">pin 18</text>
+<text x="920" y="578" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">GPIO24</text>
+<text x="736" y="600" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">IN3</text>
+<text x="850" y="600" font-size="13" fill="#5b8ff0" font-weight="700" text-anchor="start">pin 22</text>
+<text x="920" y="600" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">GPIO25</text>
+<text x="736" y="622" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">IN4</text>
+<text x="850" y="622" font-size="13" fill="#5b8ff0" font-weight="700" text-anchor="start">pin 32</text>
+<text x="920" y="622" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">GPIO12</text>
+<text x="736" y="644" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">+ 5 V</text>
+<text x="850" y="644" font-size="13" fill="#e0a050" font-weight="700" text-anchor="start">pin 2</text>
+<text x="920" y="644" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start"></text>
+<text x="736" y="666" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="start">− ground</text>
+<text x="850" y="666" font-size="13" fill="#a9b2bf" font-weight="700" text-anchor="start">pin 25</text>
+<text x="920" y="666" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start"></text>
+<text x="736" y="700" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">Leave its jumper on; cover its four lights.</text>
+<polyline points="980,320 980,480" fill="none" stroke="#5b8ff0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="990" y="405" font-size="12" fill="#5b8ff0" font-weight="400" text-anchor="start">6 wires</text>
+<rect x="40" y="480" width="570" height="236" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
+<text x="56" y="508" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Dec drive</text>
+<polyline points="470,591 250,558" fill="none" stroke="#d4a944" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="470,625 250,658" fill="none" stroke="#d4a944" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="250" cy="608" r="50" fill="#20252d" stroke="#d4a944" stroke-width="3"/>
+<circle cx="470" cy="608" r="17" fill="#20252d" stroke="#d4a944" stroke-width="3"/>
+<circle cx="250" cy="608" r="7" fill="#a9b2bf" stroke="none" stroke-width="1.5"/>
+<circle cx="470" cy="608" r="5" fill="#a9b2bf" stroke="none" stroke-width="1.5"/>
+<polyline points="250,608 470,608" fill="none" stroke="#a9b2bf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<text x="374.0" y="600" font-size="13" fill="#e6e9ee" font-weight="700" text-anchor="middle">58.6 mm</text>
+<text x="56" y="580" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">60 teeth, printed,</text>
+<text x="56" y="597" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">on the 6 mm Dec</text>
+<text x="56" y="614" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">slow-motion shaft</text>
+<text x="470" y="654" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="middle">28BYJ-48 motor,</text>
+<text x="470" y="671" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="middle">20-tooth pulley</text>
+<text x="56" y="698" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">GT2 belt, closed, 200 mm long, 6 mm wide. 3 motor turns = 1 turn of the shaft.</text>
+<polyline points="720,560 660,560 660,608 488,608" fill="none" stroke="#e6e9ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="622" y="550" font-size="12" fill="#e6e9ee" font-weight="400" text-anchor="start">motor plug</text>
+</svg>

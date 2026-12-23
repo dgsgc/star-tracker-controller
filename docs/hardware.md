@@ -1,4 +1,9 @@
-# Hardware
+# Hardware: the ST-4 route
+
+**Have the original Star Adventurer** (mini-USB port and an N / TIMELAPSE / S switch)? Follow the
+[full Star Adventurer guide](star-adventurer.md) instead: it needs no ST-4 wiring and has been used under the stars.
+
+This page is for every other tracker with an ST-4 port. It should work, but most of it is untested, as each part says.
 
 ![A complete rig: tracker, camera, Pi, power and phone](setup.svg)
 
@@ -16,15 +21,18 @@ GPIO numbers are BCM.
 | ST-4 outputs | the relay board below (no soldering), or the soldered optocoupler lead | £1–15 |
 
 Optional Dec stepper (trackers with a manual Dec axis): a 28BYJ-48 5V motor on a ULN2003 board, a GT2 belt and
-pulleys on the Dec slow-motion and a bracket you make to suit your mount.
+pulleys on the Dec slow-motion and a bracket you make to suit your mount. The
+[Star Adventurer guide](star-adventurer.md#2-fit-the-dec-motor) shows one that works.
 
-## Easiest: a relay board, no soldering (being tested)
+## Easiest: a relay board, no soldering (not tested yet)
 ![No-solder build: Pi, relay board, RJ12 socket breakout and an ST-4 lead](nosolder.svg)
 
 A relay is a switch worked by a small coil: when the Pi switches a relay on, it connects a guide line to the mount's
 common, just like pressing a direction button on a hand controller. The mount and the Pi share nothing electrically,
-and it switches fully whatever the Pi's voltage. **The first board is on order and being tested; until then the
-soldered lead below is the proven route.**
+and it switches fully whatever the Pi's voltage. **Nobody has tested this
+build yet, as far as we know: it follows the board's published pins and the ST-4 standard. Go through
+[Check before connecting](#check-before-connecting) with a meter before you plug it into a tracker, and please report how
+it goes. The soldered lead below has worked on one tracker.**
 
 | Part | Notes | About |
 |---|---|---|
@@ -54,8 +62,11 @@ mount. Ordinary “5V relay modules” are often switched on by a *low* input, s
 the Pi is idle. The relay board above has neither problem.
 
 ## Soldered: ST-4 through optocouplers
-The proven build: **2** PC817 optocouplers for RA only (**4** with Dec on ST-4), a 330 Ω resistor for each, heatshrink
-or a small box to keep the legs insulated and an ST-4 lead with one end cut off (or a socket breakout).
+Used on the author's original Star Adventurer in November 2026: both RA lines moved it at about its guide rate, and
+RA dithers worked in a night's run. That rig now uses USB instead.
+
+You need **2** PC817 optocouplers for RA only (**4** with Dec on ST-4), a 330 Ω resistor for each, heatshrink or a
+small box to keep the legs insulated and an ST-4 lead with one end cut off (or a socket breakout).
 In Settings → Tracker, leave **ST-4 outputs** on **Optocouplers**.
 
 ![Wiring: Pi header pins through 330 Ω resistors and PC817 optocouplers to the ST-4 plug](wiring.svg)
@@ -90,7 +101,7 @@ line and common. Then, at night, **Settings → Check RA with the camera** confi
 **RA direction** itself if the RA leads are swapped. (Swapped leads don't spoil dithering, which just mirrors, but they
 mislabel the two lines.)
 
-## The ST-4 board (being tested)
+## The ST-4 board (a design only)
 A Pi Zero-size board with the optocoupler circuit above, which plugs onto the header and takes an ST-4 lead. The design
 and JLCPCB order files are in [hardware/st4-board](../hardware/st4-board/); the first boards haven't been made yet.
 

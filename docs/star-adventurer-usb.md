@@ -1,4 +1,7 @@
-# Star Adventurer over USB (optional)
+# Star Adventurer over USB: settings and behaviour
+
+**Building one?** Start with the [full Star Adventurer guide](star-adventurer.md). This page explains each setting and how
+the rig behaves.
 
 For owners of the **original Sky-Watcher Star Adventurer** (the first model, with the N / TIMELAPSE / S switch
 and a mini-USB port). With its mini-USB on the Pi, the rig can turn RA itself: Go to with RA and Dec by motor,

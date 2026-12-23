@@ -1,4 +1,4 @@
-"""Draws docs/wiring.svg, docs/setup.svg and docs/checklist.svg.  Run:  python3 tools/draw_diagrams.py docs"""
+"""Draws the diagrams in docs/ (wiring, setup, checklist, nosolder, star-adventurer).  Run:  python3 tools/draw_diagrams.py docs"""
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -257,7 +257,7 @@ def checklist():
 def nosolder():
     s = Svg(1120, 860, "Star Tracker Controller: no-solder build with a relay board")
     s.text(40, 46, "No-solder build: Pi → relay board → RJ12 socket → ST-4 lead", 24, weight=700)
-    s.text(40, 72, "Nothing to solder, no breadboard. Being tested: the first board is on order.", 14, WARN)
+    s.text(40, 72, "Nothing to solder, no breadboard. Not tested yet: check it with a meter first.", 14, WARN)
 
     # Pi with the relay board on top
     px, py = 40, 110
@@ -336,8 +336,81 @@ def nosolder():
     s.save("nosolder.svg")
 
 
+def star_adventurer():
+    """The original Star Adventurer over USB with the Dec stepper: docs/star-adventurer.md."""
+    s = Svg(1120, 760, "Star Tracker Controller: the original Star Adventurer over USB with a Dec motor")
+    s.text(40, 46, "Original Star Adventurer: RA over USB, Dec by motor", 24, weight=700)
+    s.text(40, 72, "The build used under the stars. With a Pi Zero 2 WH, every lead pushes on. No ST-4 lead.", 14, MUT)
+
+    def box(x, y, w, h, title, lines, accent=TEXT):
+        s.rect(x, y, w, h)
+        s.text(x + 16, y + 28, title, 16, accent, 700)
+        for i, l in enumerate(lines):
+            s.text(x + 16, y + 52 + i * 18, l, 12, MUT)
+
+    box(40, 110, 280, 150, "Star Adventurer (first model)", ["mini-USB port", "Advanced firmware 3.130", "dial on the star",
+                                                             "switch in the middle (TIMELAPSE)"])
+    box(40, 300, 280, 110, "Camera", ["Canon EOS, USB port", "dial on B, lens on MF"])
+    box(420, 200, 190, 120, "USB hub", ["powered is safer"])
+    box(720, 110, 360, 210, "Raspberry Pi Zero 2 WH", ["Star Tracker Controller", "page at http://<name>.local",
+                                                       "hub on the data port (USB), not PWR IN"], BLUE)
+    box(420, 110, 190, 66, "Phone", ["any browser, by Wi-Fi"])
+    box(720, 360, 170, 88, "5 V supply", ["2.5 A or more"])
+
+    # USB
+    s.line([(320, 185), (370, 185), (370, 240), (420, 240)], BLUE, 3)
+    s.text(330, 176, "data lead", 12, BLUE)
+    s.line([(320, 355), (370, 355), (370, 290), (420, 290)], TEXT, 3)
+    s.text(330, 374, "USB", 12)
+    s.line([(610, 260), (720, 260)], BLUE, 3)
+    s.text(634, 250, "USB (OTG)", 12, BLUE)
+    s.line([(610, 143), (720, 143)], MUT, 2.5, "7 6")
+    s.text(646, 134, "Wi-Fi", 12, MUT)
+    s.line([(805, 360), (805, 320)], WARN, 3)
+    s.text(814, 345, "5 V", 12, WARN)
+
+    # driver board: one row per wire
+    s.rect(720, 480, 360, 236)
+    s.text(736, 508, "ULN2003 driver board", 16, TEXT, 700)
+    rows = [("IN1", "pin 16", "GPIO23", BLUE), ("IN2", "pin 18", "GPIO24", BLUE), ("IN3", "pin 22", "GPIO25", BLUE),
+            ("IN4", "pin 32", "GPIO12", BLUE), ("+ 5 V", "pin 2", "", WARN), ("− ground", "pin 25", "", MUT)]
+    s.text(736, 534, "Board", 11, MUT)
+    s.text(850, 534, "Pi header", 11, MUT)
+    for i, (a, b, c, col) in enumerate(rows):
+        y = 556 + i * 22
+        s.text(736, y, a, 13, TEXT, 700)
+        s.text(850, y, b, 13, col, 700)
+        s.text(920, y, c, 12, MUT)
+    s.text(736, 700, "Leave its jumper on; cover its four lights.", 12, MUT)
+    s.line([(980, 320), (980, 480)], BLUE, 3)
+    s.text(990, 405, "6 wires", 12, BLUE)
+
+    # motor, belt and pulleys
+    s.rect(40, 480, 570, 236)
+    s.text(56, 508, "Dec drive", 16, TEXT, 700)
+    my, mx, dx = 608, 470, 250
+    s.line([(mx, my - 17), (dx, my - 50)], GOLD, 4)
+    s.line([(mx, my + 17), (dx, my + 50)], GOLD, 4)
+    s.circle(dx, my, 50, fill="#20252d", stroke=GOLD, sw=3)
+    s.circle(mx, my, 17, fill="#20252d", stroke=GOLD, sw=3)
+    s.circle(dx, my, 7, fill=MUT)
+    s.circle(mx, my, 5, fill=MUT)
+    s.line([(dx, my), (mx, my)], MUT, 1.5, "4 4")
+    s.text((dx + mx) / 2 + 14, my - 8, "58.6 mm", 13, TEXT, 700, "middle")
+    s.text(56, 580, "60 teeth, printed,", 12, MUT)
+    s.text(56, 597, "on the 6 mm Dec", 12, MUT)
+    s.text(56, 614, "slow-motion shaft", 12, MUT)
+    s.text(mx, my + 46, "28BYJ-48 motor,", 12, MUT, anchor="middle")
+    s.text(mx, my + 63, "20-tooth pulley", 12, MUT, anchor="middle")
+    s.text(56, 698, "GT2 belt, closed, 200 mm long, 6 mm wide. 3 motor turns = 1 turn of the shaft.", 12, MUT)
+    s.line([(720, 560), (660, 560), (660, my), (mx + 18, my)], TEXT, 3)
+    s.text(622, 550, "motor plug", 12, TEXT)
+    s.save("star-adventurer.svg")
+
+
 wiring()
 setup()
 checklist()
 nosolder()
+star_adventurer()
 print("drawn")
