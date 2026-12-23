@@ -140,9 +140,12 @@ track. Don't touch its switch or buttons during a run.
 
 ## 5. Install the software
 
-1. Put Raspberry Pi OS Lite on the card and run the installer, as in [Install](../README.md#install).
-2. On your phone, open the address it prints and go through the three first steps. For **Your tracker**, set **DEC drive** to
+1. Put Raspberry Pi OS Lite on the card and run the installer, as in [Install](../README.md#install). You type your home
+   Wi-Fi in on the computer, so your phone doesn't have to change networks.
+2. On your phone, on that same Wi-Fi, open the address it prints and go through the three first steps. For **Your tracker**, set **DEC drive** to
    **Stepper motor** and leave **ST-4 outputs** as it is: nothing is connected to them.
+3. Shooting somewhere else? Add that Wi-Fi now, under **Settings → Wi-Fi and clock → Add a network**. Without one, the Pi
+   makes its own network as a backup.
 
 ## 6. Test it by day
 

@@ -28,6 +28,8 @@ Endpoints:
   GET  /camera     the camera's settings the page can change (with the camera's own choices), facts, warnings
   POST /camera     {"name": ..., "value": ...}  change one (refused while the camera is in use)
   GET  /network    which WiFi the Pi is on, and the field hotspot's name and password
+  GET  /wifi       {"saved": [...]}: the WiFi networks saved on the Pi (names only, never passwords)
+  POST /wifi       {"c": "scan"} | {"c": "add", "ssid": ..., "password": ...} | {"c": "remove", "id": ...}
   GET  /plans      stored plans and the active one;  POST /plans {"c": "select" | "delete", "id": ...}
   POST /point      push-to a panel of the active plan: {"c": "goto", "index": n} | {"c": "update" | "live" | "stop"}
                    | {"c": "shoot", "index": n}  (sets sub length and count from the plan and starts the run;
@@ -71,6 +73,7 @@ from .pointing import PointingSession
 from .polar_session import PolarSession
 from .sequencer import Sequencer, Settings, State
 from .swmount import MountLink, RaGuide
+from .wifi import SimWifi, Wifi, WifiError
 from .st4 import DIRECTIONS, OUTPUTS, St4, ra_pins
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
@@ -227,6 +230,7 @@ LIMITS = {  # name: (min, max)
 class Rig:
     def __init__(self, sim: bool):
         self.sim = sim
+        self.wifi = SimWifi() if sim else Wifi()
         self.log = Log()
         if sim:
             self.backend = FakeBackend()
@@ -1159,6 +1163,11 @@ def make_handler(rig: Rig):
                 return self._send(200, rig.plans.summary())
             if self.path == "/network":
                 return self._send(200, rig.network())
+            if self.path == "/wifi":
+                try:
+                    return self._send(200, {"saved": rig.wifi.saved()})
+                except WifiError as e:
+                    return self._send(503, {"error": str(e)})
             if self.path == "/camera":
                 return self._send(200, rig.camera_settings())
             if self.path in ("/", "/index.html"):
@@ -1188,6 +1197,20 @@ def make_handler(rig: Rig):
                 if err:
                     return self._send(400, err.encode(), "text/plain; charset=utf-8")
                 return self._send(200, rig.camera_settings())
+            if self.path == "/wifi":
+                b = self._body()
+                try:
+                    if b.get("c") == "scan":
+                        return self._send(200, {"networks": rig.wifi.scan()})
+                    if b.get("c") == "add":
+                        rig.wifi.add(b.get("ssid"), b.get("password", ""))
+                    elif b.get("c") == "remove":
+                        rig.wifi.remove(b.get("id"))
+                    else:
+                        return self._send(400, b"Unknown command", "text/plain")
+                    return self._send(200, {"saved": rig.wifi.saved()})
+                except WifiError as e:
+                    return self._send(400, str(e).encode(), "text/plain; charset=utf-8")
             if self.path == "/time":
                 return self._send(200, rig.set_time(self._body().get("ms", 0)))
             if self.path == "/plans":

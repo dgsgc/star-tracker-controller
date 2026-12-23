@@ -59,7 +59,7 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 .row .chev{width:18px;height:18px;color:var(--muted);flex:none}
 .row.danger b{color:var(--alert)}
 .row select{text-overflow:ellipsis}
-.row select,.row input[type=text],.row input[type=number]{background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px;max-width:150px}
+.row select,.row input[type=text],.row input[type=password],.row input[type=number]{background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px;max-width:150px}
 .row input[type=number]{width:92px}
 .row .unit{color:var(--muted);font-size:14px;flex:none;min-width:1.2em}
 .mini{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);font-size:15px;font-weight:600;flex:none}
@@ -257,7 +257,14 @@ const SCREENS={
   +(r?grp('',[row('RA+',L('RA+')),row('RA−',L('RA-')),row('Expected',r.expected_arcsec+'″ each'),row('RA+ goes',r.direction==='unknown'?'Unknown (no solve)':r.changed?'East: now set to '+esc(r.changed):'West ✓')]):'')+'<p class="note" id="rcMsg"></p><div class="msg" id="msg"></div>'
   +`<div class="actions">${job()==='ra'?stopBtn():B('main',r?'Check again':'Check RA','rc_start',job()?'disabled':'')+(r&&r.lines['RA+'].works&&r.lines['RA-'].works?B('','Save these speeds','rc_use'):'')}</div>`+runbar()}},
  site:{html:()=>back('Site','settings')+grp('',[num('site_lat','Latitude','North +','°'),num('site_lon','Longitude','East +, west −','°')])+'<div class="msg" id="msg"></div>'+runbar()},
- wifi:{html:()=>back('Wi-Fi and clock','settings')+grp('',[info('Now on','nNow'),info('Clock','nClock'),info('Field hotspot','nSsid'),info('Its password','nPsk'),info('This page','nUrl')])+`<p class="note">Away from home the rig makes its own Wi-Fi about a minute after power-on. Join it, then open http://${esc(location.host)} (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>`+runbar(),open:loadNetwork},
+ wifi:{html:()=>back('Wi-Fi and clock','settings')+grp('',[info('Now on','nNow'),info('Clock','nClock'),info('Field hotspot','nSsid'),info('Its password','nPsk'),info('This page','nUrl')])+'<h2 class="cap">Networks it joins</h2><div class="rows" id="wSaved"></div>'+grp('',[go('Add a network','Garden or field, saved before you go','wifi-add')])+'<div class="msg" id="msg"></div>'+`<p class="note">If none of these is in range, the rig makes its own Wi-Fi about a minute after power-on, as a backup. Join it, then open http://${esc(location.host)} (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>`+runbar(),open:openWifi},
+ 'wifi-add':{html:()=>back('Add a network','wifi')+`<div class="lead-in" style="margin-top:10px"><h2>Which network?</h2><p>The rig stays on the Wi-Fi it’s on now, and joins this one when it’s in range.</p></div>
+  <div class="setup"><div class="rows"><label class="row"><div><b>Network</b><small id="wScan">Looking for networks…</small></div><select id="wPick"><option value="">Type its name</option></select></label>
+  <label class="row" id="wNameRow"><div><b>Its name</b><small>Exactly as it’s shown on your phone</small></div><input type="text" id="wName" maxlength="32" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label class="row"><div><b>Its password</b><small>Leave empty for an open network</small></div><input type="password" id="wPass" maxlength="64" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div></div>
+  <div class="rows" style="margin-top:18px"><label class="row"><div><b>Show the password</b></div><input class="sw" type="checkbox" id="wShow"></label></div>
+  <p class="note">Kept only on the Pi. A Pi Zero 2 W uses 2.4 GHz networks, not 5 GHz ones.</p><div class="msg" id="msg"></div>
+  <div class="actions">${B('main','Save','wadd')}</div>${runbar()}`,open:scanWifi},
  dither:{html:()=>back('Dither','settings')+grp('',[num('dither_every','Every','0 = off','frames','min="0"'),num('max_dither_px','Largest offset','From the start','px'),num('min_step_px','Smallest step','','px'),num('settle_s','Settle after','','s')])+grp('Timing',[num('gap_s','Gap after each frame','Camera write time','s'),num('pre_delay_s','Wait before the first frame','','s')])+'<div class="msg" id="msg"></div>'+runbar()},
  focuswatch:{html:()=>back('Focus watch','settings')+grp('',[num('refocus_pct','Refocus when stars grow by','0 = just warn','%'),sw('first_frame_check','Check the first frame','Plate solve and star size; stops a blurred run')])+'<div class="msg" id="msg"></div>'+runbar()},
  plans:{key:()=>JSON.stringify(st&&st.plans),html:()=>{const pl=st.plans||{plans:[]},a=pl.active;
@@ -362,6 +369,8 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='rc_start')api('/racheck',{c:'start'});
  else if(k==='rc_use'){if(await api('/racheck',{c:'use_rates'},true)!==null){say('Saved as RA+ and RA− measured');loadSettings()}}
  else if(k==='track')api('/cmd',{c:'mount_track'});else if(k==='mstop')api('/cmd',{c:'mount_stop'});
+ else if(k==='wadd')addWifi(a);
+ else if(k==='wdel'){if(!confirmTap(a,'w'+v,'Sure?'))return;const r=await postWifi({c:'remove',id:v});if(r){wifiRows(r.saved);say('Removed')}}
  else if(k==='psel')api('/plans',{c:'select',id:v});
  else if(k==='pdel'){if(!confirmTap(a,'del'+v,'Sure?'))return;api('/plans',{c:'delete',id:v})}
  else if(k==='shutdown'){const b=$('offB');if(!confirmTap(b,'off','Tap again to shut down'))return;if(await api('/cmd',{c:'shutdown'})!==null){off=true;b.textContent='Shutting down…'}}
@@ -378,6 +387,8 @@ function calibrateDone(){const d=LS('rig-cal-dither'),s=LS('rig-cal-sub');if(d!=
 app.addEventListener('change',e=>{const el=e.target;
  if(el.id==='nightSw'){const n=el.checked;if(n)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;LS('rig-theme',n?'night':'dark');return}
  if(el.id==='planFile')return loadPlanFile(el);
+ if(el.id==='wPick'){$('wNameRow').hidden=!!el.value;return}
+ if(el.id==='wShow'){$('wPass').type=el.checked?'text':'password';return}
  const k=el.dataset.k;if(!k)return;
  if(el.type==='checkbox')saveSetting(k,el.checked);else if(el.tagName==='SELECT')saveSetting(k,el.value);
  else{const v=parseFloat(el.value);if(!isNaN(v))saveSetting(k,v)}});
@@ -396,6 +407,21 @@ async function loadCamera(){try{const c=await (await fetch('/camera')).json();ca
  catch(e){say('No connection to the rig')}}
 async function loadNetwork(){try{net=await (await fetch('/network')).json();const f=net.field_wifi||{};
  setT('nNow',net.hotspot?'Its own Wi-Fi ('+(f.ssid||'hotspot')+')':(net.connection||'–'));setT('nSsid',f.ssid||'Not set up');setT('nPsk',f.password||'–');setT('nUrl',location.host);setT('nClock',clockNote||'–')}catch(e){}}
+// Networks saved on the Pi. The page only ever gets their names, not their passwords
+async function postWifi(b){try{const r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok){say(await r.text());return null}return await r.json()}catch(e){say('No connection to the rig');return null}}
+function wifiRows(l){const e=$('wSaved');if(e)e.innerHTML=l.length?l.map(n=>`<div class="row"><div><b>${esc(n.ssid)}</b>${n.current?'<small>In use now</small>':''}</div>${n.current?'':`<button class="mini" data-a="wdel/${esc(n.id)}">Remove</button>`}</div>`).join(''):'<div class="row"><div><small>None yet</small></div></div>'}
+async function openWifi(){loadNetwork();if(wifiSaved){say(wifiSaved);wifiSaved=''}
+ try{const j=await (await fetch('/wifi')).json();if(j.saved)wifiRows(j.saved);else $('wSaved').innerHTML='<div class="row"><div><small>'+esc(j.error)+'</small></div></div>'}catch(e){}}
+let wifiSaved='',wifiNear=[];
+async function scanWifi(){say('');wifiNear=[];const s=(t)=>setT('wScan',t);let r;
+ try{r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"c":"scan"}'});if(!r.ok){s(await r.text());return}wifiNear=(await r.json()).networks}catch(e){s('No connection to the rig');return}
+ const p=$('wPick');if(!p)return;const typed=$('wName').value;
+ p.replaceChildren(...wifiNear.map(n=>new Option(n.ssid+(n.signal>=60?' (strong)':n.signal>=35?' (fair)':' (weak)')+(n.secure?'':', open'),n.ssid)),new Option('Another one: type its name',''));
+ p.value='';if(!typed&&wifiNear.length&&document.activeElement!==$('wName')){p.selectedIndex=0;$('wNameRow').hidden=true}
+ s(wifiNear.length?'In range now, or type another':'None found. Type its name')}
+async function addWifi(b){const ssid=$('wPick').value||$('wName').value,near=wifiNear.some(n=>n.ssid===ssid);b.disabled=true;
+ const r=await postWifi({c:'add',ssid,password:$('wPass').value});b.disabled=false;if(!r)return;
+ wifiSaved=near?ssid+' is saved. Its password is checked the first time the rig joins it.':ssid+' is saved. It isn’t in range here, so its password can’t be checked.';location.hash='wifi'}
 let clockNote='';
 async function sendTime(){try{const r=await (await fetch('/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ms:Date.now()})})).json();
  clockNote=r.changed?'Set from this phone':(r.reason==='synced from the internet'?'Internet time':(r.reason==='already right'?'Right':r.reason||'–'));setT('nClock',clockNote)}catch(e){}}

@@ -25,17 +25,21 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
 0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
    [ST-4 parts and wiring](docs/hardware.md) for any other tracker.
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
-   (for example `tracker`), your user, your home Wi-Fi and SSH.
+   (for example `tracker`), your user, your **home Wi-Fi** and SSH. The Wi-Fi is set here, on the computer, so your
+   phone stays on its own Wi-Fi and never has to change networks.
 2. Start the Pi on your home Wi-Fi, SSH in and run:
    ```sh
    curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
    ```
-3. On your phone open `http://<hostname>.local` (for example http://tracker.local).
+3. On your phone, on that same Wi-Fi, open `http://<hostname>.local` (for example http://tracker.local).
 4. The page starts with **three short steps**: your latitude and longitude; the lens and camera (focal length, pixel
    size and the full image width in pixels); and the tracker (ST-4 outputs, DEC drive and guide rate). Change them
    later in **Settings**. They stay on the Pi in `~/star-tracker-controller-data`.
 5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
+
+**Using it somewhere else?** While you're still at home, add that place's Wi-Fi under **Settings → Wi-Fi and clock → Add a
+network**. It's saved even when it isn't in range. With no known network nearby, the Pi makes its own as a backup.
 
 **To update,** run the installer again: it keeps your settings. A [checklist for each night](docs/checklist.svg) is
 handy to print.
@@ -82,8 +86,9 @@ The home screen lists the night's steps, and its main button is always the next 
 - **Latest frame and copying:** the home screen shows each frame as it's taken, and `tools/fetch_frames.py` copies a
   night's frames to your computer without stopping the rig.
 - **Flats, flat darks and darks:** set the lengths once and start each set from the phone, with dithering off.
-- **Field Wi-Fi:** away from home Wi-Fi the Pi makes its own network; its name and password are on the page
-  (Settings → Wi-Fi and clock). A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
+- **Wi-Fi at home and away:** save more networks, such as a garden or a field one, from the page (Settings → Wi-Fi and
+  clock → Add a network); passwords stay on the Pi. New, and not yet tried on a real Pi. With no known network in range
+  the Pi makes its own; its name and password are on the same page. A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
   the Pi's Wi-Fi chip if it crashes. The watchdog is new, and hasn't yet had a real failure to deal with.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
