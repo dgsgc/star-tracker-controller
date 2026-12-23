@@ -1,31 +1,44 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Add a plan</title>
+<script>try{if(localStorage.getItem('rig-theme')==='night')document.documentElement.dataset.theme='night'}catch(e){}</script>
 <style>
-:root{color-scheme:dark;--bg:#0f1216;--panel:#171b21;--line:#2a3038;--text:#e6e9ee;--text-2:#a9b2bf;--accent:#5b8ff0;
-  --on-accent:#0b0e12;--ok:#4fb06d;--warn:#f0a530;--alert:#e5534b}
-*{box-sizing:border-box}
-body{margin:0 auto;padding:16px;max-width:560px;background:var(--bg);color:var(--text);
-  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-h1{font-size:18px;color:var(--accent);margin:0 0 12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
-.card b{display:block;overflow-wrap:anywhere}
-.sub{color:var(--text-2);font-size:14px}
-ul{margin:6px 0 0;padding-left:18px}
-.warn{color:var(--warn)}.ok{color:var(--ok)}.err{color:var(--alert)}
-button{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);
-  background:var(--accent);color:var(--on-accent);cursor:pointer}
-button:disabled{opacity:.5;cursor:default}
-a{color:var(--accent)}
-#msg{margin:12px 0 0;min-height:1.4em}
+/* The shared look (design version 2), as on the main page */
+:root{color-scheme:dark;--bg:#0f1216;--panel:#171b21;--panel-2:#1d2229;--field:#12161b;--line:#2a3038;--text:#e6e9ee;--text-2:#a9b2bf;--muted:#8a94a3;
+ --accent:#5b8ff0;--on-accent:#0b0e12;--sel:rgba(91,143,240,.14);--ok:#4fb06d;--warn:#f0a530;--alert:#ef6a62;
+ --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=night]{--bg:#000;--panel:#140504;--panel-2:#220806;--field:#0c0302;--line:#43110c;--text:#ee5545;--text-2:#c9402f;--muted:#a8362b;
+ --accent:#d93a2b;--on-accent:#000;--sel:rgba(217,58,43,.2);--ok:#ee5545;--warn:#ee5545;--alert:#ee5545}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0 auto;min-height:100dvh;max-width:520px;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+ display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.45 var(--font);-webkit-tap-highlight-color:transparent}
+h1,p{margin:0}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header{display:flex;align-items:center;height:48px;flex:none}
+.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;color:var(--accent)}.brand svg{width:23px;height:23px}
+.status{padding:18px 2px 22px}
+.status h1{font-size:30px;line-height:1.12;font-weight:750;letter-spacing:-.015em}
+.status p{margin-top:7px;color:var(--text-2);max-width:42ch}
+.rows{background:var(--panel);border-radius:14px;overflow:hidden}
+.row{min-height:54px;padding:9px 14px}.row+.row{box-shadow:inset 0 1px 0 var(--line)}
+.row b{display:block;font-weight:600;overflow-wrap:anywhere}
+.sub{font-size:14px;color:var(--muted);line-height:1.35;margin-top:1px}
+ul{margin:14px 4px 0;padding-left:18px;font-size:15px}
+#msg{margin:14px 4px 0;font-size:15px;color:var(--text-2)}#msg:empty{display:none}
+.warn{color:var(--warn)}#msg.ok{color:var(--ok)}#msg.err{color:var(--alert)}
+.actions{margin-top:auto;padding-top:16px;display:grid;gap:10px}
+.btn{font:inherit;font-size:17px;font-weight:650;min-height:50px;border-radius:12px;padding:0 18px;width:100%;border:1px solid transparent;background:none;
+ color:var(--text-2);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.main{min-height:58px;font-size:18px;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.42;cursor:default}
 </style></head>
 <body>
-<h1>Add a plan to the rig</h1>
-<div id="plans"></div>
+<header><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h3l1.6-2.4h4.8L16 9h3v10H5zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 3.5v3M17.5 5h3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>Star Tracker</div></header>
+<div class="status"><h1>Add a plan</h1><p>Saving only stores the plan: nothing moves or shoots.</p></div>
+<div id="plans" class="rows"></div>
 <div id="warnings"></div>
-<button id="save" hidden>Save plan</button>
 <p id="msg" role="status"></p>
-<p class="sub">Saving only stores the plan: nothing moves or shoots. <a href="/">Open the rig page</a></p>
+<div class="actions"><button id="save" class="btn main" hidden>Save plan</button><a class="btn" href="/">Open the rig page</a></div>
 <script>
 (function () {
   'use strict';
@@ -74,7 +87,7 @@ a{color:var(--accent)}
   post('/plan/check', body).then(function (r) {
     if (!r.ok) { say(r.error || 'The rig couldn’t read this plan.', 'err'); return; }
     r.plans.forEach(function (q) {
-      var c = el('div', undefined, 'card');
+      var c = el('div', undefined, 'row');
       c.appendChild(el('b', q.name));
       c.appendChild(el('div', q.panels + (q.panels === 1 ? ' panel' : ' panels') + ' · ' +
         (q.light ? q.light : 'no Light line: the rig’s own sub length and count'), 'sub'));
