@@ -5,15 +5,52 @@ so tests can check the safety rules (nothing switched during an exposure, everyt
 """
 from __future__ import annotations
 
+import glob
+import re
 import threading
 import time
 
+# The names of the chip behind the 40-pin header: Zero to 3 (bcm28xx), 4 (bcm2711) and 5 (rp1).
+HEADER_CHIP = re.compile(r"^pinctrl-(bcm28\d\d|bcm2711|rp1)$")
+
+
+def chip_numbers() -> list[int]:
+    """The GPIO chips this Pi has, lowest first."""
+    return sorted(int(m.group(1)) for p in glob.glob("/dev/gpiochip*") if (m := re.search(r"gpiochip(\d+)$", p)))
+
+
+def open_header_chip(lg, chips=None) -> int:
+    """Open the chip behind the 40-pin header and return its handle.
+
+    It's number 0 on most Pis, but number 4 on a Pi 5 with an older system, where 0 is a chip inside the board.
+    So it's found by name, and nothing is switched on a chip that isn't the header's.
+    """
+    seen = []
+    for n in chip_numbers() if chips is None else chips:
+        try:
+            h = lg.gpiochip_open(n)
+        except Exception as e:  # noqa: BLE001  (lgpio.error; a chip this user can't open)
+            seen.append(f"{n}: {e}")
+            continue
+        try:
+            label = lg.gpio_get_chip_info(h)[3]
+        except Exception as e:  # noqa: BLE001
+            label = f"unreadable ({e})"
+        if isinstance(label, bytes):
+            label = label.decode(errors="replace")
+        label = label.strip("\0 ")
+        if HEADER_CHIP.match(label):
+            return h
+        lg.gpiochip_close(h)
+        seen.append(f"{n}: {label}")
+    raise RuntimeError("Can't find the Pi's 40-pin header. GPIO chips seen: " + ("; ".join(seen) or "none"))
+
 
 class LgpioBackend:
-    def __init__(self, chip: int = 0):
+    def __init__(self):
         import lgpio  # only on the Pi
         self._lg = lgpio
-        self._h = lgpio.gpiochip_open(chip)
+        self._h = open_header_chip(lgpio)
         self._claimed: set[int] = set()
 
     def claim_output(self, pin: int):

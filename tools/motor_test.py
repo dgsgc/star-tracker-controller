@@ -12,10 +12,14 @@ Usage:  python3 motor_test.py STEPS [DELAY_MS] [half|full]
 
 The coils are always switched off at the end, even on Ctrl-C or an error.
 """
+import os
 import sys
 import time
 
 import lgpio
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from rig.gpio import open_header_chip  # noqa: E402
 
 PINS = (23, 24, 25, 12)  # IN1..IN4
 HALF_STEP = (
@@ -35,7 +39,7 @@ def main():
         print("Delay too short; use 1.2 ms or more.")
         return 1
 
-    h = lgpio.gpiochip_open(0)
+    h = open_header_chip(lgpio)
     try:
         for p in PINS:
             lgpio.gpio_claim_output(h, p, 0)

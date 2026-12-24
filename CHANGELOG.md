@@ -29,4 +29,7 @@ Each release lists what changed, what was tested and on what, and what is still 
   pauses and is tried again every fifth time. Tested on real Canon 60D frames, not yet during a night.
 - **Steady memory over a long night.** The program could slowly fill a 512 MB Pi. Tested by replaying a night's frames on
   Linux, not yet on a Pi.
+- **Pi 3, 4 and 5: still untested, with two gaps closed.** The 40-pin header is now found by name, as some older Pi 5 systems
+  number it differently, and the Wi-Fi watchdog finds the Wi-Fi chip's link on any model. Tested against pretend boards only.
+  The guide says [how the models differ](docs/hardware.md#which-raspberry-pi) in power and USB.
 - A full guide for the original Star Adventurer. Untested options moved to their own page.

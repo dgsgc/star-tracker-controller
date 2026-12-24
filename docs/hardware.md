@@ -15,12 +15,30 @@ GPIO numbers are BCM.
 ## Parts
 | Part | Notes | About |
 |---|---|---|
-| Raspberry Pi Zero 2 WH | the “H” has the 40-pin header fitted; a Pi 3, 4 or 5 should work too (untested) | £15–60 |
+| Raspberry Pi Zero 2 WH | the “H” has the 40-pin header fitted; a Pi 3, 4 or 5 should work too (untested): [how they differ](#which-raspberry-pi) | £15–60 |
 | microSD card, 16 GB or more | | £5 |
-| 5V supply, 2.5A | USB power bank, or a 12V to 5V converter if you run everything from 12V | £5–15 |
+| 5V supply, 2.5A for a Zero 2 or Pi 3 | a Pi 4 or 5 [needs more](#which-raspberry-pi). USB power bank, or a 12V to 5V converter if you run everything from 12V | £5–15 |
 | USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
 | ST-4 lead (6P6C / RJ12, all six wires, straight-through) | many trackers and guide cameras come with one | £3 |
 | ST-4 outputs | the relay board (no soldering) or soldered optocouplers, both below | £1–20 |
+
+## Which Raspberry Pi
+**The Zero 2 WH is the one to choose:** it's small, uses the least power and is the only one used under the stars. A Pi 3, 4
+or 5 runs the same software and has the same 40-pin header, but **nobody has reported trying one**. The case is up to you.
+
+| | Zero 2 W | Pi 3B | Pi 4 | Pi 5 |
+|---|---|---|---|---|
+| Supply Raspberry Pi recommends, at 5 V | 2 A | 2.5 A | 3 A | 5 A |
+| The board alone, in use | 0.35 A | 0.4 A | 0.6 A | 0.8 A |
+| Most its USB ports give, in total | whatever the supply can spare | 1.2 A | 1.2 A | 1.6 A, or **0.6 A** unless the supply gives 5 A at 5 V |
+| USB for the camera and mount | one micro-USB data port: needs an adapter, and a hub for two leads | full-size ports, no hub | full-size ports, no hub | full-size ports, no hub |
+
+The current figures are [Raspberry Pi's own](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#typical-power-requirements).
+
+- **Batteries:** the board alone draws nearly twice as much on a Pi 4 as on a Zero 2 W, and over twice as much on a Pi 5. A
+  power bank lasts that much less.
+- **Pi 5:** most power banks don't give 5 A at 5 V, so expect the 0.6 A USB limit. It matters if the tracker is powered from
+  the Pi's USB: give the tracker its own supply, or use a hub with one. A Dec motor on the header isn't part of that limit.
 
 ## Choose how to connect the ST-4 port
 **Both do the same job:** each connects a guide line to the mount's common, so the tracker gets the same signal and RA dithers

@@ -20,12 +20,12 @@ rig's code but hasn't been out under the stars itself.
 | **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
 | **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** (possible but untested) | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, **never tried on a camera**. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
-| **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W | [Install it](#install) and tell us |
+| **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W, with [more power needed](docs/hardware.md#which-raspberry-pi) | [Install it](#install) and tell us |
 
 Dec over ST-4 and a Dec motor on other
 trackers are in [Untested options](docs/untested-options.md).
 
-You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used) and the parts in the guide for your tracker.
+You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 
