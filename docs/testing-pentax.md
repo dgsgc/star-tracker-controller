@@ -12,7 +12,8 @@ over USB. The Pi also tests the rig's own code.
 ## With a Windows PC
 1. Download `pktriggercord-0.85.00-win.zip` from [pktriggercord's release page](https://github.com/asalamon74/pktriggercord/releases/tag/v0.85.00)
    and unzip it into a folder. It's the program that talks to the camera.
-2. Put [`pentax_check_windows.cmd`](../tools/pentax_check_windows.cmd) in the same folder and double-click it. If Windows warns about it, choose
+2. Unzip [the camera check](https://github.com/dgsgc/star-tracker-controller/releases/download/pentax-check-1/pentax-camera-check.zip) into the same
+   folder and double-click `pentax_check_windows.cmd`. If Windows warns about it, choose
    **More info**, then **Run anyway**.
 3. Do what it says. It reads the settings, then takes a 10-second and a 30-second photo.
 4. Send back `pentax-report.txt`, pass or fail ([step 4](#4-send-the-result) says where). Keep the two `check_...dng` photos in case they're asked for.
@@ -36,7 +37,7 @@ Type these on the Pi, one at a time:
 sudo apt install -y git python3-pil
 ```
 ```sh
-git clone -b more-cameras https://github.com/dgsgc/star-tracker-controller.git ~/star-tracker-controller
+git clone https://github.com/dgsgc/star-tracker-controller.git ~/star-tracker-controller
 ```
 ```sh
 sh ~/star-tracker-controller/tools/install_pentax.sh

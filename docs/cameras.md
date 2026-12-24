@@ -4,7 +4,7 @@
 |---|---|
 | **Works** | Canon EOS 60D |
 | **Should work, please test** | Other Canon EOS from about 2008 on |
-| **Written, never tried on a camera** | Nikon, Sony, Olympus / OM System, Panasonic, Pentax |
+| **Possible but untested:** written, never tried on a real camera | Nikon, Sony, Olympus / OM System, Panasonic, Pentax |
 | **Not supported** | Fujifilm, and bodies without Bulb over USB |
 
 Star Tracker Controller needs three things from a camera over USB: **Bulb** (open the shutter, hold it for any time, close
@@ -34,7 +34,7 @@ Run the [camera check](../README.md#cameras) to find out for sure; it reports ex
   series and R bodies without B on the dial. Put the dial on M; the rig sets the Bulb shutter speed itself. Not yet
   tested on one of these bodies.
 
-**Written, not tried** (no extra hardware; the rig picks the right driver when you plug the camera in)
+**Possible but untested** (no extra hardware; the rig picks the right driver when you plug the camera in)
 - Nikon, Sony, Olympus / OM System and Panasonic bodies that offer `bulb`. Panasonic also needs a recent libgphoto2: the
   version on the Pi may not offer it.
 - Pentax K-70, K-1, K-1 II and older K bodies, after [installing one extra program](testing-pentax.md).

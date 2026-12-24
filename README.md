@@ -19,7 +19,7 @@ rig's code but hasn't been out under the stars itself.
 |---|---|---|
 | **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
-| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, **never tried on a camera**. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
+| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** (possible but untested) | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, **never tried on a camera**. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W | [Install it](#install) and tell us |
 
 Dec over ST-4 and a Dec motor on other
@@ -112,7 +112,7 @@ remote release for Bulb, the mode dial reading, saving to the card and, with an 
   the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
   New and not yet tested on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
-- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: written, not tried.** The code is there, but nobody has run it on
+- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: possible but untested.** The code is there, but nobody has run it on
   a real camera, so expect problems and please don't rely on it for a night out. You focus by hand. Which bodies, and what's
   different: [docs/cameras.md](docs/cameras.md). Pentax needs [one extra program](docs/testing-pentax.md).
 - **Fujifilm isn't supported.** Its Bulb over USB autofocuses first, which fails on stars.
