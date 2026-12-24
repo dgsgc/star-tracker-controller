@@ -1,0 +1,26 @@
+# Versions
+
+**No numbered release yet.** Until the first one, the installer gives you the latest code.
+
+## How versions are numbered
+`major.minor.patch`, for example 0.9.1:
+
+- **patch** (0.9.0 → 0.9.1): fixes only. Safe to update before a night out.
+- **minor** (0.9.1 → 0.10.0): something new, or a setting that has moved. Try it at home first.
+- **major** (0.x → 1.0.0): 1.0.0 is the first version that has been proven, as below. After that, a new major number means your
+  build or settings need changing.
+
+**0.9.0** will be the first numbered release, once the installer has worked on a clean Pi.
+
+**1.0.0** needs all of these:
+1. The installer has worked on a clean Pi, following only the guide.
+2. This public version has been used under the stars.
+3. **Shoot the whole plan** has run from start to finish.
+
+Each release lists what changed, what was tested and on what, and what is still untested.
+
+## Not released yet
+- Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.
+- A new phone page, with **Add a network** (tried in the simulator only).
+- RA play take-up and the Wi-Fi watchdog (neither proven in use).
+- A full guide for the original Star Adventurer. Untested options moved to their own page.

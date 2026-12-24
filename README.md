@@ -6,24 +6,32 @@ Adventurer with a Dec motor. Free and open source (MIT licence).
 
 **[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
-## Which tracker do you have?
+## What's proven, and what needs testing
 
-| Your tracker | What you get | How far it's tested |
+**Proven under the stars, on the author's rig:** the original Sky-Watcher Star Adventurer (mini-USB port and an N /
+TIMELAPSE / S switch) with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. This public version shares that
+rig's code but hasn't been out under the stars itself.
+**[Build it with the full guide](docs/star-adventurer.md)**
+
+**Help us test everything else.** It's written and should work, but nobody has reported trying it:
+
+| If you have | What it should do | How to help |
 |---|---|---|
-| **Original Sky-Watcher Star Adventurer** (mini-USB port, N / TIMELAPSE / S switch) | Everything: polar alignment with RA by motor, dithering, Park and, with a small Dec motor, full Go to. **[Full guide](docs/star-adventurer.md)** | Used under the stars on the author's rig |
-| **Any other tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand. **[ST-4 parts and wiring](docs/hardware.md)** | Should work, but nobody has reported trying one yet ([Status](#status)) |
+| **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
+| **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
+| **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W | [Install it](#install) and tell us |
 
-You also need:
+Other makes of camera don't work yet: see [Cameras](#cameras). The relay board, Dec over ST-4 and a Dec motor on other
+trackers are in [Untested options](docs/untested-options.md).
 
-- **A Canon EOS camera** with B on the mode dial, or Bulb in M ([which cameras](#cameras)). Tested on the EOS 60D.
-- **A Raspberry Pi Zero 2 WH** (or a Pi 3, 4 or 5) and the parts in the guide for your tracker.
+You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 
 ## Install
 
 0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
-   [ST-4 parts and wiring](docs/hardware.md) for any other tracker.
+   [ST-4 guide](docs/hardware.md) for any other tracker (untested).
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your **home Wi-Fi** and SSH. The Wi-Fi is set here, on the computer, so your
    phone stays on its own Wi-Fi and never has to change networks.
@@ -95,8 +103,8 @@ The home screen lists the night's steps, and its main button is always the next 
   status page at `http://<pi>.local/status`.
 
 ## Cameras
-Canon EOS bodies from about 2008 on with **B on the mode dial** (50D–90D, 7D, 5D Mark II on, 6D and mirrorless
-with B, such as the R5, R6 and R7) should work over USB. They share the controls Star Tracker Controller uses: the EOS
+**The EOS 60D is the only camera tested so far.** Other Canon EOS bodies from about 2008 on with **B on the mode dial**
+(50D–90D, 7D, 5D Mark II on, 6D and mirrorless with B, such as the R5, R6 and R7) should work over USB: please help us test. They share the controls Star Tracker Controller uses: the EOS
 remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
 
 - **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
@@ -133,13 +141,9 @@ Works: everything passed. Partly: imaging works, something else doesn't (focus, 
 USB.
 
 ## Dec dithering
-Settings → Tracker → **DEC drive**:
-
-| DEC drive | For | Dithers |
-|---|---|---|
-| None (default) | trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) | RA only |
-| ST-4 port | mounts that guide Dec too (Star Adventurer GTi) | RA and Dec; two more optocouplers. Not yet tried on a real mount |
-| Stepper motor | trackers with a manual Dec axis, with a small motor and belt on its slow-motion | RA and Dec; also runs the narrowband Filter test |
+It dithers in RA by default. With the [Dec motor](docs/star-adventurer.md#2-fit-the-dec-motor) on the original Star Adventurer it
+dithers in Dec too. Dec over ST-4 (Star Adventurer GTi) and a motor on another tracker are
+[untested options](docs/untested-options.md).
 
 ## Copying frames to your computer
 Frames stay on the camera's card. To copy a night's frames without stopping the rig, run this on your computer
@@ -155,7 +159,8 @@ The phone page also shows the latest frame.
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 seconds per frame on a
 Pi Zero 2 W. Databases cover fields of about 9–55° wide: roughly 24–85 mm lenses on APS-C, 35–135 mm on full frame.
-Longer lenses aren't supported yet.
+Longer lenses aren't supported yet. Only a 50 mm lens on APS-C has been
+used under the stars; the rest of the range has been checked with made-up star fields, where 24 mm on APS-C solved 7 in 10.
 
 ## For developers
 
@@ -173,7 +178,7 @@ venv/bin/python -m unittest discover -s tests -t .
 About 245 tests with fake hardware. They take several minutes in one go.
 
 ## Status
-First public release, built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
+In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
 has been run on the 60D.
 
 **ST-4:** RA dithering with soldered optocouplers worked on that rig's original Star Adventurer in November 2026,

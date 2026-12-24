@@ -6,7 +6,7 @@ You run it all from your phone.
 
 **Is yours the right one?** It has a mode dial, an **N / TIMELAPSE / S** switch and a **mini-USB** port. The Star
 Adventurer 2i, GTi and Mini are different and haven't been tried with this guide. For those, see
-[Hardware: the ST-4 route](hardware.md), which should work but is mostly untested.
+[Hardware: the ST-4 route](hardware.md), which needs testers.
 
 ![The Star Adventurer build: Pi, USB hub, camera, mount, driver board and Dec motor](star-adventurer.svg)
 
@@ -36,7 +36,7 @@ All on one rig, the author's own: original Star Adventurer, Canon EOS 60D and 50
 |---|---|
 | Original Star Adventurer with its Dec bracket and counterweight | the bracket with the slow-motion knob |
 | Canon EOS camera and lens | see [which cameras](../README.md#cameras); about 24–85 mm on APS-C or 35–135 mm on full frame |
-| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 also works. The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
+| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 should work too, but is untested. The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
 | 5 V supply, 2.5 A or more | it runs the Pi and the Dec motor, and the mount too if the hub has no supply of its own |
 | USB hub for the camera and the mount | simplest on a Zero: a **USB hub HAT**, a small board that fits on the Pi and gives it full-size USB ports. Any make will do if it says it's for the **Zero 2 W**; some made for the first Zero don't fit. The author's rig uses one. An ordinary hub works too, with an OTG adapter on a Zero |
 | **Data** lead, hub to mini-USB, for the mount | a charge-only lead won't work |
