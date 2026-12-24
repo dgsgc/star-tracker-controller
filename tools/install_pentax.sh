@@ -10,7 +10,7 @@ VERSION=eb0f09cb90bffaeb48fb9c38b545e067de2a0aa3
 
 echo "== Tools to build it"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git gcc make libc6-dev >/dev/null
+sudo apt-get install -y -qq git gcc make libc6-dev libcap2-bin >/dev/null
 
 echo "== Building pktriggercord (a minute or two)"
 DIR=$(mktemp -d)
@@ -22,6 +22,7 @@ make -s -C "$DIR" cli >"$DIR/build.log" 2>&1 || { tail -20 "$DIR/build.log"; ech
 
 echo "== Installing it"
 sudo install -m 0755 "$DIR/pktriggercord-cli" /usr/local/bin/
+sudo setcap cap_sys_rawio+eip /usr/local/bin/pktriggercord-cli   # without it Linux refuses the camera's own commands
 sudo install -d /usr/local/share/pktriggercord
 sudo install -m 0644 "$DIR/pentax_settings.json" /usr/local/share/pktriggercord/   # where the K-70 keeps its Bulb timer
 sudo install -m 0644 "$DIR/pentax.rules" /etc/udev/rules.d/95_pentax.rules         # lets it reach the camera without sudo

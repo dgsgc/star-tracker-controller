@@ -21,45 +21,52 @@ over USB. The Pi also tests the rig's own code.
 It installs nothing. If the camera isn't found, right-click the file and choose **Run as administrator**.
 
 ## With a Raspberry Pi
+This installs the full Star Tracker Controller, so it tests everything the rig does with the camera. No tracker needed.
+
 You need:
 - The camera, a charged battery and its USB lead.
-- Any Raspberry Pi with Raspberry Pi OS, on the internet. A Pi Zero 2 W also needs a micro-USB adapter for the camera's lead.
+- A Raspberry Pi Zero 2 W, 3, 4 or 5. A Pi Zero 2 W also needs a micro-USB adapter for the camera's lead.
+- **A spare microSD card,** 32 GB or larger, that can be wiped. Don't use a card with another project on it: this sets the Pi up as a rig.
 
-## 1. Set up the camera
+### 1. Install
+1. Put Raspberry Pi OS Lite (64-bit) on the card and install Star Tracker Controller: [steps 1 and 2 here](../README.md#install).
+2. Then add the program that talks to the camera, [pktriggercord](https://github.com/asalamon74/pktriggercord). It takes a few minutes and ends with
+   "Done":
+   ```sh
+   sh ~/star-tracker-controller/tools/install_pentax.sh
+   ```
+
+### 2. Set up the camera
 1. In the setup menu, set **USB Connection** to **MSC**.
-2. Turn the mode dial to **B**.
+2. Turn the mode dial to **B**, and put the lens cap on.
 3. Set the lens or body to **manual focus**, drive mode to **single**, and turn off **shake reduction** and **long-exposure noise
    reduction**.
+4. Plug it into the Pi and switch it on.
 
-## 2. Set up the Pi
-Type these on the Pi, one at a time:
+### 3. Run the check
 ```sh
-sudo apt install -y git python3-pil
+sudo systemctl stop star-tracker-controller
 ```
 ```sh
-git clone https://github.com/dgsgc/star-tracker-controller.git ~/star-tracker-controller
+~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py --try-bulb
 ```
 ```sh
-sh ~/star-tracker-controller/tools/install_pentax.sh
-```
-The last one builds [pktriggercord](https://github.com/asalamon74/pktriggercord), the program that talks to the camera. It takes a few
-minutes and ends with "Done".
-
-## 3. Run the check
-Plug the camera into the Pi and switch it on, then:
-```sh
-python3 ~/star-tracker-controller/tools/camera_check.py --try-bulb
+sudo systemctl start star-tracker-controller
 ```
 You should hear the shutter open and close twice: once for 10 seconds, once for 30. **If the shutter stays open, switch the camera off**,
 and say so in your report.
 
-## 4. Send the result
+If that passes, try it from your phone: open `http://<hostname>.local`, answer the three short steps (for the K-70: pixel size 3.9,
+image width 6000), and take a few 30-second frames with **Shoot without a plan**. The page should show each frame as it arrives.
+
+### 4. Send the result
 Paste everything between "paste from here" and "to here" into a
 [camera report](https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml), pass or fail. Please add:
 - how long the shutter really stayed open each time, roughly;
+- whether the phone page showed the frames, if you tried it;
 - whether the camera needed switching off and on afterwards.
 
 ## If it can't find the camera
 - Unplug it, check **USB Connection** is still MSC, switch the camera on and plug it back in.
-- On a Pi with a desktop, a window may open for the camera's card. Eject the card there, then run the check again.
+- On a Pi with a desktop, close any window that opens for the camera's card.
 - Still nothing: run `lsusb` and `pktriggercord-cli --status`, and paste what they say into the report.

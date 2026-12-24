@@ -21,6 +21,7 @@ to paste into a GitHub issue, so others know which cameras work.
 import io
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -300,6 +301,9 @@ def main():
     from rig.othercams import pentax_plugged_in
     if pentax_plugged_in():
         return pentax_check(versions)
+    if shutil.which("pktriggercord-cli"):
+        check("Pentax", "INFO", "none found. If yours is plugged in: switch it on, set its USB connection to MSC, then "
+              "unplug it and plug it in again")
     try:
         import gphoto2 as gp
         versions += f", libgphoto2 {gp.gp_library_version(gp.GP_VERSION_SHORT)[0]}, python-gphoto2 {gp.__version__}"
