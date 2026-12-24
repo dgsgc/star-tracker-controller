@@ -17,11 +17,11 @@ rig's code but hasn't been out under the stars itself.
 
 | If you have | What it should do | How to help |
 |---|---|---|
-| **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
+| **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W | [Install it](#install) and tell us |
 
-Other makes of camera don't work yet: see [Cameras](#cameras). The relay board, Dec over ST-4 and a Dec motor on other
+Other makes of camera don't work yet: see [Cameras](#cameras). Dec over ST-4 and a Dec motor on other
 trackers are in [Untested options](docs/untested-options.md).
 
 You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used) and the parts in the guide for your tracker.
@@ -183,7 +183,7 @@ has been run on the 60D.
 
 **ST-4:** RA dithering with soldered optocouplers worked on that rig's original Star Adventurer in November 2026,
 including 39 dithers in one night's run. The rig has since moved to USB and no longer uses ST-4, so the author can't test
-it further. The relay board hasn't been tested at all, and no other tracker has been tried. If you use ST-4, please
+it further. The no-solder relay board makes the same connection but hasn't been tried on a tracker yet, and no other tracker has been tried. If you use ST-4, please
 [say how it went](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
 
 The ST-4 Dec drive has been tested in simulation only, and the installer hasn't been run on a real Pi yet: reports from other mounts and cameras are very welcome (open an issue). The
