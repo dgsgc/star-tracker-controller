@@ -21,6 +21,6 @@ Each release lists what changed, what was tested and on what, and what is still 
 
 ## Not released yet
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.
-- A new phone page, with **Add a network** (tried in the simulator only).
+- A new phone page, with **Add a network** (tried on one Pi Zero 2 W).
 - RA play take-up and the Wi-Fi watchdog (neither proven in use).
 - A full guide for the original Star Adventurer. Untested options moved to their own page.

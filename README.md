@@ -95,7 +95,7 @@ The home screen lists the night's steps, and its main button is always the next 
   night's frames to your computer without stopping the rig.
 - **Flats, flat darks and darks:** set the lengths once and start each set from the phone, with dithering off.
 - **Wi-Fi at home and away:** save more networks, such as a garden or a field one, from the page (Settings → Wi-Fi and
-  clock → Add a network); passwords stay on the Pi. New, and not yet tried on a real Pi. With no known network in range
+  clock → Add a network); passwords stay on the Pi. New: tried on one Pi Zero 2 W, with a phone hotspot. With no known network in range
   the Pi makes its own; its name and password are on the same page. A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
   the Pi's Wi-Fi chip if it crashes. The watchdog is new, and hasn't yet had a real failure to deal with.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
