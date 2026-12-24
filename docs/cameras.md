@@ -1,4 +1,7 @@
-# Cameras: what can work, and why
+# Cameras: what works, and what could
+
+**Today it can only shoot with Canon EOS cameras,** and only the EOS 60D has been tested. Every other make on this page is one
+that *could* work: the camera library offers Bulb for it, but this software doesn't have the code to use it yet.
 
 Star Tracker Controller needs three things from a camera over USB: **Bulb** (open the shutter, hold it for any time, close
 it), **save to the card** and a **JPEG** it can copy to the Pi for plate solving. Focus control is a bonus.
@@ -20,20 +23,22 @@ Run the [camera check](../README.md#cameras) to find out for sure; it reports ex
 
 ## Groups
 **Supported now**
-- Canon EOS with **B on the mode dial**: 50D, 60D, 70D, 80D, 90D, 7D, 7D Mark II, 5D Mark II/III/IV, 6D,
+- Canon EOS with **B on the mode dial** (only the 60D is tested): 50D, 60D, 70D, 80D, 90D, 7D, 7D Mark II, 5D Mark II/III/IV, 6D,
   6D Mark II, 1D X series and mirrorless with B on the dial (for example R5, R6, R6 Mark II, R7).
 - Canon EOS with **Bulb as a shutter speed in M** instead of B on the dial: the Rebel / xxxD / xxxxD line (500D,
   550D, 600D, 650D, 700D, 750D, 760D, 800D, 850D, 100D, 200D, 250D, 1100D–4000D), 77D and mirrorless such as the M
   series and R bodies without B on the dial. Put the dial on M; the rig sets the Bulb shutter speed itself. Not yet
   tested on one of these bodies.
 
-**Should just work with a make-specific module** (no extra hardware)
+**Could work, but not yet: needs its own camera code** (no extra hardware)
 - Nikon bodies that offer `bulb`.
 - Sony bodies that offer `bulb`.
 - Olympus / OM System and Panasonic bodies that offer `bulb`.
-- Pentax K bodies in the list above.
 
-**Needs more**
+**Needs more than that**
+- Pentax K bodies in the list above: the library's Pentax driver copies each photo out of the camera's own memory over USB,
+  then clears it, so photos may never reach the card. The rig would have to save every RAW on the Pi. The driver also has no
+  focus control. (From reading the driver; not tried on a camera.)
 - Fujifilm: the library's Bulb starts with an autofocus step that fails without a focusable target or with manual
   lenses. It would need a change in libgphoto2, or a cable release.
 - Any body where `bulb` exists but files land only in the camera's memory, or the JPEG can't be copied.

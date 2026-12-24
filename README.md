@@ -111,8 +111,8 @@ remote release for Bulb, the mode dial reading, saving to the card and, with an 
   the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
   New and not yet tested on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
-- **Nikon, Sony, Olympus/OM, Panasonic and Pentax:** libgphoto2 offers Bulb over USB on many bodies, each in its
-  own way, so each make needs its own camera module. Fujifilm needs more. Details:
+- **Nikon, Sony, Olympus/OM and Panasonic don't work yet.** libgphoto2 offers Bulb over USB on many bodies, but Star Tracker
+  Controller doesn't have the code to use it. Pentax and Fujifilm need more work still. Details:
   [docs/cameras.md](docs/cameras.md).
 
 **Check your camera** in about two minutes, indoors with the lens cap on:
