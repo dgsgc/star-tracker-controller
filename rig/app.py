@@ -65,8 +65,9 @@ from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
 from .racheck import RaCheck
-from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_size, to_crop
-from . import hostinfo
+from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_list, star_size, to_crop, typical_star
+from . import hostinfo, memory
+from .dithercheck import DitherCheck
 from .gpio import FakeBackend
 from .plans import PlanError, PlanStore, parse_send_file
 from .pointing import PointingSession
@@ -299,6 +300,8 @@ class Rig:
         self._limit_hit = False       # tracking reached the wind-up limit: the run was stopped, park after it
         self.shooting = None          # (plan id, panel index) the current run's frames count towards
         self.seq.on_frame = self._on_frame
+        self.dither_check = DitherCheck(self.log)
+        self.seq.dither_wanted = self.dither_check.wanted
         self._ff_lock = threading.Lock()
         self._measuring = threading.Lock()
         self._last_refocus = -1e9
@@ -689,6 +692,7 @@ class Rig:
         if not self._measuring.acquire(blocking=False):
             return                      # still measuring the last frame: skip this one (memory and CPU are tight)
         first = self.seq.frames_done == 1 and self.settings.first_frame_check
+        offset = self.seq.planner.offset        # where this frame was dithered to (the next dither comes any moment)
         def go():
             try:
                 if first:
@@ -697,27 +701,32 @@ class Rig:
                         self.seq.error = problem
                         self.log(f"Run stopped after the first frame: {problem}")
                         self.seq.request_stop()
-                self._measure_frame(data, name, panel)
+                self._measure_frame(data, name, panel, offset)
             finally:
+                memory.give_back()
                 self._measuring.release()
         threading.Thread(target=go, daemon=True).start()
 
-    def _measure_frame(self, data, name, panel):
+    def _measure_frame(self, data, name, panel, offset=(0.0, 0.0)):
         try:
             if self.sim:
                 px, n = self.focus.sim_lens.fwhm_px(np.random.default_rng()), self.focus.sim_lens.stars
                 scale = 1.0
+                self.dither_check.frame(self.focus.sim_lens.points(offset), 5.0, offset)
             else:
                 from PIL import Image
                 w = Image.open(io.BytesIO(data)).size[0]
                 g = jpeg_centre_grey(data, keep=0.6)
                 del data
-                res = star_size(g)
+                stars, seen = star_list(g)
+                level = float(np.median(g[::4, ::4]))
                 del g
+                res = typical_star(stars)
+                scale = self.settings.sensor_width_px / w   # in full-resolution pixels, whatever the JPEG size
+                self.dither_check.frame(seen, level, offset, scale)
                 if res is None:
                     return
                 px, n, _ = res
-                scale = self.settings.sensor_width_px / w   # in full-resolution pixels, whatever the JPEG size
             arcsec = round(px * scale * self.focus.arcsec_per_px(), 1)
         except Exception as e:
             self.log(f"Star size: couldn't measure {name} ({e})")
@@ -1076,6 +1085,7 @@ class Rig:
             if msg:
                 self.log(msg)
             self._reset_frame_focus()
+            self.dither_check.reset()
             self.shooting = shoot
             self.seq.resume()
             self.seq.start()
@@ -1287,6 +1297,7 @@ def main():
     ap.add_argument("--sim", action="store_true", help="fake camera, optos and motor; nothing moves")
     ap.add_argument("--port", type=int, default=80)
     args = ap.parse_args()
+    memory.limit_pools()                # before any threads start
     rig = Rig(sim=args.sim)
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(rig))
     print(f"Rig page on port {args.port}{' (simulation)' if args.sim else ''}")

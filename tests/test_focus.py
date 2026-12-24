@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -232,6 +233,8 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not rig.seq.busy, 120))
 
     def test_refocuses_by_itself_when_stars_grow(self):
+        self.rig.focus._rng = np.random.default_rng(24)         # the same measurement noise every time: with
+        # fresh noise about 1 run in 16 landed 4 steps off (test_refocus_lands_close_whatever_the_noise covers it)
         self._run_with_drift(14)
         self.assertTrue(any(l.split(" ", 1)[1].startswith("Refocus: moved") for l in self.rig.log.lines),
                         list(self.rig.log.lines)[-8:])
@@ -239,6 +242,22 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.rig.frame_focus["refocused"], 1)
         self.assertEqual(self.rig.camera.cfg["imageformat"], "RAW + Large Fine JPEG")   # imaging settings back
         self.assertEqual(self.rig.camera.cfg["iso"], self.rig.settings.image_iso)
+
+    def test_refocus_lands_close_whatever_the_noise(self):
+        f = self.rig.focus
+        off = []
+        with mock.patch.object(focus.time, "sleep"):
+            for seed in range(200):
+                f._rng = np.random.default_rng(seed)
+                f._auto()
+                f.sim_lens.best = SimLens.BEST + 14
+                changed, msg = f.quick_refocus()
+                self.assertTrue(changed, (seed, msg))
+                off.append(abs(f.sim_lens.pos - f.sim_lens.best))
+                f.sim_lens.best = SimLens.BEST
+        self.assertLessEqual(np.mean(off), 1.6)
+        self.assertGreaterEqual(np.mean(np.array(off) <= 3), 0.94)
+        self.assertLessEqual(max(off), 5)                       # 5 steps off grows the stars by about 3 %
 
     def test_no_refocus_when_stars_vanish(self):
         self._run_with_drift(14, stars=20)                      # cloud: stars bigger AND most of them gone

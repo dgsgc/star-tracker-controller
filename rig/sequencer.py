@@ -132,6 +132,7 @@ class Sequencer:
         self.planner = planner or DitherPlanner()
         self.clock, self.sleep = clock, sleep
         self.on_frame = on_frame          # called with each Exposure (e.g. download + measure the JPEG)
+        self.dither_wanted = None         # asked when a dither is due; False = skip it (no stars to dither for)
         self.between_frames = None        # called before each exposure after the first (e.g. a refocus); may block
         self.on_finish = None             # called with the final state when a run ends
         self._log = log or (lambda msg: None)
@@ -231,7 +232,10 @@ class Sequencer:
                 last = self.frames_done >= self.s.num_subs
                 # ---- dither ----
                 if (not last and self.s.dither_every > 0 and self.frames_done % self.s.dither_every == 0):
-                    self._dither()
+                    if self.dither_wanted is None or self.dither_wanted():
+                        self._dither()
+                    else:
+                        self.log("Dither skipped: no stars seen")
                     if self._stop.is_set():
                         return self._finish(State.STOPPED)
                 if last:

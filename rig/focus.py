@@ -141,6 +141,11 @@ def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0, exclude
     the curve makes stars read wider than in the RAW, but the smallest reading is still the best focus, and undoing
     it lets single hot pixels pass for sharp stars."""
     stars, _ = star_list(gray, max_stars, gamma, exclude, require)
+    return typical_star(stars)
+
+
+def typical_star(stars: list):
+    """star_size's answer from star_list's stars."""
     if not stars:
         return None
     sizes = np.array([s[0] for s in stars])
@@ -199,6 +204,13 @@ class SimLens:
     def move(self, direction, size, count):
         for _ in range(count):
             self.pos = max(0, self.pos + (STEP_FINE[size] if direction == "Near" else -STEP_FINE[size]))
+
+    def points(self, offset):
+        """What the star finder would list in a run frame at this dither offset: hot pixels, which stay put, and
+        stars, which move with the dither."""
+        rng = np.random.default_rng(1)
+        hot, sky = rng.uniform(100, 1900, (50, 2)), rng.uniform(100, 1900, (30, 2))
+        return hot if self.stars < MIN_STARS else np.vstack([hot, sky + offset])
 
     def fwhm_px(self, rng):
         return math.hypot(3.4, 0.16 * (self.pos - self.best)) * (1 + rng.normal(0, 0.02))
