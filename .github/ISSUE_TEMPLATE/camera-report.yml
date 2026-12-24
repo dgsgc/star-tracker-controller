@@ -13,12 +13,13 @@ body:
         sudo systemctl start star-tracker-controller
         ```
         Cameras other than Canon EOS get a read-only check. If it says Bulb looks possible, run it again with
-        `--try-bulb` (one 2 s exposure on the card) and paste that report: it's the most useful one.
+        `--try-bulb` (three short exposures) and paste that report: it's the most useful one.
+        Pentax: follow docs/testing-pentax.md first.
   - type: input
     id: camera
     attributes:
       label: Camera model
-      placeholder: e.g. Canon EOS 600D, Nikon D7200, Sony a6400
+      placeholder: e.g. Canon EOS 600D, Nikon D7200, Sony a6400, Pentax K-70
     validations:
       required: true
   - type: input

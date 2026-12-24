@@ -114,14 +114,16 @@ class Camera:
         self._lv = False             # live view on (only while driving the focus)
 
     # ---------- connection ----------
-    def connect(self):
+    def connect(self, cam=None):
+        """cam: a camera that's already open (AutoCamera opens it to see what it is)."""
         gp = self.gp
         with self._lock:
-            cam = gp.Camera()
-            try:
-                cam.init()
-            except gp.GPhoto2Error as e:
-                raise CameraError(f"camera not found or busy: {e}") from e
+            if cam is None:
+                cam = gp.Camera()
+                try:
+                    cam.init()
+                except gp.GPhoto2Error as e:
+                    raise CameraError(f"camera not found or busy: {e}") from e
             self._cam = cam
             self._pick_release_names()
             self._set_choice("capturetarget", lambda c: "card" in c.lower())

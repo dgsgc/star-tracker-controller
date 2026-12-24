@@ -105,7 +105,7 @@ class TryBulbTests(unittest.TestCase):
 
     def test_files_in_camera_memory_are_flagged(self):
         camera_check.try_bulb(FakeGp(folder="/", with_target=False), seconds=0.2)
-        self.assertEqual(self.statuses()["files on the memory card"], "FAIL")
+        self.assertEqual(self.statuses()["files on the memory card"], "INFO")
 
     def test_refused_start(self):
         verdict = camera_check.try_bulb(FakeGp(refuse=True), seconds=0.2)

@@ -240,6 +240,8 @@ class FocusSession:
             return "The camera is in use (a run, polar alignment or pointing): stop it first"
         if self.active:
             return "Busy: wait for the current move or frame"
+        if c in ("move", "home", "auto") and not self.sim and not getattr(self.camera, "can_focus", True):
+            return "The rig can't move the focus on this make of camera: focus by hand, then press Measure"
         if c == "move":
             try:
                 size, count = int(size), max(1, min(20, int(count or 1)))

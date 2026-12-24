@@ -6,9 +6,11 @@ Before:  camera on, mode dial on B, lens switch on MF, USB lead in the Pi's data
 Run:     ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py
 After:   sudo systemctl start star-tracker-controller
 Add --survey to only read the camera's controls (no exposure), as it does for makes other than Canon.
-Add --try-bulb (makes other than Canon) to also take one 2 s exposure through libgphoto2's own Bulb control and
-check the files: this is what shows whether a camera module for that make would work. It may switch the camera to
-save to its memory card, and Nikon bodies switch themselves to M with the shutter speed on Bulb.
+Add --try-bulb (makes other than Canon) to also take real exposures: one through libgphoto2's own Bulb control, then
+one the way the rig does it. This is what shows whether that make works. It may switch the camera to save to its
+memory card, and Nikon bodies switch themselves to M with the shutter speed on Bulb.
+Pentax: needs tools/install_pentax.sh run first, and the camera's USB connection set to MSC. With --try-bulb it takes
+one 10 s and one 30 s exposure; their RAWs are saved on the Pi.
 
 Canon EOS: it takes one 2 s Bulb exposure (saved to the card; nothing is ever deleted) and, if the camera has live
 view, nudges the focus one small step each way.
@@ -82,7 +84,7 @@ def survey(gp):
 def other_make(model, maker, found):
     """Report for a camera that isn't driven like a Canon EOS: what it offers for Bulb over USB."""
     if "eosremoterelease" not in found:
-        print("  This isn't a Canon EOS with the EOS remote release, so Star Tracker Controller can't drive it yet.")
+        print("  This isn't a Canon EOS with the EOS remote release, so Star Tracker Controller uses its untested driver for other makes.")
     print("  Reading its controls (no exposure, nothing changed):")
     bulb_speeds = {k: [c for c in ch if "bulb" in str(c).lower() or str(c).lower() in ("b", "time")]
                    for k, (_, ch) in found.items() if k in ("shutterspeed", "shutterspeed2", "exposuretime")}
@@ -104,7 +106,7 @@ def other_make(model, maker, found):
             more = f" (choices: {', '.join(map(str, choices[:12]))}{', ...' if len(choices) > 12 else ''})" if choices else ""
             check(f"control '{name}'", "INFO", f"now {value}{more}")
     verdict = ("Canon EOS: run the check without --survey for the full test" if canon else
-               "looks possible: Bulb is offered over USB, so a camera module for this make could be written"
+               "looks possible: Bulb is offered over USB. Run it again with --try-bulb"
                if has_toggle else "Bulb over USB not offered")
     if not canon and has_toggle and "--try-bulb" not in sys.argv:
         print("\n  To test a real exposure, run the check again with --try-bulb (one 2 s frame on the card).")
@@ -121,8 +123,9 @@ def try_bulb(gp, seconds=2.0):
     files, opened, closed = [], None, None
 
     def drain(ms):
+        end = time.monotonic() + ms / 1000 + 0.5        # some makes send other events without end
         etype, data = cam.wait_for_event(ms)
-        while etype != gp.GP_EVENT_TIMEOUT:
+        while etype != gp.GP_EVENT_TIMEOUT and time.monotonic() < end:
             if etype == gp.GP_EVENT_FILE_ADDED:
                 files.append((data.folder, data.name))
             etype, data = cam.wait_for_event(1)
@@ -188,8 +191,8 @@ def try_bulb(gp, seconds=2.0):
         check("RAW and JPEG both saved", "PASS" if (raw and jpegs) else "FAIL",
               "" if (raw and jpegs) else "set the image quality to RAW + JPEG and try again")
         on_card = all(f.startswith("/store_") for f, _ in files)
-        check("files on the memory card", "PASS" if on_card else "FAIL",
-              ", ".join(sorted({f for f, _ in files})))
+        check("files on the memory card", "PASS" if on_card else "INFO", ", ".join(sorted({f for f, _ in files}))
+              + ("" if on_card else " (the camera's own memory: the rig saves these on the Pi)"))
         if jpegs:
             from PIL import Image
             t = time.monotonic()
@@ -199,10 +202,86 @@ def try_bulb(gp, seconds=2.0):
             check("JPEG copied to the Pi (for plate solving)", "PASS",
                   f"{w} x {h}, {len(data) // 1024} KB in {dt:.1f} s")
         ok = all(s != "FAIL" for _, s, _ in results)
-        return ("Bulb over USB works: a camera module for this make is worth writing" if ok
+        return ("Bulb over USB works" if ok
                 else "Bulb over USB partly works (see the FAIL lines)")
     finally:
         cam.exit()
+
+
+def frames_folder():
+    from pathlib import Path
+    return Path(os.environ.get("RIG_DATA", os.path.expanduser("~/star-tracker-controller-data"))) / "frames"
+
+
+def rig_exposure(cam, seconds, label="the rig's own exposure"):
+    """One exposure through the rig's driver for this make, with everything a run needs from it."""
+    t = time.monotonic()
+    exp = cam.expose(seconds)
+    took = time.monotonic() - t
+    names = ", ".join(n for _, n in exp.files) or "no files"
+    if not exp.ok:
+        check(f"{label} ({seconds:g} s)", "FAIL", f"{exp.error or 'failed'} [{names}]")
+        return False
+    check(f"{label} ({seconds:g} s)", "PASS", f"{names}; {took:.0f} s in all, so {took - seconds:.0f} s besides the "
+          "exposure")
+    raws = [f for f in exp.files if not f[1].lower().endswith((".jpg", ".jpeg"))]
+    check("RAW kept", "PASS" if raws else "INFO", ", ".join(f"{f}/{n}" for f, n in raws) or
+          "only a JPEG was reported: look on the camera's card for the RAW")
+    from PIL import Image
+    im = Image.open(io.BytesIO(cam.download(*exp.jpeg)))
+    im.load()
+    check("picture for plate solving", "PASS" if im.size[0] >= 1000 else "FAIL", f"{im.size[0]} x {im.size[1]}")
+    return True
+
+
+def pentax_check(versions):
+    """Pentax K bodies, through the rig's own driver."""
+    from rig.camera import CameraError
+    from rig.othercams import PentaxCamera, PiFrames
+    cam = PentaxCamera(PiFrames(frames_folder()))
+    try:
+        cam.connect()
+    except CameraError as e:
+        check("connect over USB", "FAIL", str(e))
+        return report("Pentax", versions)
+    model = f"Pentax {cam.model}"
+    check("connect over USB", "PASS", model)
+    d = cam.describe()
+    for v in list(d["info"].values()) + list(d["settable"].values()):
+        check(v["label"], "INFO", str(v["value"]))
+    for key in ("current aperture", "image format", "raw format", "drive mode", "shake reduction", "buffer mask"):
+        if key in cam._seen:
+            check(key, "INFO", cam._seen[key])
+    if d["info"]["autoexposuremode"]["value"] != "B":
+        check("mode dial reads B", "FAIL", f"it reads {d['info']['autoexposuremode']['value']}: turn it to B and "
+              "run the check again")
+        return report(model, versions)
+    check("mode dial reads B", "PASS")
+    if "--try-bulb" not in sys.argv:
+        print("\n  To take two real exposures, run the check again with --try-bulb.")
+        return report(model, versions, "answers over USB; exposures not tried")
+    cam.ensure("iso", "800")
+    print("  Taking a 10 s and a 30 s exposure (saved on the Pi)...", flush=True)
+    good = rig_exposure(cam, 10) and rig_exposure(cam, 30)
+    s = cam.status()
+    check("answers after the exposures", "PASS", f"ISO {cam._seen.get('current iso')}, battery {s['batterylevel']}")
+    return report(model, versions, None if good else "exposures don't work yet (see the FAIL lines)")
+
+
+def try_rig_driver(gp):
+    """After try_bulb: the same camera through the driver a run uses."""
+    from rig.othercams import AutoCamera
+    cam = AutoCamera(frames_folder(), gp=gp)
+    cam.connect()
+    try:
+        cam.ensure("imageformat", "RAW + JPEG")
+        d = cam.describe()
+        check("settings the rig can change", "INFO", ", ".join(k for k, v in d["settable"].items() if not v["readonly"]))
+        for w in d["warnings"][:-1]:
+            check("camera set up for the rig", "INFO", w)
+        return rig_exposure(cam, 2) and rig_exposure(cam, 10)
+    finally:
+        cam.close()
 
 
 def main():
@@ -218,6 +297,9 @@ def main():
         pass
 
     print("Camera check\n")
+    from rig.othercams import pentax_plugged_in
+    if pentax_plugged_in():
+        return pentax_check(versions)
     try:
         import gphoto2 as gp
         versions += f", libgphoto2 {gp.gp_library_version(gp.GP_VERSION_SHORT)[0]}, python-gphoto2 {gp.__version__}"
@@ -244,6 +326,8 @@ def main():
             elif "bulb" in found:
                 try:
                     verdict = try_bulb(gp)
+                    if try_rig_driver(gp):
+                        verdict = "works with the rig's driver for other makes"
                 except Exception as e:
                     check("Bulb exposure over USB", "FAIL", str(e))
                     verdict = "Bulb test failed with an error"

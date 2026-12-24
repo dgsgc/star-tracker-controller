@@ -23,4 +23,6 @@ Each release lists what changed, what was tested and on what, and what is still 
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.
 - A new phone page, with **Add a network** (tried on one Pi Zero 2 W).
 - RA play take-up and the Wi-Fi watchdog (neither proven in use).
+- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax cameras: written, never tried on a real one.** Focus is by hand. Tested against
+  pretend cameras only: [which bodies, and how to help](docs/cameras.md).
 - A full guide for the original Star Adventurer. Untested options moved to their own page.

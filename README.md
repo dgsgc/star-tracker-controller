@@ -19,9 +19,10 @@ rig's code but hasn't been out under the stars itself.
 |---|---|---|
 | **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
+| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, **never tried on a camera**. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W | [Install it](#install) and tell us |
 
-Other makes of camera don't work yet: see [Cameras](#cameras). Dec over ST-4 and a Dec motor on other
+Dec over ST-4 and a Dec motor on other
 trackers are in [Untested options](docs/untested-options.md).
 
 You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used) and the parts in the guide for your tracker.
@@ -86,7 +87,7 @@ The home screen lists the night's steps, and its main button is always the next 
   polar-alignment turn. It adds Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
   go (which also needs the Dec stepper). See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
-- **Focus** (Canon with a focus-by-wire STM lens): autofocus on stars, manual moves and a star-size watch during
+- **Focus** (Canon EOS with a focus-by-wire STM lens; other makes by hand): autofocus on stars, manual moves and a star-size watch during
   runs that warns or refocuses when the stars grow. Autofocus ignores hot pixels and noise, and says when its
   frames are too short to show real stars.
 - **First-frame check:** the first frame of a run is plate solved and its star size compared with the last
@@ -111,9 +112,10 @@ remote release for Bulb, the mode dial reading, saving to the card and, with an 
   the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
   New and not yet tested on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
-- **Nikon, Sony, Olympus/OM and Panasonic don't work yet.** libgphoto2 offers Bulb over USB on many bodies, but Star Tracker
-  Controller doesn't have the code to use it. Pentax and Fujifilm need more work still. Details:
-  [docs/cameras.md](docs/cameras.md).
+- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: written, not tried.** The code is there, but nobody has run it on
+  a real camera, so expect problems and please don't rely on it for a night out. You focus by hand. Which bodies, and what's
+  different: [docs/cameras.md](docs/cameras.md). Pentax needs [one extra program](docs/testing-pentax.md).
+- **Fujifilm isn't supported.** Its Bulb over USB autofocuses first, which fails on stars.
 
 **Check your camera** in about two minutes, indoors with the lens cap on:
 ```sh
@@ -124,11 +126,11 @@ sudo systemctl start star-tracker-controller
 On a Canon EOS it takes one 2-second exposure, reads the settings, nudges the focus and prints PASS or FAIL for
 each. Other makes get a
 read-only check that shows whether the body offers Bulb over USB; if it does, run it again with **`--try-bulb`**
-to take one real 2-second exposure through the camera library and check the files:
+to take three short real exposures, the last two exactly as a run would, and check the files:
 ```sh
 ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py --try-bulb
 ```
-A camera module for a make gets written once a `--try-bulb` report shows it works. Please post the report with the
+Please post the report with the
 [Camera report](https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml) form, whether it
 passes or not.
 
@@ -146,7 +148,7 @@ dithers in Dec too. Dec over ST-4 (Star Adventurer GTi) and a motor on another t
 [untested options](docs/untested-options.md).
 
 ## Copying frames to your computer
-Frames stay on the camera's card. To copy a night's frames without stopping the rig, run this on your computer
+Frames stay on the camera's card (Pentax, and some Sony settings: [on the Pi](docs/cameras.md#photos-kept-on-the-pi)). To copy a night's frames without stopping the rig, run this on your computer
 (Python 3, nothing to install), on the same network as the rig:
 ```
 python3 tools/fetch_frames.py "M42 2026-11-29" --host tracker.local --from IMG_0800 --to IMG_0920

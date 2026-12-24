@@ -94,6 +94,7 @@ PLAN_ADD_HEADERS = {"Content-Security-Policy": _csp_for(PLAN_ADD), "X-Frame-Opti
 from .plans import DATA_DIR
 SETTINGS_PATH = Path(os.environ.get("RIG_SETTINGS", DATA_DIR / "settings.json"))
 FOCUS_LOG_PATH = Path(os.environ.get("RIG_FOCUS_LOG", DATA_DIR / "star_sizes.csv"))
+PI_FRAMES_PATH = Path(os.environ.get("RIG_PI_FRAMES", DATA_DIR / "frames"))   # RAWs from cameras that don't use their card
 FILTER_TEST_PATH = Path(os.environ.get("RIG_FILTER_TEST_LOG", DATA_DIR / "filter_test.csv"))
 
 
@@ -236,15 +237,16 @@ class Rig:
             self.backend = FakeBackend()
             self.camera = SimCamera()
         else:
-            from .camera import Camera
             from .gpio import LgpioBackend
+            from .othercams import AutoCamera
             self.backend = LgpioBackend()
-            self.camera = Camera()
+            self.camera = AutoCamera(PI_FRAMES_PATH)
             try:
                 self.camera.connect()
-                self.log("Camera connected")
-            except Exception:
+                self.log(f"Camera connected: {self.camera.name}")
+            except Exception as e:
                 self.log("Camera not found yet: switch it on (mode dial on B, or M if it has no B); it connects by itself")
+                self._note_camera_problem(e)
         self.settings = load_settings()
         if self.settings.st4_outputs not in OUTPUTS:
             self.settings.st4_outputs = "optos"
@@ -332,6 +334,14 @@ class Rig:
         return {**({"connection": "simulation", "hotspot": False, "address": None} if self.sim
                    else hostinfo.network()), "field_wifi": hostinfo.hotspot_conf()}
 
+    _camera_problem = ""
+
+    def _note_camera_problem(self, e):
+        """Say once why a camera that is plugged in can't be used (not when there's simply none there)."""
+        if isinstance(e, CameraError) and "not found" not in str(e) and str(e) != self._camera_problem:
+            self._camera_problem = str(e)
+            self.log(f"Camera: {e}")
+
     def _camera_status_loop(self):
         """Refresh the camera status between exposures, and (re)connect if the camera appears later
         or was unplugged: the Pi may boot before the camera is switched on."""
@@ -342,17 +352,20 @@ class Rig:
                 try:
                     if not self.sim and not self.camera.connected:
                         self.camera.connect()
-                        self.log("Camera connected")
+                        self._camera_problem = ""
+                        self.log(f"Camera connected: {self.camera.name}")
                     self.cam_status = self.camera.status()
                     if not self.sim and not any(self.cam_status.values()):
                         raise RuntimeError("camera not answering")
-                except Exception:
-                    if not self.sim and getattr(self.camera, "connected", False):
+                except Exception as e:
+                    if not self.sim and not self.camera.connected:
+                        self._note_camera_problem(e)
+                    if not self.sim and self.camera.connected:
                         self.log("Camera lost: check it's on and the USB cable")
                         try:
                             self.camera.close()
                         except Exception:
-                            self.camera._cam = None
+                            pass                  # it has let go of the camera all the same
                     self.cam_status = {}
             time.sleep(10)
 
@@ -736,6 +749,8 @@ class Rig:
                     ff["warned"] = True
                     if pct <= 0:
                         self.log(f"Stars are {ff['change_pct']}% larger than at the start of the run: focus may have drifted")
+                    elif not getattr(self.camera, "can_focus", True):
+                        self.log(f"Stars are {ff['change_pct']}% larger than at the start of the run: check the focus by hand")
                     elif cloudy:
                         self.log(f"Stars are {ff['change_pct']}% larger, but half the stars are gone (cloud?): not refocusing")
                     elif time.monotonic() - self._last_refocus < self.REFOCUS_GAP_S:
@@ -863,7 +878,7 @@ class Rig:
 
     def camera_settings(self) -> dict:
         if not self.sim and not self.camera.connected:
-            return {"connected": False}
+            return {"connected": False, **({"error": self._camera_problem} if self._camera_problem else {})}
         try:
             return {"connected": True, **self.camera.describe(),
                     "iso_prefs": {k: getattr(self.settings, k) for k in self.PREFS}}
