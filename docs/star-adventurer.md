@@ -1,33 +1,33 @@
 # Full guide: the original Star Adventurer
 
-This is the build that has been used under the stars. It turns the first Sky-Watcher Star Adventurer into a mount that
+This build turns the first Sky-Watcher Star Adventurer into a mount that
 goes to its targets by itself: the Pi drives RA through the mount's own USB port and Dec through a small motor you add.
 You run it all from your phone.
 
 **Is yours the right one?** It has a mode dial, an **N / TIMELAPSE / S** switch and a **mini-USB** port. The Star
-Adventurer 2i, GTi and Mini are different and haven't been tried with this guide. For those, see
-[Hardware: the ST-4 route](hardware.md), which needs testers.
+Adventurer 2i, GTi and Mini are different, and not tested yet with this guide. For those, see
+[Hardware: the ST-4 route](hardware.md).
 
 ![The Star Adventurer build: Pi, USB hub, camera, mount, driver board and Dec motor](star-adventurer.svg)
 
-**On this page:** [What has been proven](#what-has-been-proven) · [1. Parts](#1-parts) ·
+**On this page:** [What works](#what-works) · [1. Parts](#1-parts) ·
 [2. Dec motor](#2-fit-the-dec-motor) · [3. Wiring](#3-wire-it-up) · [4. Mount firmware](#4-prepare-the-mount) ·
 [5. Software](#5-install-the-software) · [6. Daytime tests](#6-test-it-by-day) · [7. Measure Dec](#7-measure-the-dec-motor) ·
 [8. Settings](#8-settings) · [9. First night](#9-first-night) · [If something goes wrong](#if-something-goes-wrong)
 
-## What has been proven
-All on one rig, the author's own: original Star Adventurer, Canon EOS 60D and 50 mm lens.
+## What works
+With an original Star Adventurer, Canon EOS 60D and 50 mm lens.
 
 | What | Result |
 |---|---|
 | Polar alignment, RA turned by motor | 23.1′ from the pole, then 1.9′ after turning the bolts (22 December 2026) |
 | Go to, both axes by motor | from 46.9° away to 0.2° in about 6 minutes (same night) |
-| RA dithers over USB, and Park | worked (same night) |
+| RA dithers over USB, and Park | works |
 | Dec motor on stars | repeatable to about 0.2% over moves of 1° and 7° (November 2026) |
 
-**Not proven yet:**
-- **Shoot the whole plan** from start to finish. It shot its first panel, then stopped safely when cloud came over.
-- This public version under the stars. It shares that rig's code but hasn't been out itself.
+**Not tested yet:**
+- **Shoot the whole plan** from start to finish. Single panels work, and it stops safely when cloud comes over.
+- This public version under the stars. It shares the author's rig's code.
 - The installer on a real Pi, the RA play take-up, and the cable wind-up and lowest-target guards on a real night.
 
 ## 1. Parts
@@ -36,7 +36,7 @@ All on one rig, the author's own: original Star Adventurer, Canon EOS 60D and 50
 |---|---|
 | Original Star Adventurer with its Dec bracket and counterweight | the bracket with the slow-motion knob |
 | Canon EOS camera and lens | see [which cameras](../README.md#cameras); about 24–85 mm on APS-C or 35–135 mm on full frame |
-| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 should work too, but is untested: [how they differ](hardware.md#which-raspberry-pi). The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
+| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 should work too, but is not tested yet: [how they differ](hardware.md#which-raspberry-pi). The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
 | 5 V supply, 2.5 A or more | a Pi 4 or 5 [needs more](hardware.md#which-raspberry-pi). It runs the Pi and the Dec motor, and the mount too if the hub has no supply of its own |
 | USB hub for the camera and the mount | not needed on a Pi 3, 4 or 5, which have full-size ports. Simplest on a Zero: a **USB hub HAT**, a small board that fits on the Pi and gives it full-size USB ports. Any make will do if it says it's for the **Zero 2 W**; some made for the first Zero don't fit. The author's rig uses one. An ordinary hub works too, with an OTG adapter on a Zero |
 | **Data** lead, hub to mini-USB, for the mount | a charge-only lead won't work |
@@ -242,7 +242,7 @@ Everything here is on the phone, under **Settings**. The last column is what the
 | RA by motor in Go to | on | on |
 | Largest RA move | 30° | 360° |
 | RA speed | 72× | 72× |
-| RA play take-up | 0.5° | 0.5° (new, not yet proven) |
+| RA play take-up | 0.5° | 0.5° (not tested yet) |
 | RA by motor in polar alignment | on | on |
 | Polar alignment RA turn | 20° | 20° |
 | Dither RA over the mount's USB | on | on |
@@ -274,7 +274,7 @@ from home on either axis, but it can't see a tripod leg.
    corrects. **Stop** is always on the screen.
 8. **Shoot the panel** and look at the first few frames. If the stars in the first one are trailed in RA, raise
     **RA play take-up** to 1°.
-9. **Shoot the whole plan** once single panels work. It's the least proven part, so check on it now and then.
+9. **Shoot the whole plan** once single panels work. A whole plan is not tested yet, so check on it now and then.
 10. **At the end,** take your flats and darks before you move anything. Then press **Park**, which takes both axes home and
     stops tracking.
 

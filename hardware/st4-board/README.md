@@ -1,4 +1,4 @@
-# ST-4 board (v0.1, untested)
+# ST-4 board (v0.1, not tested yet)
 
 A small board that sits on the Raspberry Pi's 40-pin header and gives a ready-made ST-4 socket: plug a normal 6-wire
 ST-4 lead from the tracker straight in. No soldering of wires, and no plug-orientation trap.
@@ -13,7 +13,7 @@ ST-4 lead from the tracker straight in. No soldering of wires, and no plug-orien
   **straight-through** 6-wire ST-4 lead (the kind supplied with guide cameras).
 - Optional 6-pin header for the DEC stepper's ULN2003 board: IN1–IN4 (Pi pins 16, 18, 22, 32), 5 V and ground.
 
-**Status: designed, not yet built or tested.** KiCad's design-rule check passes (0 errors, 0 unconnected), and every
+**Not tested yet: designed, but never built.** KiCad's design-rule check passes (0 errors, 0 unconnected), and every
 connection was checked against the wiring diagram by script. Order a few prototypes and test one with a meter
 (Settings › Test ST-4 outputs) before ordering more.
 

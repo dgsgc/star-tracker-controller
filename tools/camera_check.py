@@ -85,7 +85,7 @@ def survey(gp):
 def other_make(model, maker, found):
     """Report for a camera that isn't driven like a Canon EOS: what it offers for Bulb over USB."""
     if "eosremoterelease" not in found:
-        print("  This isn't a Canon EOS with the EOS remote release, so Star Tracker Controller uses its untested driver for other makes.")
+        print("  This isn't a Canon EOS with the EOS remote release, so Star Tracker Controller uses its driver for other makes, which is not tested yet.")
     print("  Reading its controls (no exposure, nothing changed):")
     bulb_speeds = {k: [c for c in ch if "bulb" in str(c).lower() or str(c).lower() in ("b", "time")]
                    for k, (_, ch) in found.items() if k in ("shutterspeed", "shutterspeed2", "exposuretime")}

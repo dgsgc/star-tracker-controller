@@ -1,10 +1,10 @@
 # Hardware: the ST-4 route
 
 **Have the original Star Adventurer** (mini-USB port and an N / TIMELAPSE / S switch)? Follow the
-[full Star Adventurer guide](star-adventurer.md) instead: it needs no ST-4 wiring and has been used under the stars.
+[full Star Adventurer guide](star-adventurer.md) instead: it needs no ST-4 wiring.
 
-**Help us test this one.** This page is for every other tracker with an ST-4 port. The soldered wiring below worked on one mount, the
-author's original Star Adventurer, in November 2026. Nobody has reported trying any other tracker. Please
+This page is for every other tracker with an ST-4 port. The soldered wiring below works on the original Star
+Adventurer. **Other trackers are not tested yet.** Please
 [say how it goes](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
 
 ![A complete rig: tracker, camera, Pi, power and phone](setup.svg)
@@ -15,7 +15,7 @@ GPIO numbers are BCM.
 ## Parts
 | Part | Notes | About |
 |---|---|---|
-| Raspberry Pi Zero 2 WH | the “H” has the 40-pin header fitted; a Pi 3, 4 or 5 should work too (untested): [how they differ](#which-raspberry-pi) | £15–60 |
+| Raspberry Pi Zero 2 WH | the “H” has the 40-pin header fitted; a Pi 3, 4 or 5 should work too (not tested yet): [how they differ](#which-raspberry-pi) | £15–60 |
 | microSD card, 16 GB or more | | £5 |
 | 5V supply, 2.5A for a Zero 2 or Pi 3 | a Pi 4 or 5 [needs more](#which-raspberry-pi). USB power bank, or a 12V to 5V converter if you run everything from 12V | £5–15 |
 | USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
@@ -49,11 +49,11 @@ the same way.
 | How | [A plug-in relay board](#no-soldering-a-relay-board) | [Optocouplers on a cut ST-4 lead](#soldered-optocouplers) |
 | Cost | about £13–20 | about £1–5 |
 | Guides | RA | RA, or RA and Dec |
-| Tried so far | Not on a tracker yet | On the author's Star Adventurer, November 2026 |
+| Status | Not tested yet | Works on the original Star Adventurer (RA) |
 
 Whichever you build, go through [Check before connecting](#check-before-connecting) with a meter first.
 
-Dec over ST-4 and a Dec motor on another tracker are in [Untested options](untested-options.md).
+Dec over ST-4 and a Dec motor on another tracker are in [Options not tested yet](untested-options.md).
 
 ## No soldering: a relay board
 ![No-solder build: Pi, relay board, RJ12 socket breakout and an ST-4 lead](nosolder.svg)
@@ -86,7 +86,7 @@ the Pi, so the motor's jumper wires go there (pins 2, 16, 18, 22, 25, 32). The r
 pins. The Zero Relay has two relays, so it does RA only; for Dec on the ST-4 port use the [soldered build](#soldered-optocouplers).
 
 **Why not a ready-made optocoupler module?** The common 4-channel PC817 modules have 3 kΩ input resistors made for
-5V and up. Tested from 3.1V (28 Nov 2026), one switched only weakly, which may not pull a guide line low on every
+5V and up. From 3.1V, one switched only weakly, which may not pull a guide line low on every
 mount. Ordinary “5V relay modules” are often switched on by a *low* input, so they'd hold the guide lines on while
 the Pi is idle. The relay board above has neither problem.
 

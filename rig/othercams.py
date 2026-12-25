@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .camera import Camera, CameraError, Exposure
 
-UNTRIED = ("This make is written but not tried on a real camera yet: please send a camera report "
+UNTRIED = ("This make is not tested yet on a real camera: please send a camera report "
            "(Star Tracker Controller on GitHub, Issues)")
 JPEG_EXT = (".jpg", ".jpeg")
 RAW_EXT = (".nef", ".nrw", ".arw", ".orf", ".ori", ".rw2", ".raf", ".pef", ".dng", ".cr2", ".cr3")
@@ -734,7 +734,7 @@ class AutoCamera:
         if pentax_plugged_in(self._usb):
             cam = PentaxCamera(self.frames)
             cam.connect()
-            self.driver, self.name = cam, f"Pentax {cam.model} (not tried yet: please report)"
+            self.driver, self.name = cam, f"Pentax {cam.model} (not tested yet: please report)"
             return
         gp = self._gp
         if gp is None:
@@ -769,7 +769,7 @@ class AutoCamera:
                 raise CameraError("Fujifilm isn't supported: its Bulb over USB autofocuses first, which fails on stars")
             cam = BulbCamera(self.frames, make)
             cam.attach(handle)
-            self.driver, self.name = cam, f"{make or 'other make'} (not tried yet: please report)"
+            self.driver, self.name = cam, f"{make or 'other make'} (not tested yet: please report)"
         except BaseException:
             if self.driver is None:
                 try:

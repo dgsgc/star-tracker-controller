@@ -324,7 +324,7 @@ class BulbCameraTests(Base):
         self.assertEqual(d["settable"]["aperture"]["choices"], ["2.8", "4", "5.6"])
         self.assertEqual(d["settable"]["aperture"]["value"], "5.6")
         self.assertEqual(d["info"]["autoexposuremode"]["value"], "M")
-        self.assertIn("not tried", d["warnings"][-1])
+        self.assertIn("not tested yet", d["warnings"][-1])
         self.assertFalse(any(w.startswith("Mode dial") for w in d["warnings"]))
         cam.set_setting("aperture", "2.8")
         self.assertEqual(cam.get("aperture"), "2.8")

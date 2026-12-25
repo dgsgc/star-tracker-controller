@@ -8,27 +8,25 @@ and a mini-USB port). With its mini-USB on the Pi, the rig can turn RA itself: G
 the polar-alignment turn, Park, and a whole mosaic plan in one go. Every other tracker keeps the ST-4 route
 unchanged, and so does a Star Adventurer with this left off.
 
-> **One mount, one night so far.** These features are all **off by default**. Try them by day first, with nothing on
+> These features are all **off by default**. Use them by day first, with nothing on
 > the head that can catch, and keep a hand near the power switch. Reports are very welcome (open an issue).
 >
-> On 22 December 2026, on the personal rig this code comes from (original Star Adventurer, EOS 60D, 50 mm lens, Dec
-> stepper):
+> **What works** (figures from 22 December 2026: original Star Adventurer, EOS 60D, 50 mm lens, Dec stepper):
 > - **Polar alignment** with the 20° RA turn by motor: 23.1′ from the pole, then 1.9′ after turning the bolts live.
 > - **Go to** with RA and Dec by motor: from 46.9° away to 0.2° in about 6 minutes.
-> - **Dithers over USB** and **Park** worked.
-> - **Shoot the whole plan** shot its first panel, then stopped safely when cloud blocked the next plate solve. A whole
->   plan from start to finish isn't proven yet.
+> - **Dithers over USB** and **Park**.
+> - **Shoot the whole plan** shoots a panel and stops safely when cloud blocks a plate solve.
 >
-> **Not yet proven under the stars:** the RA play take-up, the wind-up and lowest-target guards, and this public version
-> itself, which shares that rig's code.
+> **Not tested yet under the stars:** a whole plan from start to finish, the RA play take-up, the wind-up and lowest-target
+> guards, and this public version itself, which shares the author's rig's code.
 
-The Star Adventurer 2i, GTi and other mounts haven't been tried. They may answer the same commands, but their
+The Star Adventurer 2i, GTi and other mounts are not tested yet. They may answer the same commands, but their
 firmware is different, so leave **Star Adventurer on USB** off for them.
 
 ## What you need
 
-- **A USB hub** on the Pi's data port, for the camera and the mount (a powered hub is safer; an unpowered one has
-  worked on one Pi Zero 2 W). Link the mount's
+- **A USB hub** on the Pi's data port, for the camera and the mount (a powered hub is safer; an unpowered one
+  works on a Pi Zero 2 W). Link the mount's
   mini-USB to the hub with a **data** lead. A 5 V-only power lead won't work.
 - **Sky-Watcher's Advanced firmware 3.130** on the mount, for moves in both directions. Flash it with Sky-Watcher's
   **Motor Controller Firmware Loader** (MCFirmwareLoader, Windows) from their website. Turn the dial to the star

@@ -1,7 +1,7 @@
-# Untested options
+# Options not tested yet
 
-Everything here is written and should work, but **nobody has reported trying it on a tracker**. It's kept apart from the main
-guides so that those only show what has worked. If you try one, please
+Everything here is written and should work, but is **not tested yet on a tracker**. It's kept apart from the main
+guides so that those only show what works. If you use one, please
 [say how it goes](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
 
 For the original Star Adventurer you need none of this: follow the [full guide](star-adventurer.md). For other trackers, start with
@@ -10,11 +10,11 @@ the [ST-4 guide](hardware.md), which has the parts list and the checks to make b
 ## Dec over ST-4
 For mounts that guide Dec as well, such as the Star Adventurer GTi. It needs four optocouplers: wire the DEC+ and DEC− lines in the
 [pin table](hardware.md#soldered-optocouplers) as well as RA, and set **Settings → Tracker → DEC drive** to **ST-4
-port**. It has only been run in the simulator. Trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) keep **None**.
+port**. Not tested yet on a mount. Trackers that guide only RA (Star Adventurer 2i, SkyGuider Pro) keep **None**.
 
 ## A Dec motor on another tracker
 For a tracker with a manual Dec axis: a 28BYJ-48 5V motor on a ULN2003 board, a GT2 belt and pulleys on the Dec slow-motion
-and a bracket you make to suit your mount. This has only been done on the original Star Adventurer, where it's proven:
+and a bracket you make to suit your mount. It works on the original Star Adventurer:
 [its guide](star-adventurer.md#2-fit-the-dec-motor) shows how. In **Settings → Tracker**, set **DEC drive** to **Stepper motor**.
 
 | ULN2003 | Pi pin (GPIO) |

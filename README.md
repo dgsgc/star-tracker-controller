@@ -6,33 +6,33 @@ Adventurer with a Dec motor. Free and open source (MIT licence).
 
 **[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
-## What's proven, and what needs testing
+## What works, and what's not tested yet
 
-**Proven under the stars, on the author's rig:** the original Sky-Watcher Star Adventurer (mini-USB port and an N /
-TIMELAPSE / S switch) with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. This public version shares that
-rig's code but hasn't been out under the stars itself.
+**Works now:** the original Sky-Watcher Star Adventurer (mini-USB port and an N /
+TIMELAPSE / S switch) with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
+this public version shares its code, but the installer and a night under the stars with it are not tested yet.
 **[Build it with the full guide](docs/star-adventurer.md)**
 
-**Help us test everything else.** It's written and should work, but nobody has reported trying it:
+**Not tested yet:** everything below is written and should work. If you have one, please tell us how it goes:
 
 | If you have | What it should do | How to help |
 |---|---|---|
 | **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
-| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** (possible but untested) | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, **never tried on a camera**. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
+| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, so expect problems. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W, with [more power needed](docs/hardware.md#which-raspberry-pi) | [Install it](#install) and tell us |
 
 Dec over ST-4 and a Dec motor on other
-trackers are in [Untested options](docs/untested-options.md).
+trackers are in [Options not tested yet](docs/untested-options.md).
 
-You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one that's been used; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
+You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one to get; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 
 ## Install
 
 0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
-   [ST-4 guide](docs/hardware.md) for any other tracker (untested).
+   [ST-4 guide](docs/hardware.md) for any other tracker (not tested yet).
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your **home Wi-Fi** and SSH. The Wi-Fi is set here, on the computer, so your
    phone stays on its own Wi-Fi and never has to change networks.
@@ -80,9 +80,9 @@ The home screen lists the night's steps, and its main button is always the next 
 - **Full Go to, once the Dec motor is fitted:** on the original Star Adventurer connected by USB, with a small stepper
   motor on Dec, pick a panel and press **Go to**. The rig turns both axes, plate-solves and corrects until it's on
   target. On 22 December 2026 it went from 46.9° away to 0.2° in about 6 minutes. **Shoot the whole plan** then goes
-  round every panel by itself (not yet proven from start to finish). On other trackers the Dec motor does Dec and you
+  round every panel by itself (a whole plan from start to finish is not tested yet). On other trackers the Dec motor does Dec and you
   turn RA by hand. The [full guide](docs/star-adventurer.md) shows how to build it.
-- **Original Star Adventurer over USB (optional, off by default, one night on the sky so far):** with Sky-Watcher's Advanced
+- **Original Star Adventurer over USB (optional, off by default):** with Sky-Watcher's Advanced
   firmware and the mount's mini-USB on the Pi, the rig turns RA itself, for Go to and the
   polar-alignment turn. It adds Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
   go (which also needs the Dec stepper). See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
@@ -96,23 +96,23 @@ The home screen lists the night's steps, and its main button is always the next 
   night's frames to your computer without stopping the rig.
 - **Flats, flat darks and darks:** set the lengths once and start each set from the phone, with dithering off.
 - **Wi-Fi at home and away:** save more networks, such as a garden or a field one, from the page (Settings → Wi-Fi and
-  clock → Add a network); passwords stay on the Pi. New: tried on one Pi Zero 2 W, with a phone hotspot. With no known network in range
+  clock → Add a network); passwords stay on the Pi. With no known network in range
   the Pi makes its own; its name and password are on the same page. A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
-  the Pi's Wi-Fi chip if it crashes. The watchdog is new, and hasn't yet had a real failure to deal with.
+  the Pi's Wi-Fi chip if it crashes. The watchdog is not tested yet on a real failure.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
   status page at `http://<pi>.local/status`.
 
 ## Cameras
-**The EOS 60D is the only camera tested so far.** Other Canon EOS bodies from about 2008 on with **B on the mode dial**
-(50D–90D, 7D, 5D Mark II on, 6D and mirrorless with B, such as the R5, R6 and R7) should work over USB: please help us test. They share the controls Star Tracker Controller uses: the EOS
+**The Canon EOS 60D works.** Other Canon EOS bodies from about 2008 on with **B on the mode dial**
+(50D–90D, 7D, 5D Mark II on, 6D and mirrorless with B, such as the R5, R6 and R7) should work over USB but are not tested yet. They share the controls Star Tracker Controller uses: the EOS
 remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
 
 - **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
   the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
-  New and not yet tested on such a body: camera reports especially welcome.
+  Not tested yet on such a body: camera reports especially welcome.
 - **Older EOS** (350D/400D era) don't have the same remote release.
-- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: possible but untested.** The code is there, but nobody has run it on
+- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: not tested yet.** The code is there, but it hasn't run on
   a real camera, so expect problems and please don't rely on it for a night out. You focus by hand. Which bodies, and what's
   different: [docs/cameras.md](docs/cameras.md). Pentax needs [one extra program](docs/testing-pentax.md).
 - **Fujifilm isn't supported.** Its Bulb over USB autofocuses first, which fails on stars.
@@ -134,7 +134,7 @@ Please post the report with the
 [Camera report](https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml) form, whether it
 passes or not.
 
-### Tested cameras
+### Cameras that work
 | Camera | Result | Notes |
 |---|---|---|
 | Canon EOS 60D | Works | Bulb, settings, card, JPEG to the Pi, focus with the EF 50 mm f/1.8 STM. Firmware 1.1.0 |
@@ -145,7 +145,7 @@ USB.
 ## Dec dithering
 It dithers in RA by default. With the [Dec motor](docs/star-adventurer.md#2-fit-the-dec-motor) on the original Star Adventurer it
 dithers in Dec too. Dec over ST-4 (Star Adventurer GTi) and a motor on another tracker are
-[untested options](docs/untested-options.md).
+[not tested yet](docs/untested-options.md).
 
 ## Copying frames to your computer
 Frames stay on the camera's card (Pentax, and some Sony settings: [on the Pi](docs/cameras.md#photos-kept-on-the-pi)). To copy a night's frames without stopping the rig, run this on your computer
@@ -161,8 +161,8 @@ The phone page also shows the latest frame.
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 seconds per frame on a
 Pi Zero 2 W. Databases cover fields of about 9–55° wide: roughly 24–85 mm lenses on APS-C, 35–135 mm on full frame.
-Longer lenses aren't supported yet. Only a 50 mm lens on APS-C has been
-used under the stars; the rest of the range has been checked with made-up star fields, where 24 mm on APS-C solved 7 in 10.
+Longer lenses aren't supported yet. A 50 mm lens on APS-C works;
+other lenses are not tested yet on real stars. With made-up star fields, 24 mm on APS-C solved 7 in 10.
 
 ## For developers
 
@@ -180,18 +180,16 @@ venv/bin/python -m unittest discover -s tests -t .
 About 245 tests with fake hardware. They take several minutes in one go.
 
 ## Status
-In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper). The camera check
-has been run on the 60D.
+In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper).
 
-**ST-4:** RA dithering with soldered optocouplers worked on that rig's original Star Adventurer in November 2026,
-including 39 dithers in one night's run. The rig has since moved to USB and no longer uses ST-4, so the author can't test
-it further. The no-solder relay board makes the same connection but hasn't been tried on a tracker yet, and no other tracker has been tried. If you use ST-4, please
+**Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), Dec by motor, and RA dithering over ST-4 with soldered
+optocouplers on the original Star Adventurer. The author's rig has since moved to USB, so ST-4 now depends on other people's
+reports: if you use it, please
 [say how it went](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
 
-The ST-4 Dec drive has been tested in simulation only, and the installer hasn't been run on a real Pi yet: reports from other mounts and cameras are very welcome (open an issue). The
-[Star Adventurer over USB](docs/star-adventurer-usb.md) features and Dec by motor have been used under the stars on that
-personal rig in December 2026 (USB for one night). This public version shares their code but hasn't itself been out
-under the stars. The RA play take-up and the Wi-Fi watchdog are newer and haven't been proven in use.
+**Not tested yet:** the no-solder relay board, Dec over ST-4, any other tracker, the installer on a clean Pi, this public version
+under the stars (it shares the rig's code), a whole plan from start to finish, the RA play take-up and the Wi-Fi watchdog.
+Reports from other mounts and cameras are very welcome (open an issue).
 
 ## Support
 
