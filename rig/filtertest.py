@@ -4,7 +4,7 @@ You centre a bright emission nebula; the rig then steps DEC so the nebula moves 
 the edge of the frame (set the camera so DEC runs along the frame's long side), taking a few frames at each position, then
 comes back and shoots the centre again (to see whether the sky changed meanwhile). The frames are
 measured afterwards on a computer: nebula against nearby stars at each position, after flat correction.
-Needs the DEC stepper (a DEC move of several degrees by ST-4 guide pulses would take far too long).
+Needs the DEC stepper.
 
 Safety: the DEC motor is inhibited while the shutter is open; Stop ends the exposure (shutter closed
 properly) and still returns DEC to where the test started.

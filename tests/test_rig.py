@@ -12,7 +12,6 @@ from rig.decmotor import DecMotor
 from rig.dither import DitherPlanner, Rates, arcsec_per_pixel
 from rig.gpio import FakeBackend
 from rig.sequencer import Sequencer, Settings, State
-from rig.st4 import Result, St4
 
 SCALE_50MM = arcsec_per_pixel(4.3, 50.0)   # 17.7"/px
 RA_RATE = 0.5 * 15.04                      # 7.52"/s
@@ -91,50 +90,6 @@ class DitherTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- ST-4 driver (real timers, short pulses)
-class St4Tests(unittest.TestCase):
-    def setUp(self):
-        self.b = FakeBackend()
-        self.st4 = St4(self.b, max_pulse_ms=2000)
-
-    def tearDown(self):
-        self.st4.close()
-
-    def test_starts_low(self):
-        self.assertEqual(self.b.levels, {17: 0, 27: 0})
-
-    def test_pulse_ends_on_its_own(self):
-        self.assertEqual(self.st4.pulse(True, 60), Result.OK)
-        self.assertEqual(self.b.levels[17], 1)
-        self.assertEqual(self.b.levels[27], 0)
-        self.assertTrue(self.st4.wait(1.0))
-        self.assertEqual(self.b.levels[17], 0)
-        (start, end), = self.b.high_intervals(17)
-        self.assertAlmostEqual(end - start, 0.060, delta=0.03)
-
-    def test_refusals(self):
-        self.assertEqual(self.st4.pulse(True, 0), Result.ERR_ZERO)
-        self.assertEqual(self.st4.pulse(True, 2001), Result.ERR_TOO_LONG)
-        self.assertEqual(self.st4.pulse(False, 200), Result.OK)
-        self.assertEqual(self.st4.pulse(True, 200), Result.ERR_BUSY)
-        self.assertEqual(self.b.levels[17], 0)
-
-    def test_inhibit_stops_and_refuses(self):
-        self.st4.pulse(True, 1000)
-        self.st4.set_inhibit(True)
-        self.assertEqual(self.b.levels[17], 0)
-        self.assertFalse(self.st4.pulsing)
-        self.assertEqual(self.st4.pulse(True, 100), Result.ERR_INHIBITED)
-        self.st4.set_inhibit(False)
-        self.assertEqual(self.st4.pulse(True, 50), Result.OK)
-
-    def test_close_leaves_everything_low(self):
-        self.st4.pulse(False, 1000)
-        self.st4.close()
-        self.assertEqual(self.b.levels, {17: 0, 27: 0})
-        self.assertEqual(self.st4.pulse(True, 100), Result.ERR_CLOSED)
-
-
-# ---------------------------------------------------------------- DEC motor
 class DecMotorTests(unittest.TestCase):
     def make(self, **kw):
         self.b = FakeBackend()
@@ -218,7 +173,7 @@ class FakeCamera:
         return FakeExposure(seconds, t0, self.clock(), ok=n != self.fail_on, error="no file")
 
 
-class RecordingSt4:
+class RecordingRa:
     """Records pulses on the fake clock; a pulse 'lasts' until wait() advances the clock."""
     max_pulse_ms = 30000
 
@@ -230,10 +185,10 @@ class RecordingSt4:
 
     def pulse(self, plus, ms):
         if self.inhibited:
-            return Result.ERR_INHIBITED
+            return "inhibited"
         self.pulses.append((self.clock(), plus, ms))
         self._pending = ms / 1000.0
-        return Result.OK
+        return "OK"
 
     def wait(self, timeout=None):
         self.clock.sleep(self._pending)
@@ -265,16 +220,16 @@ class SequencerTests(unittest.TestCase):
     def make(self, **settings):
         self.clock = FakeClock()
         self.cam = FakeCamera(self.clock, fail_on=settings.pop("fail_on", None))
-        self.st4 = RecordingSt4(self.clock)
+        self.ra = RecordingRa(self.clock)
         self.dec = RecordingDec(self.clock)
         s = Settings(**{"sub_s": 30, "num_subs": 4, "gap_s": 3, "settle_s": 5, "dec_drive": "stepper", "dec_arcsec_per_step": 0.5,
                         "dither_every": 1, **settings})
-        return Sequencer(self.cam, self.st4, self.dec, s, DitherPlanner(random.Random(7)),
+        return Sequencer(self.cam, self.ra, self.dec, s, DitherPlanner(random.Random(7)),
                          clock=self.clock, sleep=self.clock.sleep)
 
     def assert_nothing_moves_while_exposing(self, seq):
         guard = seq.s.close_guard_s
-        moves = [t for t, *_ in self.st4.pulses] + [t for t, _ in self.dec.moves]
+        moves = [t for t, *_ in self.ra.pulses] + [t for t, _ in self.dec.moves]
         for t in moves:
             for opened, closed in self.cam.exposures:
                 self.assertFalse(opened - 1e-9 <= t < closed + guard - 1e-9,
@@ -285,9 +240,9 @@ class SequencerTests(unittest.TestCase):
         self.assertEqual(seq.run(), State.DONE)
         self.assertEqual(len(self.cam.exposures), 4)
         self.assertEqual(seq.dithers, 3)                       # none after the last frame
-        self.assertEqual(len(self.st4.pulses) + 0, sum(1 for t, p, ms in self.st4.pulses))
+        self.assertEqual(len(self.ra.pulses) + 0, sum(1 for t, p, ms in self.ra.pulses))
         self.assert_nothing_moves_while_exposing(seq)
-        self.assertFalse(self.st4.inhibited)
+        self.assertFalse(self.ra.inhibited)
         self.assertFalse(self.dec.inhibited)
 
     def test_gap_counted_from_shutter_close(self):
@@ -305,7 +260,7 @@ class SequencerTests(unittest.TestCase):
         seq = self.make(fail_on=2)
         self.assertEqual(seq.run(), State.ERROR)
         self.assertEqual(seq.frames_done, 1)
-        self.assertFalse(self.st4.inhibited)
+        self.assertFalse(self.ra.inhibited)
         self.assertIn("no file", seq.error)
 
     def test_stop_during_exposure(self):
@@ -319,7 +274,7 @@ class SequencerTests(unittest.TestCase):
         self.assertEqual(seq.run(), State.STOPPED)
         (opened, closed), = self.cam.exposures
         self.assertLess(closed - opened, 1.0)                   # shutter closed early
-        self.assertEqual(self.st4.pulses, [])
+        self.assertEqual(self.ra.pulses, [])
 
     def test_pause_waits_between_frames(self):
         seq = self.make(num_subs=3)

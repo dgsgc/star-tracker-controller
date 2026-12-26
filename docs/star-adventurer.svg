@@ -2,7 +2,7 @@
 <title>Star Tracker Controller: the original Star Adventurer over USB with a Dec motor</title>
 <rect width="100%" height="100%" fill="#0f1216"/>
 <text x="40" y="46" font-size="24" fill="#e6e9ee" font-weight="700" text-anchor="start">Original Star Adventurer: RA over USB, Dec by motor</text>
-<text x="40" y="72" font-size="14" fill="#a9b2bf" font-weight="400" text-anchor="start">The build used under the stars. With a Pi Zero 2 WH, every lead pushes on. No ST-4 lead.</text>
+<text x="40" y="72" font-size="14" fill="#a9b2bf" font-weight="400" text-anchor="start">The build used under the stars. With a Pi Zero 2 WH, every lead pushes on.</text>
 <rect x="40" y="110" width="280" height="150" rx="12" fill="#171b21" stroke="#2a3038" stroke-width="1.5"/>
 <text x="56" y="138" font-size="16" fill="#e6e9ee" font-weight="700" text-anchor="start">Star Adventurer (first model)</text>
 <text x="56" y="162" font-size="12" fill="#a9b2bf" font-weight="400" text-anchor="start">mini-USB port</text>

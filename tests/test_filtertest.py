@@ -132,7 +132,7 @@ class FilterTestTests(unittest.TestCase):
         self.make()
         self.assertIn("calibrated", FilterTest(self.cam, self.dec, Settings(dec_drive="stepper"), print, True)
                       .command("start", {}))
-        for drive in ("none", "st4"):
+        for drive in ("none",):
             self.assertIn("stepper", FilterTest(self.cam, self.dec, Settings(dec_drive=drive, dec_arcsec_per_step=1),
                                                 print, True).command("start", {}))
         self.assertIn("start at 0", self.ft.command("start", {"offsets": [4, 8]}))

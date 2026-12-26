@@ -313,9 +313,10 @@ class MountLinkTest(unittest.TestCase):
         from rig.swmount import MountLink
         link = MountLink(sim=False, log=lambda m: None)
         link.PORTS = ("/nonexistent/ttyUSB*",)
+        self.assertFalse(link.look())
         link.stop_tracking()
         self.wait_idle(link)
-        self.assertIn("no mount on USB", link.text)
+        self.assertIn("no tracker found on USB", link.text)
 
     def test_run_end_stops_tracking_only_when_asked(self):
         import tempfile
@@ -323,8 +324,7 @@ class MountLinkTest(unittest.TestCase):
         from rig import app as rigapp
         from rig.sequencer import State
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rigapp, "SETTINGS_PATH", __import__("pathlib").Path(d) / "s.json"):
-            (__import__("pathlib").Path(d) / "s.json").write_text('{"mount_usb": true}')
-            rig = rigapp.Rig(sim=True)
+            rig = rigapp.Rig(sim=True, tracker=True)
             rig.mount.track(1.0)
             self.wait_idle(rig.mount)
             rig._run_finished(State.DONE)                  # option off: keeps tracking
@@ -398,89 +398,53 @@ class UsbDitherTest(unittest.TestCase):
 
 
 class RaGuideTest(unittest.TestCase):
-    """The choice between USB and ST-4 for dithers."""
+    """RA dithers: over USB, never with the shutter open, and never without a tracker."""
 
-    class FakeSt4:
-        max_pulse_ms, inhibited, pulsing = 30000, False, False
-
-        def __init__(self):
-            self.pulses = []
-
-        def pulse(self, ra_plus, ms):
-            self.pulses.append((ra_plus, ms))
-            return "OK"
-
-        def wait(self, timeout=None):
-            return True
-
-        def stop(self):
-            pass
-
-        def set_inhibit(self, on):
-            self.inhibited = on
-
-    def guide(self, use_usb, present=True):
+    def guide(self, plugged=True):
         from rig.sequencer import Settings
         from rig.swmount import MountLink, RaGuide
-        st4 = self.FakeSt4()
-        link = MountLink(sim=present, log=lambda m: None)
-        if not present:
-            link.PORTS = ("/nonexistent/ttyUSB*",)
+        link = MountLink(sim=True, log=lambda m: None)
+        link.sim_plugged = plugged
         s = Settings()
-        lines = []
-        return RaGuide(st4, link, use_usb=lambda: use_usb, settings=lambda: s, log=lines.append), st4, link, lines
+        return RaGuide(link, settings=lambda: s, log=lambda m: None), link
 
-    def test_st4_when_off(self):
-        g, st4, _, _ = self.guide(False)
-        g.pulse(True, 500)
-        self.assertEqual(st4.pulses, [(True, 500)])
-
-    def test_st4_when_no_mount(self):
-        g, st4, _, lines = self.guide(True, present=False)
-        g.pulse(False, 500)
-        self.assertEqual(st4.pulses, [(False, 500)])
-        self.assertTrue(any("using ST-4" in l for l in lines))
-
-    def test_usb_when_on(self):
-        g, st4, link, _ = self.guide(True)
-        link.mount = None
+    def test_moves_the_tracker(self):
+        g, _ = self.guide()
         self.assertEqual(g.pulse(True, 300), "OK")          # 300 ms at 0.5× sidereal = 2.26"
+        self.assertNotEqual(g.pulse(True, 300), "OK")       # one at a time
         self.assertTrue(g.wait(20))
-        self.assertEqual(st4.pulses, [])
         self.assertEqual(g.last_error, "")
         self.assertAlmostEqual(g.last_usb_arcsec, 0.3 * 0.5 * SIDEREAL_ARCSEC_S, delta=0.6)
 
+    def test_refused_without_a_tracker(self):
+        g, link = self.guide(plugged=False)
+        self.assertIn("no tracker", g.pulse(False, 500))
+        self.assertIsNone(link.mount)
+
     def test_refused_while_inhibited(self):
-        g, st4, _, _ = self.guide(True)
+        g, _ = self.guide()
         g.set_inhibit(True)
         self.assertNotEqual(g.pulse(True, 300), "OK")
+        g.set_inhibit(False)
+        self.assertEqual(g.pulse(True, 100), "OK")
+        self.assertTrue(g.wait(20))
 
 
-class OptInTest(unittest.TestCase):
-    """Other trackers: with Star Adventurer on USB off (the default) the rig never talks to a USB-serial port."""
+class NoTrackerTest(unittest.TestCase):
+    """Nothing on USB: the camera only, and nothing is ever sent to a tracker."""
 
-    def test_off_means_no_mount(self):
+    def test_no_tracker_means_no_moves(self):
         from rig.swmount import MountLink
-        link = MountLink(sim=True, log=lambda m: None, enabled=lambda: False)
+        link = MountLink(sim=True, log=lambda m: None)
+        link.sim_plugged = False
         self.assertFalse(link.present())
+        self.assertFalse(link.tracker()["found"])
         self.assertEqual(link.ensure_tracking(), (None, None))
         self.assertIsNone(link.ensure_stopped())
         self.assertIsNone(link.position_deg())
         with self.assertRaises(MountError):
             link.move_ra(1.0)
         self.assertIsNone(link.mount)
-
-    def test_off_by_default_in_the_rig(self):
-        import tempfile
-        from pathlib import Path
-        from unittest import mock
-        from rig import app as rigapp
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(rigapp, "SETTINGS_PATH", Path(d) / "s.json"):
-            rig = rigapp.Rig(sim=True)
-            self.assertFalse(rig.settings.mount_usb)
-            self.assertFalse(rig.mount.present())
-            self.assertFalse(rig.pointing.auto_ra)
-            self.assertIn("Star Adventurer on USB", rig.command("mount_stop"))
 
     def test_standard_firmware_refuses_moves(self):
         from rig.swmount import MountLink

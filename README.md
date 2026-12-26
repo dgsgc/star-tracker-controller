@@ -1,38 +1,43 @@
 # Star Tracker Controller
 
-**Run a star tracker from your phone, with no laptop at the mount.** A Raspberry Pi takes the pictures, dithers
-between them, plate-solves for polar alignment and points you at each panel of a mosaic, or goes there itself on an original Star
-Adventurer with a Dec motor. Free and open source (MIT licence).
+**Run a night with a star tracker from your phone, with no laptop at the mount.** A Raspberry Pi takes the pictures, helps you focus,
+plate-solves for polar alignment and helps you find each target. On an original Star Adventurer it also dithers and, with a Dec motor,
+goes to its targets by itself. Free and open source (MIT licence).
 
 **[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
 ## What works, and what's not tested yet
 
-**Works now:** the original Sky-Watcher Star Adventurer (mini-USB port and an N /
-TIMELAPSE / S switch) with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
+There are two ways to use it. The rig finds out which by itself:
+
+| | Your tracker | What the rig does | Guide |
+|---|---|---|---|
+| **Full control** | the original Sky-Watcher Star Adventurer (mini-USB port and an N / TIMELAPSE / S switch) | Everything: pictures, focus, polar alignment, dithering, Go to and whole mosaics (Go to in Dec needs a small motor) | [Full Star Adventurer guide](docs/star-adventurer.md) |
+| **Camera only** | any other star tracker | Pictures, focus, polar alignment and finding targets. You turn the tracker by hand. One USB lead, no soldering, no dithering | [Camera only guide](docs/hardware.md) |
+
+**Works now:** full control with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
 this public version shares its code, but the installer and a night under the stars with it are not tested yet.
-**[Build it with the full guide](docs/star-adventurer.md)**
+
+**Longest lens:** about 85 mm on APS-C or 135 mm on full frame, for polar alignment and finding targets.
 
 **Not tested yet:** everything below is written and should work. If you have one, please tell us how it goes:
 
 | If you have | What it should do | How to help |
 |---|---|---|
-| **Another tracker with an ST-4 guide port,** such as the Star Adventurer 2i or GTi or the iOptron SkyGuider Pro | Dithering, polar alignment and push-to mosaics; you turn RA by hand | Follow the [ST-4 guide](docs/hardware.md) (no soldering needed), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
+| **Any other star tracker** | Camera only | Follow the [camera only guide](docs/hardware.md), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
+| **A Star Adventurer 2i or Mini, or an iOptron SkyGuider Pro** | These are next for full control | [Tell us](https://github.com/dgsgc/star-tracker-controller/issues) if you could run a short test |
 | **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
-| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs, dithering and plate solving; you focus by hand | Written from the camera libraries' source, so expect problems. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
+| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs and plate solving; you focus by hand | Written from the camera libraries' source, so expect problems. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W, with [more power needed](docs/hardware.md#which-raspberry-pi) | [Install it](#install) and tell us |
 
-Dec over ST-4 and a Dec motor on other
-trackers are in [Options not tested yet](docs/untested-options.md).
-
-You need a camera, a Raspberry Pi (the **Zero 2 WH** is the one to get; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
+You need a camera, a Raspberry Pi (the **Zero 2 W** is the one to get; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 
 ## Install
 
 0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
-   [ST-4 guide](docs/hardware.md) for any other tracker (not tested yet).
+   [camera only guide](docs/hardware.md) for any other tracker.
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
    (for example `tracker`), your user, your **home Wi-Fi** and SSH. The Wi-Fi is set here, on the computer, so your
    phone stays on its own Wi-Fi and never has to change networks.
@@ -42,7 +47,7 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
    ```
 3. On your phone, on that same Wi-Fi, open `http://<hostname>.local` (for example http://tracker.local).
 4. The page starts with **three short steps**: your latitude and longitude; the lens and camera (focal length, pixel
-   size and the full image width in pixels); and the tracker (ST-4 outputs, DEC drive and guide rate). Change them
+   size and the full image width in pixels); and your tracker, which it finds by itself. Change them
    later in **Settings**. They stay on the Pi in `~/star-tracker-controller-data`.
 5. Camera: mode dial on **B** (or **M** if it has no B), lens switch on **MF**, USB lead from the Pi's data port. Run the
    [camera check](#cameras) once.
@@ -59,8 +64,8 @@ The home screen lists the night's steps, and its main button is always the next 
 1. **Polar align:** follow the steps. A 50 mm lens and 2-second frames at ISO 1600–3200 work well.
 2. **Focus:** **Autofocus** with a Canon STM lens. With any other lens, focus on a bright star and press **Focused by
    hand**.
-3. **Open the plan** and work through its panels, or press **Shoot without a plan** and set the sub length, number of
-   subs and dither.
+3. **Open the plan** and work through its panels, or press **Shoot without a plan** and set the sub length and number of
+   subs.
 4. **Flats and darks** at the end, before the focus or the camera moves.
 
 **Stop** stays in reach while something is running. Everything occasional is under **Settings**, with a red
@@ -69,9 +74,8 @@ The home screen lists the night's steps, and its main button is always the next 
 ## What it does
 - **Imaging runs:** Bulb exposures of any length, a set number of frames, gaps for the camera to write, a start
   delay. Files stay on the camera's card; nothing is ever deleted.
-- **Dithering:** a bounded random pattern, through ST-4 guide pulses. Nothing moves while the shutter is open.
-  **Check RA with the camera** (Settings) tests both RA lines on stars, measures their speed and sets the RA
-  direction itself if the leads are swapped.
+- **Dithering** (full control): a bounded random pattern, over the tracker's USB. Nothing moves while the shutter is open.
+- **Finds the tracker by itself:** plug it in and full control appears. If it goes missing, the page says so.
 - **Polar alignment:** plate-solved, from two frames with a turn of RA between them, then live updates while you
   turn the mount's adjusters.
 - **Mosaics and push-to:** plan in the [Astro Target Planner](https://astroimagingtools.com/astro-target-planner/) and
@@ -80,12 +84,9 @@ The home screen lists the night's steps, and its main button is always the next 
 - **Full Go to, once the Dec motor is fitted:** on the original Star Adventurer connected by USB, with a small stepper
   motor on Dec, pick a panel and press **Go to**. The rig turns both axes, plate-solves and corrects until it's on
   target. On 22 December 2026 it went from 46.9° away to 0.2° in about 6 minutes. **Shoot the whole plan** then goes
-  round every panel by itself (a whole plan from start to finish is not tested yet). On other trackers the Dec motor does Dec and you
-  turn RA by hand. The [full guide](docs/star-adventurer.md) shows how to build it.
-- **Original Star Adventurer over USB (optional, off by default):** with Sky-Watcher's Advanced
-  firmware and the mount's mini-USB on the Pi, the rig turns RA itself, for Go to and the
-  polar-alignment turn. It adds Park back to home, a guard against winding up the cables, and a whole mosaic plan in one
-  go (which also needs the Dec stepper). See [Star Adventurer over USB](docs/star-adventurer-usb.md). Other trackers use ST-4 as before.
+  round every panel by itself (a whole plan from start to finish is not tested yet). The [full guide](docs/star-adventurer.md) shows how to build it.
+- **More on the original Star Adventurer:** with Sky-Watcher's Advanced firmware the rig also turns RA for polar alignment, parks
+  back at home and guards against winding up the cables. See [Star Adventurer over USB](docs/star-adventurer-usb.md).
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
 - **Focus** (Canon EOS with a focus-by-wire STM lens; other makes by hand): autofocus on stars, manual moves and a star-size watch during
   runs that warns or refocuses when the stars grow. Autofocus ignores hot pixels and noise, and says when its
@@ -142,11 +143,6 @@ passes or not.
 Works: everything passed. Partly: imaging works, something else doesn't (focus, a setting). Doesn't: no Bulb over
 USB.
 
-## Dec dithering
-It dithers in RA by default. With the [Dec motor](docs/star-adventurer.md#2-fit-the-dec-motor) on the original Star Adventurer it
-dithers in Dec too. Dec over ST-4 (Star Adventurer GTi) and a motor on another tracker are
-[not tested yet](docs/untested-options.md).
-
 ## Copying frames to your computer
 Frames stay on the camera's card (Pentax, and some Sony settings: [on the Pi](docs/cameras.md#photos-kept-on-the-pi)). To copy a night's frames without stopping the rig, run this on your computer
 (Python 3, nothing to install), on the same network as the rig:
@@ -171,24 +167,21 @@ other lenses are not tested yet on real stars. With made-up star fields, 24 mm o
 python3 -m venv venv && venv/bin/pip install numpy scipy pillow
 venv/bin/python -m rig.app --sim --port 8080
 ```
-Then open http://localhost:8080. A fake camera, mount and stars; nothing moves.
+Then open http://localhost:8080. A fake camera and stars; nothing moves. It starts as camera only: add `--tracker` for a fake tracker too.
 
 ### Tests
 ```sh
 venv/bin/python -m unittest discover -s tests -t .
 ```
-About 245 tests with fake hardware. They take several minutes in one go.
+About 300 tests with fake hardware. They take several minutes in one go.
 
 ## Status
 In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper).
 
-**Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), Dec by motor, and RA dithering over ST-4 with soldered
-optocouplers on the original Star Adventurer. The author's rig has since moved to USB, so ST-4 now depends on other people's
-reports: if you use it, please
-[say how it went](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
+**Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), with dithering, Go to, Park and Dec by motor.
 
-**Not tested yet:** the no-solder relay board, Dec over ST-4, any other tracker, the installer on a clean Pi, this public version
-under the stars (it shares the rig's code), a whole plan from start to finish, the RA play take-up and the Wi-Fi watchdog.
+**Not tested yet:** camera only with another tracker, finding the tracker by itself on a real mount, the installer on a clean Pi, this
+public version under the stars (it shares the rig's code), a whole plan from start to finish, the RA play take-up and the Wi-Fi watchdog.
 Reports from other mounts and cameras are very welcome (open an issue).
 
 ## Support

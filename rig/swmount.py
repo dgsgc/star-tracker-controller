@@ -1,7 +1,7 @@
 """Star Adventurer RA over its mini-USB serial port, in Sky-Watcher's motor-controller protocol.
 
-Optional, for a Sky-Watcher Star Adventurer on the rig's USB (Settings → Star Adventurer on USB, off by default);
-other trackers use ST-4 only and never reach this module. Used on one mount for one night on the sky (Dec 2026).
+For a Sky-Watcher Star Adventurer on the rig's USB, found by itself (MountLink.look); without one the rig runs the
+camera only. Used on one mount for one night on the sky (Dec 2026).
 What it needs (docs/star-adventurer-usb.md):
   - Stopping and starting tracking and RA dithers work on the Standard firmware with the switch on N.
   - Moves both ways (Go to, the polar-alignment turn, Park) need Sky-Watcher's Advanced firmware (3.130, flashed
@@ -133,6 +133,7 @@ class StarAdventurer:
     def __init__(self, port, allow_moves: bool = False, axis: str = "1", retries: int = 3,
                  clock=time.monotonic, sleep=time.sleep):
         self.port = port
+        self.lost = False             # the last command got no answer at all
         self.allow_moves = allow_moves
         self.axis = axis
         self.retries = retries
@@ -159,6 +160,7 @@ class StarAdventurer:
             if reply.startswith("!"):
                 raise MountError(f"{line.strip()}: mount refused (error {reply[1:] or '?'})")
             last = MountError(f"{line.strip()}: unexpected reply {reply!r}")
+        self.lost = isinstance(last, TimeoutError)     # silent, not just refusing: look() asks again
         raise MountError(str(last))
 
     # -- read-only
@@ -594,29 +596,103 @@ class FakeStarAdventurer:
 # ---------------------------------------------------------------- the rig's link to the mount
 
 class MountLink:
-    """The rig's optional serial link to the Star Adventurer. Connects when first needed, finds the port itself,
-    runs each command in the background (a change of direction can take half a minute: the first starts after a
-    reversal are dropped while the gear's play is taken up), and reports to the log. Does nothing harmful if no
-    mount is plugged in: the command just fails with a message."""
+    """The rig's serial link to the tracker, if one answers on USB. look() finds it: it asks each USB serial port
+    "what are you?" (read-only) and only uses one that answers as a Sky-Watcher motor controller. Anything else, or
+    nothing, means the rig runs the camera only. Commands run in the background (a change of direction can take half a
+    minute: the first starts after a reversal are dropped while the gear's play is taken up) and report to the log."""
 
     PORTS = ("/dev/ttyUSB*",)
+    NAMES = {0x07: "Star Adventurer", 0x0A: "Star Adventurer"}
+    TESTED_CODES = (0x07,)                 # the original Star Adventurer this was built on; the rest are not tested yet
+    ASK_AGAIN_S = (0, 5, 5, 10, 20, 30)    # a port that doesn't answer is asked again, less and less often
 
-    def __init__(self, sim: bool, log=print, enabled=lambda: True):
+    def __init__(self, sim: bool, log=print, clock=time.monotonic):
         import threading
         self.sim = sim
+        self.sim_plugged = sim        # simulation: is the pretend tracker plugged in?
         self.log = log
-        self.enabled = enabled        # callable -> bool (Settings → Star Adventurer on USB); off: no mount
+        self.clock = clock
         self._lock = threading.Lock()
         self._threading = threading
         self.mount: StarAdventurer | None = None
+        self.port = None              # the USB port the tracker answered on
+        self.found = None             # {"name", "tested", "advanced"} once it has answered
+        self._recheck = False         # a command failed: is the tracker still answering?
+        self._asked: dict = {}        # port -> (times asked, when to ask again)
         self.busy = False
         self.text = "not connected yet"
         self.home = None              # rig.home.Home: keeps the driver's count shift across rig restarts
         self.play_taken_up = False    # the last RA move ended forward, far enough to close the gears' play
 
+    # ---- finding the tracker ----
+    def _ports(self) -> list:
+        import glob
+        return sorted(p for pat in self.PORTS for p in glob.glob(pat))
+
+    def _open(self, path):
+        return SerialPort(path)
+
+    def _describe(self, m: StarAdventurer) -> dict:
+        code = m._info().mount_code
+        tested = code in self.TESTED_CODES
+        return {"name": self.NAMES.get(code, f"Sky-Watcher tracker (code {code:02X})"),
+                "tested": tested, "advanced": self.advanced(m)}
+
+    def look(self) -> bool:
+        """Has a tracker been plugged in, or gone? Called every few seconds. True if that changed."""
+        if self.sim:
+            return False
+        if not self._lock.acquire(blocking=False):
+            return False                       # a command is running: the tracker is clearly there
+        try:
+            ports = self._ports()
+            self._asked = {p: v for p, v in self._asked.items() if p in ports}
+            before = self.found
+            if before:
+                if self.port in ports and not self._recheck and not (self.mount and self.mount.lost):
+                    return False
+                self._drop()                   # its lead is out, or it stopped answering (the port can stay with the dial off)
+                self.found = self.port = None
+                self._asked = {}
+            self._recheck = False
+            for p in ports:
+                times, when = self._asked.get(p, (0, 0.0))
+                if times and self.clock() < when:
+                    continue
+                self._asked[p] = (times + 1, self.clock() + self.ASK_AGAIN_S[min(times + 1, len(self.ASK_AGAIN_S) - 1)])
+                port = None
+                try:
+                    port = self._open(p)
+                    m = StarAdventurer(port, allow_moves=False)
+                    m.read_info()
+                    self.found, self.port = self._describe(m), p
+                except Exception as e:
+                    if times == 0 and not before:
+                        self.log(f"Something is on {p}, but it didn't answer as a tracker ({e})")
+                    continue
+                finally:
+                    if port is not None:
+                        try:
+                            port.close()
+                        except Exception:
+                            pass
+                self._asked = {}
+                if self.found == before:
+                    return False               # still there: a single command had failed
+                self.log(f"Tracker found on USB: {self.found['name']}, "
+                         f"{'Advanced' if self.found['advanced'] else 'Standard'} firmware"
+                         + ("" if self.found["tested"] else ". This model is not tested yet"))
+                return True
+            if before:
+                self.text = "not connected"
+                self.log("Tracker gone from USB (unplugged or switched off): running the camera only")
+            return bool(before)
+        finally:
+            self._lock.release()
+
     def _connect(self) -> StarAdventurer:
-        if not self.enabled():
-            raise MountError("Star Adventurer on USB is off (Settings)")
+        if not self.present():
+            raise MountError("no tracker found on USB")
         if self.mount:
             return self.mount
         if self.sim:
@@ -625,11 +701,7 @@ class MountLink:
                                allow_moves=True)
             m.settle_s, m.start_check_s = 0.2, 0.3        # the simulated mount needs no settling
         else:
-            import glob
-            found = sorted(p for pat in self.PORTS for p in glob.glob(pat))
-            if not found:
-                raise MountError("no mount on USB (the Pi's USB port needs a hub for the camera and the mount)")
-            m = StarAdventurer(SerialPort(found[0]), allow_moves=True)
+            m = StarAdventurer(self._open(self.port), allow_moves=True)
         info = m.read_info()
         fresh = not m.status().initialised or m.raw_position() == 0
         m.ask("F")                    # initialise the motor controller, as INDI does
@@ -658,6 +730,7 @@ class MountLink:
             except Exception:
                 pass
         self.mount = None
+        self._recheck = True
 
     def _run(self, label: str, fn) -> str | None:
         if self.busy:
@@ -696,7 +769,7 @@ class MountLink:
         """Before a run (blocking): if a mount is on USB and isn't tracking forward at 1×, start it.
         With the Advanced firmware and the switch in the middle the mount doesn't track by itself (bench, 16 Dec
         2026); with the switch on N it does, and then this changes nothing. Returns (message for the log, error).
-        No mount on USB: (None, None), as with ST-4 only."""
+        No tracker on USB: (None, None), the rig runs the camera only."""
         if not self.present():
             return None, None
         if self.busy:
@@ -831,65 +904,54 @@ class MountLink:
                 raise MountError(str(e)) from e
 
     def present(self) -> bool:
-        """Is a mount plugged in (without opening it)? Always False with Star Adventurer on USB off in Settings,
-        so a USB-serial adapter for something else is never sent mount commands."""
-        if not self.enabled():
-            return False
-        if self.sim or self.mount:
-            return True
-        import glob
-        return any(glob.glob(p) for p in self.PORTS)
+        """Is there a tracker on USB? Doesn't open the port: look() has already heard it answer."""
+        return self.sim_plugged if self.sim else self.found is not None
+
+    def tracker(self) -> dict:
+        """For the page: what was found."""
+        if self.sim:
+            f = {"name": "Star Adventurer", "tested": True, "advanced": True} if self.sim_plugged else None
+        else:
+            f = self.found
+        return {"found": bool(f), **(f or {"name": "", "tested": False, "advanced": False})}
 
     def status(self) -> dict:
         return {"busy": self.busy, "text": self.text}
 
 
-# ---------------------------------------------------------------- dithers: USB or ST-4
+# ---------------------------------------------------------------- dithers
 
 class RaGuide:
-    """What the sequencer dithers RA with: the same calls as St4 (pulse, wait, stop, set_inhibit, pulsing).
-    With use_usb() true and a mount on USB, a pulse becomes an offset over USB (offset_by), measured on the mount's
-    own position; otherwise, or if the mount isn't there, it's an ST-4 pulse as before."""
+    """What the sequencer dithers RA with. A pulse is an offset over USB (offset_by), measured on the tracker's own
+    position. Nothing moves while the shutter is open: set_inhibit stops a move and refuses new ones."""
 
-    def __init__(self, st4, link: MountLink, use_usb, settings, log=print):
+    max_pulse_ms = 30000                        # the planner keeps each move within this time at the guide rate
+
+    def __init__(self, link: MountLink, settings, log=print):
         import threading
-        self.st4 = st4
         self.link = link
-        self.use_usb = use_usb                  # callable -> bool (the setting)
         self.settings = settings                # callable -> Settings (rates, guide rate)
         self.log = log
         self._threading = threading
-        self._usb_thread = None
+        self._thread = None
         self._abort = threading.Event()
+        self.inhibited = False
         self.last_usb_arcsec = None
         self.last_error = ""
-        self._said_fallback = False
-
-    @property
-    def max_pulse_ms(self):
-        return self.st4.max_pulse_ms
 
     @property
     def pulsing(self) -> bool:
-        return self.st4.pulsing or bool(self._usb_thread and self._usb_thread.is_alive())
-
-    @property
-    def inhibited(self) -> bool:
-        return self.st4.inhibited
+        return bool(self._thread and self._thread.is_alive())
 
     def pulse(self, ra_plus: bool, ms: int):
-        if not (self.use_usb() and self.link.present()):
-            if self.use_usb() and not self._said_fallback:
-                self.log("RA dither: no mount on USB, using ST-4")
-                self._said_fallback = True
-            return self.st4.pulse(ra_plus, ms)
-        self._said_fallback = False
-        if self.pulsing:
-            return "already pulsing"
-        if self.st4.inhibited:
+        if self.inhibited:
             return "inhibited (shutter open)"
+        if self.pulsing:
+            return "already moving"
+        if not self.link.present():
+            return "no tracker found on USB"
         s = self.settings()
-        r = s.rates(self.st4.max_pulse_ms)
+        r = s.rates(self.max_pulse_ms)
         arcsec = ms / 1000.0 * (r.ra_plus if ra_plus else r.ra_minus) * (1 if ra_plus else -1)
         self._abort.clear()
         self.last_usb_arcsec, self.last_error = None, ""
@@ -897,30 +959,23 @@ class RaGuide:
         def work():
             try:
                 self.last_usb_arcsec = self.link.dither(arcsec, s.guide_rate, abort=self._abort.is_set)
-                self.log(f"RA dither over USB: asked {arcsec:+.1f}\", made {self.last_usb_arcsec:+.1f}\"")
+                self.log(f"RA dither: asked {arcsec:+.1f}\", made {self.last_usb_arcsec:+.1f}\"")
             except Exception as e:
                 self.last_error = str(e)
-                self.log(f"RA dither over USB failed: {e}")
-        self._usb_thread = self._threading.Thread(target=work, daemon=True)
-        self._usb_thread.start()
+                self.log(f"RA dither failed: {e}")
+        self._thread = self._threading.Thread(target=work, daemon=True)
+        self._thread.start()
         return "OK"
 
     def wait(self, timeout: float | None = None) -> bool:
-        if self._usb_thread:
-            self._usb_thread.join(timeout)
-            if self._usb_thread.is_alive():
-                return False
-        return self.st4.wait(timeout)
+        if self._thread:
+            self._thread.join(timeout)
+        return not self.pulsing
 
     def stop(self):
         self._abort.set()
-        self.st4.stop()
 
     def set_inhibit(self, on: bool):
+        self.inhibited = on
         if on:
             self._abort.set()
-        self.st4.set_inhibit(on)
-
-    def close(self):
-        self.stop()
-        self.st4.close()

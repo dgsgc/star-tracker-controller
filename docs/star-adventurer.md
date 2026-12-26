@@ -5,8 +5,8 @@ goes to its targets by itself: the Pi drives RA through the mount's own USB port
 You run it all from your phone.
 
 **Is yours the right one?** It has a mode dial, an **N / TIMELAPSE / S** switch and a **mini-USB** port. The Star
-Adventurer 2i, GTi and Mini are different, and not tested yet with this guide. For those, see
-[Hardware: the ST-4 route](hardware.md).
+Adventurer 2i, GTi and Mini are different, and not tested yet with this guide. With any other tracker, use the
+[camera only guide](hardware.md).
 
 ![The Star Adventurer build: Pi, USB hub, camera, mount, driver board and Dec motor](star-adventurer.svg)
 
@@ -117,8 +117,6 @@ Keep the small power jumper on the ULN2003 board fitted. Cover the board's four 
 
 **Cables.** Leave enough slack for the camera and mount to turn, and keep the leads away from the belt.
 
-**No ST-4 lead is needed.** The Pi does everything through the mount's USB.
-
 ## 4. Prepare the mount
 
 The mount needs Sky-Watcher's own **Advanced firmware** (3.130) so that the Pi can turn RA both ways. You do this once.
@@ -142,8 +140,8 @@ track. Don't touch its switch or buttons during a run.
 
 1. Put Raspberry Pi OS Lite on the card and run the installer, as in [Install](../README.md#install). You type your home
    Wi-Fi in on the computer, so your phone doesn't have to change networks.
-2. On your phone, on that same Wi-Fi, open the address it prints and go through the three first steps. For **Your tracker**, set **DEC drive** to
-   **Stepper motor** and leave **ST-4 outputs** as it is: nothing is connected to them.
+2. On your phone, on that same Wi-Fi, open the address it prints and go through the three first steps. With the mount on and plugged in,
+   **Your tracker** says **Star Adventurer: found on USB** within half a minute.
 3. Shooting somewhere else? Add that Wi-Fi now, under **Settings → Wi-Fi and clock → Add a network**. Without one, the Pi
    makes its own network as a backup.
 
@@ -223,31 +221,24 @@ numbers are good enough to start with.
 
 Everything here is on the phone, under **Settings**. The last column is what the author's rig uses.
 
-**Tracker**
+**Tracker** (the page shows these once the mount is found)
 
 | Setting | Start with | Author's rig |
 |---|---|---|
-| DEC drive | Stepper motor | Stepper motor |
-| Dec per motor step | your figure from step 7 | 0.865″ |
-| Dec backlash | your figure from step 7 | 400 steps |
-| DEC by motor in Go to | on | on |
-| Largest Dec move | 45° | 180° |
-| Lowest Go to target | 15° | 15° |
-
-**Star Adventurer over USB**
-
-| Setting | Start with | Author's rig |
-|---|---|---|
-| Star Adventurer on USB | on | on |
 | RA by motor in Go to | on | on |
 | Largest RA move | 30° | 360° |
 | RA speed | 72× | 72× |
 | RA play take-up | 0.5° | 0.5° (not tested yet) |
 | RA by motor in polar alignment | on | on |
 | Polar alignment RA turn | 20° | 20° |
-| Dither RA over the mount's USB | on | on |
+| Dec motor | Stepper motor | Stepper motor |
+| Dec per motor step | your figure from step 7 | 0.865″ |
+| Dec backlash | your figure from step 7 | 400 steps |
+| Dec by motor in Go to | on | on |
+| Largest Dec move | 45° | 180° |
+| Lowest Go to target | 15° | 15° |
 
-**Home and park:** turn on **Park when the night's runs end** once you trust the rig's moves.
+**Home and park:** turn on **Park when done** once you trust the rig's moves.
 
 **Before you raise the two “largest move” limits,** loosen the clutches and turn both axes by hand, 180° each way from home.
 Watch the cables, the tripod legs and the lens. Raise the limits only if everything clears. The rig never goes more than 180°
@@ -282,7 +273,7 @@ from home on either axis, but it can't see a tripod leg.
 
 | What you see | What to try |
 |---|---|
-| The mount isn't found | Use a data lead, not a charge-only one. Dial on the star. Try the lead straight into the Pi to rule out the hub |
+| **Tracker not found**, or **Camera only** when the mount is plugged in | Use a data lead, not a charge-only one. Dial on the star. Try the lead straight into the Pi to rule out the hub |
 | The arrow lights blink | Normal: a program is talking to the mount |
 | RA runs the wrong way or won't reverse | Check the timer in step 6 (Advanced firmware), the switch in the middle, and Range of Rotation at 360 |
 | RA hands back to you during a Go to | The page says why. Usually the RA clutch was loose |

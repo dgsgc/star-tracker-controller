@@ -5,10 +5,10 @@ the rig behaves.
 
 For owners of the **original Sky-Watcher Star Adventurer** (the first model, with the N / TIMELAPSE / S switch
 and a mini-USB port). With its mini-USB on the Pi, the rig can turn RA itself: Go to with RA and Dec by motor,
-the polar-alignment turn, Park, and a whole mosaic plan in one go. Every other tracker keeps the ST-4 route
-unchanged, and so does a Star Adventurer with this left off.
+the polar-alignment turn, Park, and a whole mosaic plan in one go. The rig finds the mount by itself; every other tracker runs
+[camera only](hardware.md).
 
-> These features are all **off by default**. Use them by day first, with nothing on
+> **RA by motor is off until you turn it on.** Use it by day first, with nothing on
 > the head that can catch, and keep a hand near the power switch. Reports are very welcome (open an issue).
 >
 > **What works** (figures from 22 December 2026: original Star Adventurer, EOS 60D, 50 mm lens, Dec stepper):
@@ -20,8 +20,8 @@ unchanged, and so does a Star Adventurer with this left off.
 > **Not tested yet under the stars:** a whole plan from start to finish, the RA play take-up, the wind-up and lowest-target
 > guards, and this public version itself, which shares the author's rig's code.
 
-The Star Adventurer 2i, GTi and other mounts are not tested yet. They may answer the same commands, but their
-firmware is different, so leave **Star Adventurer on USB** off for them.
+The Star Adventurer 2i, GTi and Mini are not tested yet. The rig asks what's there without moving anything. If one of them answers, the
+page shows it as found and not tested yet: go carefully, by day.
 
 ## What you need
 
@@ -46,12 +46,11 @@ run the wrong way.
 
 ## Settings
 
-Settings → **Star Adventurer over USB**. Everything is off until you turn on **Star Adventurer on USB**. With that
-off, the rig never opens a USB-serial port.
+Settings → **Tracker**, once the mount is found. There's no master switch: with nothing on USB the rig runs the camera only. It asks each
+USB serial port what it is, and leaves alone anything that doesn't answer as a tracker.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Star Adventurer on USB | off | The master switch for everything below |
 | RA by motor in Go to | off | Go to turns RA over USB while the Dec stepper (if you have one) turns Dec, then solves and corrects, up to 4 rounds |
 | Largest RA move | 30° | Bigger moves are left to you. Up to 360° lets Go to go the long way round to keep within 180° of home |
 | RA speed in Go to | 72× | 72× sidereal is 18° a minute. The mount follows the rate up to 72× and tops out at about 74× whatever is asked |
@@ -59,17 +58,19 @@ off, the rig never opens a USB-serial port.
 | Lowest Go to target | 15° | With motors on, Go to refuses targets lower than this right now |
 | RA by motor in polar alignment | off | **Start** takes frame 1, turns RA, takes frame 2 and shows the error: only the bolts are left to you |
 | Polar alignment RA turn | 20° | About 70 s at 72×. Use 30° for 135 mm or longer. Negative turns backward (away from a tripod leg) |
-| Dither RA over the mount's USB | off | Dithers read the mount's own position (exact); ST-4 if the mount isn't there |
-| Park when the night's runs end | off | After a single run, or a plan's last panel, RA and Dec go back to home and tracking stops |
+| Park when done | off | After a single run, or a plan's last panel, RA and Dec go back to home and tracking stops |
 | Stop tracking when a run ends | off | Stops the mount's tracking when a run finishes all its frames |
 
 **Tracking: Track** and **Stop**, on the same screen, work any time except during a run.
 
-**For big Go tos,** raise **Largest RA move** (30° to start with) and, in Settings → Tracker, **Largest Dec move**
+**For big Go tos,** raise **Largest RA move** (30° to start with) and **Largest Dec move**
 (45°). Until you do, anything bigger is left to you to turn by hand.
 
 ## How it behaves
 
+- **Dithers** read the mount's own position before and after, so each one is measured. They start by themselves when the mount is
+  found; set how often in Settings → Dither.
+- **Unplugged or switched off:** the page says **Tracker not found**. A run under way carries on without dithers, and the log says so.
 - **Home** is where the night starts, usually counterweight down and camera at the pole (where polar alignment
   leaves the rig). The rig adds up every RA and Dec move from home and saves it, so a rig restart keeps it.
   Switching the mount off and on makes its present RA position home again. **Set home here**
@@ -80,7 +81,7 @@ off, the rig never opens a USB-serial port.
 - **Park** (Settings → Home and park) drives RA and Dec back to home together and leaves tracking off.
 - **Shoot the whole plan** (the Plan screen) goes to each unfinished panel of the plan in turn (Go to, then one
   more check if needed), shoots its frames, then goes to the next. Panels too low just now are skipped. It needs RA by
-  motor in Go to and a Dec stepper (DEC by motor in Go to).
+  motor in Go to and a Dec stepper (Dec by motor in Go to).
 - **RA play take-up:** the RA gears have a little play. After a backward move, tracking has to close it before the
   camera moves with the sky, and the first sub can trail. So a backward move in Go to goes 0.5° too far and comes forward
   again, and Go to turns RA forward by the same amount before its first frame unless the last move already did.

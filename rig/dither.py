@@ -5,7 +5,7 @@ Port of the ESP32 guider's Dither.h, extended from RA-only to RA + DEC.
 The planner tracks the current offset from "home" (where the panel or run started) in pixels,
 as (ra_px, dec_px). Each dither picks a random target inside a circle of radius max_px that is at
 least min_step_px away from the current offset, then moves by the difference:
-  - RA by one ST-4 pulse (RA+ increases ra_px, RA- decreases it), capped at max_pulse_ms
+  - RA by a timed move at the guide rate (RA+ increases ra_px, RA- decreases it), capped at max_pulse_ms
   - DEC by stepper steps (positive steps increase dec_px when dec_arcsec_per_step > 0;
     a negative value flips the sign)
 That keeps the offset bounded and the directions mixed instead of walking off.

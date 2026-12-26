@@ -1,12 +1,12 @@
 """The imaging run: expose, close guard, dither, settle, gap. Port of the ESP32 StarGuider.ino state machine.
 
 Safety rules (same as the ESP32 version):
-  - the optos and the DEC motor are inhibited from just before the shutter opens until the close guard
+  - the RA guide and the DEC motor are inhibited from just before the shutter opens until the close guard
     after the camera has reported the new files, so nothing can move during an exposure
   - no dither after the last frame
   - stop ends an open exposure early but still closes the shutter properly and waits out the guard
   - pause takes effect after the current frame
-The camera, ST-4 driver, DEC motor, clock and sleep are passed in, so tests can use fakes.
+The camera, RA guide, DEC motor, clock and sleep are passed in, so tests can use fakes.
 """
 from __future__ import annotations
 
@@ -34,13 +34,8 @@ class Settings:
     focal_mm: float = 50.0
     pixel_um: float = 4.3
     sensor_width_px: int = 5184     # the sensor's full width in pixels (with pixel_um gives the field of view)
-    guide_rate: float = 0.5         # x sidereal
-    ra_plus_cal: float = 0.0        # measured arcsec/s; 0 = use guide_rate
-    ra_minus_cal: float = 0.0
-    st4_outputs: str = "optos"      # which board switches the ST-4 lines (rig/st4.py OUTPUTS): sets the GPIO pins
-    ra_direction: str = "normal"    # "reversed" swaps RA+ and RA- (instead of swapping two wires)
-    dec_drive: str = "none"         # "none" (RA-only dithers), "st4" (DEC guide pulses on the ST-4 port), "stepper"
-    dec_plus_cal: float = 0.0       # ST-4 DEC: measured arcsec/s; 0 = use guide_rate
+    guide_rate: float = 0.5         # x sidereal: how fast a dither moves RA
+    dec_drive: str = "none"         # "none" (RA-only dithers) or "stepper" (rig/decmotor.py)
     dec_arcsec_per_step: float = 0.0  # stepper: measured; 0 = DEC dithering off
     dec_backlash_steps: int = 0       # measured slack on reversal (half-steps); every DEC move ends in one direction
     site_lat: float = 0.0           # observing site, degrees (north +); 0,0 = not set
@@ -60,8 +55,8 @@ class Settings:
     goto_dec_motor: bool = True     # Go to drives DEC with the motor (needs dec_arcsec_per_step); you turn RA
     goto_dec_max_deg: float = 45.0  # bigger DEC moves are left to you (cables, tripod legs); Go to also never
                                     # takes DEC more than 180° from home (rig.home)
-    mount_usb: bool = False         # a Sky-Watcher Star Adventurer on the rig's USB (rig/swmount.py); off: the rig
-                                    # never opens a USB-serial port, and every setting below that uses it is idle
+    tracker_seen: bool = False      # a tracker has answered on USB: if it's then missing, the page says so instead of
+                                    # quietly running camera only. Set by the rig; "Carry on without it" clears it
     goto_ra_motor: bool = False     # Go to drives RA over the mount's USB too (Advanced firmware, switch in the
                                     # middle; 16 Dec 2026); off: you turn RA
     goto_ra_max_deg: float = 30.0   # bigger RA moves are left to you (cables, tripod legs); up to 360 lets Go to
@@ -76,8 +71,6 @@ class Settings:
     pa_ra_turn_deg: float = 20.0    # how far, + forward (the way it tracks), − backward; at goto_ra_rate. 20° (~70 s)
                                     # finds the pole within ~3' (8' at worst; solver roll noise ~80", 16 Dec
                                     # 2026): fine at 50 mm; 30° for 135 mm or longer
-    ra_dither_usb: bool = False     # dither RA over the mount's USB (exact, read from the mount) instead of ST-4;
-                                    # falls back to ST-4 when no mount is on USB
     park_at_end: bool = False       # when a run finishes all its frames and it's a single run or a plan's last
                                     # panel left: Park (RA and DEC back to home, tracking off; 16 Dec 2026)
     mount_stop_at_end: bool = False # when a run finishes all its frames, stop the mount's tracking over USB
@@ -87,17 +80,15 @@ class Settings:
         nominal = self.guide_rate * SIDEREAL_ARCSEC_PER_S
         return Rates(
             arcsec_per_px=arcsec_per_pixel(self.pixel_um, self.focal_mm),
-            ra_plus=self.ra_plus_cal or nominal,
-            ra_minus=self.ra_minus_cal or nominal,
+            ra_plus=nominal,
+            ra_minus=nominal,
             dec_arcsec_per_step=self.dec_step_arcsec(),
             max_pulse_ms=max_pulse_ms,
         )
 
 
     def dec_step_arcsec(self) -> float:
-        """Arcsec per DEC "step" for the dither planner; 0 = RA-only. On ST-4 a step is 1 ms of guide pulse."""
-        if self.dec_drive == "st4":
-            return (self.dec_plus_cal or self.guide_rate * SIDEREAL_ARCSEC_PER_S) / 1000.0
+        """Arcsec per DEC motor step for the dither planner; 0 = RA-only."""
         if self.dec_drive == "stepper":
             return self.dec_arcsec_per_step
         return 0.0
@@ -125,13 +116,14 @@ class State:
 
 
 class Sequencer:
-    def __init__(self, camera, st4, dec, settings: Settings, planner: DitherPlanner | None = None,
+    def __init__(self, camera, ra, dec, settings: Settings, planner: DitherPlanner | None = None,
                  clock=time.monotonic, sleep=time.sleep, on_frame=None, log=None):
-        self.camera, self.st4, self.dec = camera, st4, dec
+        self.camera, self.ra, self.dec = camera, ra, dec
         self.s = settings
         self.planner = planner or DitherPlanner()
         self.clock, self.sleep = clock, sleep
         self.on_frame = on_frame          # called with each Exposure (e.g. download + measure the JPEG)
+        self.can_dither = lambda: True    # False = no tracker on USB (camera only)
         self.dither_wanted = None         # asked when a dither is due; False = skip it (no stars to dither for)
         self.between_frames = None        # called before each exposure after the first (e.g. a refocus); may block
         self.on_finish = None             # called with the final state when a run ends
@@ -189,7 +181,7 @@ class Sequencer:
         return not self._stop.is_set()
 
     def _inhibit(self, on: bool):
-        self.st4.set_inhibit(on)
+        self.ra.set_inhibit(on)
         self.dec.set_inhibit(on)
 
     def run(self):
@@ -198,6 +190,7 @@ class Sequencer:
         self.frames_done = self.dithers = 0
         self.error = ""
         self.planner.reset()
+        had_tracker = self.can_dither()
         self.log(f"Run: {self.s.num_subs} x {self.s.sub_s:g} s")
         try:
             if self.s.pre_delay_s > 0:
@@ -232,7 +225,10 @@ class Sequencer:
                 last = self.frames_done >= self.s.num_subs
                 # ---- dither ----
                 if (not last and self.s.dither_every > 0 and self.frames_done % self.s.dither_every == 0):
-                    if self.dither_wanted is None or self.dither_wanted():
+                    if not self.can_dither():
+                        if had_tracker:
+                            self.log("Dither skipped: the tracker has gone from USB")
+                    elif self.dither_wanted is None or self.dither_wanted():
                         self._dither()
                     else:
                         self.log("Dither skipped: no stars seen")
@@ -270,7 +266,7 @@ class Sequencer:
 
     def _dither(self):
         self.state = State.DITHERING
-        rates = self.s.rates(getattr(self.st4, "max_pulse_ms", 30000))
+        rates = self.s.rates(getattr(self.ra, "max_pulse_ms", 30000))
         plan = self.planner.plan(self.s.max_dither_px, self.s.min_step_px, rates)
         self.last_plan = plan
         if not plan.valid:
@@ -278,20 +274,20 @@ class Sequencer:
             return
         ra_ok = True
         if plan.pulse_ms:
-            r = self.st4.pulse(plan.ra_plus, plan.pulse_ms)
+            r = self.ra.pulse(plan.ra_plus, plan.pulse_ms)
             ra_ok = getattr(r, "name", r) == "OK"
             if not ra_ok:
                 self.log(f"RA pulse refused: {r}")
         dec_moved = 0
         if plan.dec_steps:
             dec_moved = self.dec.move(plan.dec_steps)   # runs while the RA pulse is going
-        self.st4.wait(timeout=plan.pulse_ms / 1000.0 * 1.5 + 10.0)
-        if ra_ok and getattr(self.st4, "last_error", ""):
+        self.ra.wait(timeout=plan.pulse_ms / 1000.0 * 1.5 + 10.0)
+        if ra_ok and getattr(self.ra, "last_error", ""):
             ra_ok = False                               # a USB dither that failed part-way
         self.planner.apply(plan, ra_done=ra_ok, dec_steps_done=dec_moved)
         self.dithers += 1
         self.log(f"Dither {self.dithers}: RA{'+' if plan.ra_plus else '-'} {plan.pulse_ms} ms, "
-                 f"DEC {plan.dec_steps:+d} {'ms' if self.s.dec_drive == 'st4' else 'steps'}"
+                 f"DEC {plan.dec_steps:+d} steps"
                  f"{' (capped)' if plan.clamped else ''}; "
                  f"offset {self.planner.offset[0]:+.1f}, {self.planner.offset[1]:+.1f} px")
         self.state = State.SETTLING
@@ -300,7 +296,7 @@ class Sequencer:
     def _finish(self, state):
         self._inhibit(False)
         try:
-            self.st4.stop()
+            self.ra.stop()
             self.dec.stop()
         except Exception:
             pass
@@ -319,7 +315,7 @@ class Sequencer:
         if left == 0:
             return 0.0
         dither_s = 0.0
-        if self.s.dither_every > 0:
+        if self.s.dither_every > 0 and self.can_dither():
             r = self.s.rates()
             typical_ms = min(self.s.max_dither_px * r.arcsec_per_px / max(r.ra_plus, 1e-6) * 1000, r.max_pulse_ms)
             dither_s = (typical_ms / 1000 + self.s.settle_s) * math.ceil((left - 1) / self.s.dither_every)

@@ -1,7 +1,7 @@
 """Rig web app: the phone page plus a small JSON API, on Python's built-in HTTP server.
 
-Run on the Pi:   ~/star-tracker-controller/venv/bin/python -m rig.app  (real camera, ST-4, DEC drive)
-Simulation:      python3 -m rig.app --sim [--port 8080]      (fakes only; nothing moves; works on the Mac)
+Run on the Pi:   ~/star-tracker-controller/venv/bin/python -m rig.app  (real camera, tracker and DEC motor)
+Simulation:      python3 -m rig.app --sim [--tracker] [--port 8080]      (fakes only; nothing moves; works on the Mac)
 
 Endpoints:
   GET  /           the page
@@ -9,11 +9,8 @@ Endpoints:
   GET  /settings   JSON settings
   POST /settings   JSON settings (refused while a run is going)
   POST /cmd        {"c": "start" | "pause" | "resume" | "stop" | "shutdown" | "mount_stop" | "mount_track"}
-                   (shutdown: powers the Pi off when idle; mount_*: a Star Adventurer over USB, not during a run)
-                   | {"c": "st4test", "line": "RA+" | "RA-" | "DEC+" | "DEC-"}  (one ST-4 output on for 2 s)
+                   (shutdown: powers the Pi off when idle; mount_*: the tracker over USB, not during a run)
   POST /polar      {"c": "start" | "next" | "update" | "live" | "stop"}   (polar alignment)
-  POST /racheck    {"c": "start" | "stop" | "use_rates"}  (Check RA with the camera: both lines, their speed, and
-                   which way RA+ really goes; sets RA direction itself if the leads are swapped)
   POST /focus      {"c": "move", "dir": "Near"|"Far", "size": 1|2|3, "count": n} | {"c": "measure" | "home" | "auto" | "stop"}
                    (drives the STM lens's focus motor; measures star sizes)
   POST /plan       a send file from the Astro Target Planner (format asiair-plan-sender v1); stored only.
@@ -64,7 +61,6 @@ import numpy as np
 from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
-from .racheck import RaCheck
 from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_list, star_size, to_crop, typical_star
 from . import hostinfo, memory
 from .dithercheck import DitherCheck
@@ -75,7 +71,6 @@ from .polar_session import PolarSession
 from .sequencer import Sequencer, Settings, State
 from .swmount import MountLink, RaGuide
 from .wifi import SimWifi, Wifi, WifiError
-from .st4 import DIRECTIONS, OUTPUTS, St4, ra_pins
 
 PAGE = (Path(__file__).parent / "page.html").read_bytes()
 PLAN_ADD = (Path(__file__).parent / "plan_add.html").read_bytes()
@@ -222,15 +217,15 @@ LIMITS = {  # name: (min, max)
     "sub_s": (1, 3600), "num_subs": (1, 9999), "gap_s": (0, 600), "pre_delay_s": (0, 7200),
     "dither_every": (0, 100), "max_dither_px": (0, 100), "min_step_px": (0, 100), "settle_s": (0, 120),
     "close_guard_s": (0.2, 10), "focal_mm": (5, 2000), "pixel_um": (1, 20), "guide_rate": (0.05, 2),
-    "ra_plus_cal": (0, 100), "ra_minus_cal": (0, 100), "dec_arcsec_per_step": (-100, 100),
+    "dec_arcsec_per_step": (-100, 100),
     "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 180), "goto_min_alt_deg": (0, 80),
-    "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "goto_ra_takeup_deg": (0, 3), "pa_ra_turn_deg": (-120, 120), "dec_plus_cal": (0, 100), "sensor_width_px": (500, 20000),
+    "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "goto_ra_takeup_deg": (0, 3), "pa_ra_turn_deg": (-120, 120), "sensor_width_px": (500, 20000),
     "site_lat": (-90, 90), "site_lon": (-180, 180), "pa_exposure_s": (0.5, 30), "refocus_pct": (0, 100),
 }
 
 
 class Rig:
-    def __init__(self, sim: bool):
+    def __init__(self, sim: bool, tracker: bool = False):
         self.sim = sim
         self.wifi = SimWifi() if sim else Wifi()
         self.log = Log()
@@ -249,24 +244,21 @@ class Rig:
                 self.log("Camera not found yet: switch it on (mode dial on B, or M if it has no B); it connects by itself")
                 self._note_camera_problem(e)
         self.settings = load_settings()
-        if self.settings.st4_outputs not in OUTPUTS:
-            self.settings.st4_outputs = "optos"
-        if self.settings.ra_direction not in DIRECTIONS:
-            self.settings.ra_direction = "normal"
-        if self.settings.dec_drive not in DRIVES or (self.settings.dec_drive == "st4"
-                                                     and not OUTPUTS[self.settings.st4_outputs]["dec"]):
+        if self.settings.dec_drive not in DRIVES:
             self.settings.dec_drive = "none"
-        self.st4 = self._make_st4()
         self.dec = make_dec(self.settings.dec_drive, self.backend, self.settings.dec_backlash_steps)
         from .home import Home
         self.home = Home(None if sim else SETTINGS_PATH.parent / "home.json",
                          arcsec_per_step=lambda: self.settings.dec_arcsec_per_step, log=self.log)
         self._hook_dec_home()
-        self.mount = MountLink(sim, self.log, enabled=lambda: self.settings.mount_usb)
+        self.mount = MountLink(sim, self.log)
+        self.mount.sim_plugged = sim and tracker
+        if sim and tracker:
+            self.settings.tracker_seen = True
         self.mount.home = self.home
-        self.ra = RaGuide(self.st4, self.mount, use_usb=lambda: self.settings.ra_dither_usb,
-                          settings=lambda: self.settings, log=self.log)
+        self.ra = RaGuide(self.mount, settings=lambda: self.settings, log=self.log)
         self.seq = Sequencer(self.camera, self.ra, self.dec, self.settings, log=self.log)
+        self.seq.can_dither = self.mount.present
         solver = None
         if not sim:
             from .solver import Solver
@@ -275,23 +267,19 @@ class Rig:
         self.solver = solver
         self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver, ra=self.mount,
                                   is_busy=lambda: self.seq.busy or self.pointing.active or self.focus.active
-                                  or self.ftest.active or self.racheck.active)
+                                  or self.ftest.active)
         self.pointing = PointingSession(self.camera, self.settings, self.log, sim, solver=solver,
                                         is_busy=lambda: self.seq.busy or self.polar.active or self.focus.active
-                                        or self.ftest.active or self.racheck.active,
+                                        or self.ftest.active,
                                         fov_width_deg=self.fov_width_deg, dec=self.dec, ra=self.mount,
                                         home=self.home)
         self.focus = FocusSession(self.camera, self.settings, self.log, sim,
                                   is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                  or self.ftest.active or self.racheck.active)
+                                  or self.ftest.active)
         self.ftest = FilterTest(self.camera, self.dec, self.settings, self.log, sim,
                                 is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                or self.focus.active or self.racheck.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH,
+                                or self.focus.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH,
                                 check_first=self._check_filter_test_frame)
-        self.racheck = RaCheck(self.camera, lambda: self.st4, self.settings, self.log, sim, solver=solver,
-                               is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                               or self.focus.active or self.ftest.active,
-                               before_frame=self._alignment_camera, set_settings=self.set_settings)
         self.polar.before_frame = self._alignment_camera
         self.pointing.before_frame = self._alignment_camera
         self.plans = PlanStore()
@@ -312,6 +300,8 @@ class Rig:
         self.latest = None            # (file name, JPEG bytes, wall time) of the last run frame
         self._file_lock = threading.Lock()
         threading.Thread(target=self._camera_status_loop, daemon=True).start()
+        if not sim:
+            threading.Thread(target=self._tracker_loop, daemon=True).start()
         self.log("Simulation started: nothing is connected" if sim else "Rig started")
 
     def _preload_solver(self, solver):
@@ -345,13 +335,28 @@ class Rig:
             self._camera_problem = str(e)
             self.log(f"Camera: {e}")
 
+    def _look_for_tracker(self):
+        """Notice a tracker being plugged in or unplugged, and remember that this rig has one."""
+        self.mount.look()
+        if self.mount.present() and not self.settings.tracker_seen:
+            self.settings.tracker_seen = True
+            save_settings(self.settings)
+
+    def _tracker_loop(self):
+        while True:
+            try:
+                self._look_for_tracker()
+            except Exception as e:
+                self.log(f"Looking for a tracker: {e}")
+            time.sleep(3)
+
     def _camera_status_loop(self):
         """Refresh the camera status between exposures, and (re)connect if the camera appears later
         or was unplugged: the Pi may boot before the camera is switched on."""
         while True:
             if (self.seq.state not in (State.EXPOSING, State.CLOSE_GUARD) and not self.seq.busy
                     and not self.polar.active and not self.pointing.active and not self.focus.active
-                    and not self.ftest.active and not self.racheck.active):
+                    and not self.ftest.active):
                 try:
                     if not self.sim and not self.camera.connected:
                         self.camera.connect()
@@ -376,10 +381,11 @@ class Rig:
         st = self.seq.status()
         st.update(busy=self.seq.busy, remaining_s=self.seq.remaining_s(), camera=self.cam_status,
                   simulation=self.sim, log=list(self.log.lines), log_seq=self.log.seq,
-                  st4_pulsing=self.ra.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
+                  ra_moving=self.ra.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
                   plans=self.plans.summary(), pointing=self.pointing.status(), focus=self.focus.status(),
                   filter_test=self.ftest.status(), mount=self.mount.status(),
-                  ra_check=self.racheck.status(),
+                  tracker={**self.mount.tracker(),
+                           "missing": self.settings.tracker_seen and not self.mount.present()},
                   frame_focus=self.frame_focus,
                   latest=None if not self.latest else {"file": self.latest[0],
                                                        "time": time.strftime("%H:%M:%S", time.localtime(self.latest[2]))},
@@ -537,7 +543,7 @@ class Rig:
         if self.plan_run["active"] or self.seq.busy or self.pointing.active:
             return "Busy: a run, Go to or plan is already going"
         if not (self.pointing.auto_ra and self.pointing.auto_dec):
-            return ("Run whole plan needs RA and DEC by motor in Go to (Settings), and the mount on USB")
+            return ("Run whole plan needs RA and DEC by motor in Go to (Settings), and the tracker on USB")
         if not any(not x.get("done") for x in p["panels"]):
             return f"Every panel of {p['name']} is done"
         self._plan_stop.clear()
@@ -645,8 +651,8 @@ class Rig:
         """Power the Pi off cleanly (safe to unplug about 20 s later). Refused while the camera is in use."""
         if self.seq.busy:
             return "Stop the run first"
-        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
-            return "Stop polar alignment, pointing, focusing, the filter test or the RA check first"
+        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
+            return "Stop polar alignment, pointing, focusing or the filter test first"
         self.log("Shutting down: unplug in about 20 s")
         if self.sim:
             return None
@@ -654,7 +660,6 @@ class Rig:
         def later():
             time.sleep(1.0)          # let the page get its reply first
             try:
-                self.st4.close()
                 self.dec.close()
             except Exception:
                 pass
@@ -897,8 +902,8 @@ class Rig:
     def _camera_in_use(self) -> str | None:
         if self.seq.busy:
             return "Can't change camera settings during a run"
-        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
-            return "Can't change camera settings while polar alignment, pointing, focusing, the filter test or the RA check is using the camera"
+        if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
+            return "Can't change camera settings while polar alignment, pointing, focusing or the filter test is using the camera"
         if not self.sim and not self.camera.connected:
             return "Camera not connected: switch it on and check the USB cable"
         return None
@@ -937,16 +942,6 @@ class Rig:
                     return f"DEC drive must be one of {', '.join(DRIVES)}"
                 new.dec_drive = value
                 continue
-            if name == "st4_outputs":
-                if value not in OUTPUTS:
-                    return f"ST-4 outputs must be one of {', '.join(OUTPUTS)}"
-                new.st4_outputs = value
-                continue
-            if name == "ra_direction":
-                if value not in DIRECTIONS:
-                    return "RA direction must be normal or reversed"
-                new.ra_direction = value
-                continue
             if name in fields_by_name and fields_by_name[name].type in (bool, "bool"):
                 # 23 Nov 2026: true/false settings (image_live_view) used to be dropped here without a word.
                 if not isinstance(value, bool):
@@ -965,56 +960,20 @@ class Rig:
             setattr(new, name, int(v) if isinstance(getattr(new, name), int) else v)
         if new.min_step_px > new.max_dither_px * 2:
             return "Min step can't be more than twice the max offset"
-        if new.dec_drive == "st4" and not OUTPUTS[new.st4_outputs]["dec"]:
-            return "That ST-4 output board has no DEC outputs: choose another DEC drive"
         if self.ra.pulsing or self.dec.moving:
-            return "Wait for the guide pulse or Dec move to finish"
+            return "Wait for the RA or Dec move to finish"
         drive_changed = new.dec_drive != self.settings.dec_drive
-        outputs_changed = (new.st4_outputs, new.ra_direction) != (self.settings.st4_outputs, self.settings.ra_direction)
         for f in fields(Settings):
             setattr(self.settings, f.name, getattr(new, f.name))
         self.dec.backlash_steps = self.settings.dec_backlash_steps
         save_settings(self.settings)
         self.log("Settings saved")
-        if drive_changed or outputs_changed:
-            # Release the old pins before claiming new ones (the relay board's RA pins are the optos' DEC pins).
-            self.dec.close()
-            self.st4.close()
-            self.st4 = self._make_st4()
-            self.ra.st4 = self.st4
+        if drive_changed:
             self._swap_dec()
-            if outputs_changed:
-                self.log(f"ST-4 outputs: {OUTPUTS[self.settings.st4_outputs]['label']}, RA {self.settings.ra_direction}")
-        return None
-
-    def _make_st4(self) -> St4:
-        plus, minus = ra_pins(self.settings.st4_outputs, self.settings.ra_direction)
-        return St4(self.backend, ra_plus=plus, ra_minus=minus)
-
-    ST4_TEST_MS = 2000
-
-    def st4_test(self, line: str) -> str | None:
-        """Switch one ST-4 output on for 2 s, to check the wiring with a meter (the guide line drops to about 0 V
-        against common while it's on). The mount moves at the guide rate meanwhile, a few arcseconds."""
-        if self.seq.busy or self.polar.active or self.pointing.active or self.focus.active or self.ftest.active or self.racheck.active:
-            return "Not during a run, alignment, pointing, focus, the filter test or the RA check"
-        if line in ("RA+", "RA-"):
-            r = self.st4.pulse(line == "RA+", self.ST4_TEST_MS)
-        elif line in ("DEC+", "DEC-"):
-            from .decdrive import St4Dec
-            if not isinstance(self.dec, St4Dec):
-                return "DEC+ and DEC− are only used with DEC drive “ST-4 port” (Settings)"
-            r = self.dec._st4.pulse(line == "DEC+", self.ST4_TEST_MS)
-        else:
-            return "Line must be RA+, RA-, DEC+ or DEC-"
-        if getattr(r, "name", r) != "OK":
-            return f"{line} not switched: {getattr(r, 'value', r)}"
-        self.log(f"ST-4 test: {line} on for {self.ST4_TEST_MS / 1000:g} s")
         return None
 
     def _hook_dec_home(self):
-        """Home keeps DEC from home for the stepper only (an ST-4 DEC "step" is a millisecond of guide pulse, and
-        a mount with its own DEC drive keeps its own position). A new motor starts counting from zero."""
+        """Home keeps DEC from home for the stepper. A new motor starts counting from zero."""
         from .decmotor import DecMotor
         self.home.dec_base += self.home.dec_pos
         self.home.dec_pos = 0
@@ -1062,8 +1021,8 @@ class Rig:
                 return "Pointing is using the camera: press Stop first"
             if self.focus.active:
                 return "Focusing is using the camera: wait for it or press Stop first"
-            if self.ftest.active or self.racheck.active:
-                return "The filter test or the RA check is running: stop it first"
+            if self.ftest.active:
+                return "The filter test is running: stop it first"
             err = self._mode_dial_problem()
             if err:
                 return err
@@ -1081,9 +1040,11 @@ class Rig:
                 return f"Couldn't set the image format ({self.settings.image_format}): {e}"
             msg, err = self.mount.ensure_tracking()
             if err:
-                return f"Not started: {err}. Check the mount is on and its switch is in the middle (or on N)"
+                return f"Not started: {err}. Check the tracker is on and its switch is in the middle (or on N)"
             if msg:
                 self.log(msg)
+            if not self.mount.present() and self.settings.dither_every > 0:
+                self.log("No tracker on USB: running the camera only, without dithers")
             self._reset_frame_focus()
             self.dither_check.reset()
             self.shooting = shoot
@@ -1105,8 +1066,8 @@ class Rig:
         elif c in ("mount_stop", "mount_track"):
             if self.seq.busy:
                 return "A run is going: the mount keeps tracking until it ends"
-            if not self.settings.mount_usb:
-                return "Turn on Star Adventurer on USB in Settings first"
+            if not self.mount.present():
+                return "No tracker found on USB"
             return self.mount.stop_tracking() if c == "mount_stop" else self.mount.track(1.0)
         else:
             return f"Unknown command {c}"
@@ -1260,10 +1221,7 @@ def make_handler(rig: Rig):
                 err = rig.set_settings(self._body())
             elif self.path == "/cmd":
                 b = self._body()
-                if b.get("c") == "st4test":
-                    err = rig.st4_test(str(b.get("line", "")))
-                else:
-                    err = rig.command(str(b.get("c", "")))
+                err = rig.command(str(b.get("c", "")))
             elif self.path == "/focus":
                 b = self._body()
                 c = str(b.get("c", ""))
@@ -1274,8 +1232,6 @@ def make_handler(rig: Rig):
             elif self.path == "/filtertest":
                 b = self._body()
                 err = rig.ftest.command(str(b.get("c", "")), b)
-            elif self.path == "/racheck":
-                err = rig.racheck.command(str(self._body().get("c", "")))
             elif self.path == "/polar":
                 c = str(self._body().get("c", ""))
                 if not rig.sim and not rig.camera.connected and c != "stop":
@@ -1294,11 +1250,12 @@ def make_handler(rig: Rig):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sim", action="store_true", help="fake camera, optos and motor; nothing moves")
+    ap.add_argument("--sim", action="store_true", help="fake camera and motor; nothing moves")
+    ap.add_argument("--tracker", action="store_true", help="with --sim: pretend a tracker is on USB")
     ap.add_argument("--port", type=int, default=80)
     args = ap.parse_args()
     memory.limit_pools()                # before any threads start
-    rig = Rig(sim=args.sim)
+    rig = Rig(sim=args.sim, tracker=args.tracker)
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(rig))
     print(f"Rig page on port {args.port}{' (simulation)' if args.sim else ''}")
     try:
@@ -1306,8 +1263,6 @@ def main():
     finally:
         rig.seq.request_stop()
         rig.ftest.command("stop")
-        rig.racheck.command("stop")
-        rig.st4.close()
         rig.dec.close()
 
 

@@ -139,8 +139,8 @@ class ParkAtEndTest(unittest.TestCase):
         p = mock.patch.object(rigapp, "SETTINGS_PATH", Path(d) / "s.json")
         p.start()
         self.addCleanup(p.stop)
-        (Path(d) / "s.json").write_text('{"mount_usb": true, "dec_drive": "stepper"}')   # Star Adventurer on USB, DEC stepper
-        r = rigapp.Rig(sim=True)
+        (Path(d) / "s.json").write_text('{"dec_drive": "stepper"}')
+        r = rigapp.Rig(sim=True, tracker=True)
         r.settings.park_at_end = True
         logs = []
         r.log = logs.append
@@ -192,8 +192,8 @@ class RunWholePlanTest(unittest.TestCase):
             p = mock.patch.object(target, value, Path(d) / "s.json")
             p.start()
             self.addCleanup(p.stop)
-        (Path(d) / "s.json").write_text('{"mount_usb": true, "dec_drive": "stepper"}')   # Star Adventurer on USB, DEC stepper
-        r = rigapp.Rig(sim=True)
+        (Path(d) / "s.json").write_text('{"dec_drive": "stepper"}')
+        r = rigapp.Rig(sim=True, tracker=True)
         r.plans = PlanStore(Path(d) / "plans.json")
         r.plans.plans = [{"id": "m1", "name": "Mosaic", "angle": None, "exposure": {"exposure": 1, "count": 2},
                           "panels": [{"name": f"P{i + 1}", "ra": 300.0 + 3 * i, "dec": 40.0, "frames": 0,
@@ -241,8 +241,8 @@ class WindUpDuringRunTest(unittest.TestCase):
         from unittest import mock
         from rig import app as rigapp
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rigapp, "SETTINGS_PATH", Path(d) / "s.json"):
-            (Path(d) / "s.json").write_text('{"mount_usb": true, "dec_drive": "stepper"}')   # Star Adventurer on USB, DEC stepper
-            r = rigapp.Rig(sim=True)
+            (Path(d) / "s.json").write_text('{"dec_drive": "stepper"}')
+            r = rigapp.Rig(sim=True, tracker=True)
             r.sim = False                                 # run the check as on the real rig
             r.mount.present = lambda: True
             r.mount.position_deg = lambda: 178.0
@@ -266,7 +266,7 @@ class ModeDialAtStartTest(unittest.TestCase):
         from rig import app as rigapp
         msg = "Mode dial is on Tv: turn it to B (or to M on cameras with no B on the dial)"
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rigapp, "SETTINGS_PATH", Path(d) / "s.json"):
-            r = rigapp.Rig(sim=True)
+            r = rigapp.Rig(sim=True, tracker=True)
             r.sim = False
             r.camera.connected = True
             r.camera.describe = lambda: {"warnings": [msg]}

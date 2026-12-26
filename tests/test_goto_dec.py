@@ -143,7 +143,7 @@ class AutoDecTests(unittest.TestCase):
         self.assertFalse(ps2.auto_dec)                # dec_arcsec_per_step 0
         self.assertFalse(PointingSession(None, Settings(dec_arcsec_per_step=0.865, dec_drive="stepper"), lambda m: None,
                                          sim=True).auto_dec)           # no motor
-        for drive in ("none", "st4"):                                 # only a stepper does Go to moves
+        for drive in ("none",):                                 # only a stepper does Go to moves
             self.assertFalse(PointingSession(None, Settings(dec_arcsec_per_step=0.865, dec_drive=drive),
                                              lambda m: None, sim=True, dec=FakeMotor()).auto_dec)
 

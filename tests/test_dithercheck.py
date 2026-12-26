@@ -97,7 +97,7 @@ class WholeRunTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self._path = rigapp.SETTINGS_PATH
         rigapp.SETTINGS_PATH = Path(self.tmp.name) / "settings.json"
-        self.rig = rigapp.Rig(sim=True)
+        self.rig = rigapp.Rig(sim=True, tracker=True)
 
     def tearDown(self):
         self.rig.seq.request_stop()
@@ -118,7 +118,7 @@ class WholeRunTest(unittest.TestCase):
         rig.focus.sim_lens.stars = stars
         self.assertIsNone(rig.set_settings({"sub_s": 1, "num_subs": frames, "gap_s": 0.2, "dither_every": 1,
                                             "settle_s": 0, "refocus_pct": 0, "first_frame_check": False,
-                                            "ra_plus_cal": 100, "ra_minus_cal": 100}))      # quick dithers
+                                            "max_dither_px": 4, "min_step_px": 4, "guide_rate": 0.9}))      # quick dithers
         self.assertIsNone(rig.command("start"))
         self.assertTrue(self._wait(lambda: not rig.seq.busy, 90))
         self.assertEqual((rig.seq.state, rig.seq.frames_done), ("Done", frames))

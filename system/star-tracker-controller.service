@@ -1,5 +1,5 @@
 [Unit]
-Description=Star Tracker Controller (phone page, camera, ST-4, optional DEC drive)
+Description=Star Tracker Controller (phone page, camera, tracker over USB, optional DEC motor)
 After=network-online.target
 Wants=network-online.target
 

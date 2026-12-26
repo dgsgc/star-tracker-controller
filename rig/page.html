@@ -129,20 +129,28 @@ function setT(id,t){const e=$(id);if(e&&e.textContent!==t)e.textContent=t}
 // ---------------- state ----------------
 let st=null,S={},off=false,offline=false,scr='',lastKey='',latestFile=null,latestUrl='',msgT=0,camInfo=null,net=null;
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
-// What this rig can do by itself, from Settings: other trackers have no motors on the page at all
-const hasDec=()=>S.dec_drive==='stepper',decMotor=()=>hasDec()&&!!S.goto_dec_motor,raMotor=()=>!!(S.mount_usb&&S.goto_ra_motor);
-const autoPlan=()=>raMotor()&&decMotor(),autoPa=()=>!!(S.mount_usb&&S.pa_ra_motor);
+// What this rig can do by itself: full control with a tracker on USB, the camera only without one
+const tr=()=>(st&&st.tracker)||{},hasTr=()=>!!tr().found,trGone=()=>!!tr().missing;
+const hasDec=()=>S.dec_drive==='stepper',decMotor=()=>hasDec()&&!!S.goto_dec_motor,raMotor=()=>!!(hasTr()&&S.goto_ra_motor);
+const autoPlan=()=>raMotor()&&decMotor(),autoPa=()=>!!(hasTr()&&S.pa_ra_motor);
 // Focused by hand (a lens the camera can't drive): remembered on this phone for the night
 const byHand=()=>Date.now()-(+LS('rig-focus-hand')||0)<12*3600e3,focused=()=>!!(st&&st.focus&&st.focus.best)||byHand();
-const ST4=[['optos','Optocouplers'],['zero_relay','Zero Relay board']],DEC=[['none','None'],['st4','ST-4 port'],['stepper','Stepper motor']];
+const CAMONLY='<p class="note">Your tracker follows the stars by itself, as usual, and you turn it by hand. The rig takes the pictures, checks the focus, and helps you polar align and find your target. It doesn’t dither.</p>';
+const gone=()=>`<div class="rows"><div class="row"><div><b>Tracker not found</b><small>It was on USB before. Check its lead, and that it’s switched on. Until then there’s no dithering or Go to.</small></div></div>${B('','Carry on without it','trforget')}</div>`;
+const trCard=()=>hasTr()?`<div class="rows"><div class="row"><div><b>${esc(tr().name)}</b><small>Found on USB${tr().tested?'':' · this model is not tested yet'}</small></div></div></div>`:trGone()?gone():`<div class="rows"><div class="row"><div><b>Camera only</b><small>No tracker found on USB</small></div></div></div>`;
+// Plate solving needs a field of about 15° or wider: 85 mm on APS-C, 135 mm on full frame. Rounded to 5 mm.
+const maxLens=()=>Math.round(S.pixel_um*S.sensor_width_px/2000/Math.tan(7.5*Math.PI/180)/5)*5;
+const lensNote=()=>'<p class="note" id="lensN"></p>';
+function fillLens(){const e=$('lensN');if(!e||!S.focal_mm)return;const m=maxLens();e.textContent=S.focal_mm>m?`Too long for plate solving: the longest lens with this camera is about ${m} mm. You can still take pictures and focus, but polar alignment and finding targets may not work.`:`Longest lens with this camera: about ${m} mm. Polar alignment and finding targets need this.`}
+const DEC=[['none','None'],['stepper','Stepper motor']];
 
 async function api(url,body,quiet){
  try{const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const t=await r.text();if(!r.ok){say(t);return null}if(!quiet)say('');poll();return t}catch(e){say('No connection to the rig');return null}}
 function say(t){const e=$('msg');if(e)e.textContent=t||'';if(t)msgT=Date.now()}
-async function saveSetting(k,v){const r=await api('/settings',{[k]:v},true);if(r!==null){S[k]=v;say('');if(['dec_drive','mount_usb','st4_outputs'].includes(k))render(true)}else loadSettings()}
+async function saveSetting(k,v){const r=await api('/settings',{[k]:v},true);if(r!==null){S[k]=v;say('');fillLens();if(['dec_drive','tracker_seen'].includes(k))render(true)}else loadSettings()}
 async function loadSettings(){try{S=await (await fetch('/settings')).json();fill()}catch(e){}}
-function fill(){document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(!(k in S)||document.activeElement===el)return;
+function fill(){fillLens();document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(!(k in S)||document.activeElement===el)return;
  if(el.type==='checkbox')el.checked=!!S[k];else if(el.tagName==='SELECT'){if(![...el.options].some(o=>o.value==String(S[k])))el.append(new Option(S[k]===''?'Camera’s own':S[k],S[k]));el.value=S[k]}else el.value=S[k]})}
 
 // What the rig is doing, from /status: one job at a time
@@ -151,11 +159,11 @@ function job(){if(!st)return null;const p=st.polar||{},P=st.pointing||{},F=st.fo
  if(['capturing','turning','live'].includes(p.state))return 'polar';
  if(F.state&&F.state!=='idle')return 'focus';
  if(['capturing','moving','live'].includes(P.state))return 'point';
- if(T.state&&T.state!=='idle')return 'ftest';if(st.ra_check&&st.ra_check.state!=='idle')return 'ra';return null}
+ if(T.state&&T.state!=='idle')return 'ftest';return null}
 function stopAll(){const j=job();
  if(j==='plan')return api('/point',{c:'stopplan'});if(j==='run')return api('/cmd',{c:'stop'});
  if(j==='polar')return api('/polar',{c:'stop'});if(j==='focus')return api('/focus',{c:'stop'});
- if(j==='point')return api('/point',{c:'stop'});if(j==='ftest')return api('/filtertest',{c:'stop'});if(j==='ra')return api('/racheck',{c:'stop'})}
+ if(j==='point')return api('/point',{c:'stop'});if(j==='ftest')return api('/filtertest',{c:'stop'});}
 // One headline and one sentence for whatever is going on
 function headline(){
  if(offline)return off?{h:'Switched off',p:'Safe to unplug once the green light stays dark, about 20 seconds.'}:{t:'bad',h:'Can’t reach the rig',p:'Check the phone is on the same Wi-Fi as the rig (or the rig’s own hotspot), then wait a moment.'};
@@ -173,7 +181,6 @@ function headline(){
  if(j==='focus')return {h:'Focusing',p:esc(F.message||(F.last&&F.last.arcsec!=null?'Stars '+F.last.arcsec.toFixed(0)+'″':'Taking a frame'))};
  if(j==='point')return {h:P.state==='moving'?'Going to '+esc(P.target?P.target.name:''):P.state==='live'?'Pointing, live':'Checking where it’s pointing',p:esc(P.message||'')};
  if(j==='ftest')return {h:'Filter test',p:esc(T.message||'')};
- if(j==='ra')return {h:'Checking RA',p:esc(st.ra_check.message||'')};
  // idle: problems first, then the night's next step
  if(st.error)return {t:'bad',h:'Run stopped',p:esc(st.error)};
  if(R.message&&/Couldn|stopped|No plate/i.test(R.message)&&!R.active)return {t:'warn',h:'Plan stopped',p:esc(R.message)};
@@ -193,11 +200,11 @@ const stopBtn=()=>B('stop','Stop','stop');
 function runbar(){return `<div class="bar" id="rbar" hidden><div><span id="rbT"></span><small id="rbS"></small></div>${B('stop','Stop','stop')}</div>`}
 const SCREENS={
  // Home: the picture, one headline, then either the night's steps and the next button, or the running job and Stop
- '':{key:()=>[job(),st&&st.busy,st&&st.polar&&st.polar.state,offline,st&&st.polar&&st.polar.site_set,st&&st.busy&&st.pause_requested].join(),html:()=>{const j=job();
+ '':{key:()=>[job(),st&&st.busy,st&&st.polar&&st.polar.state,offline,st&&st.polar&&st.polar.site_set,st&&st.busy&&st.pause_requested,trGone()].join(),html:()=>{const j=job();
   if(offline)return head()+`<div class="body"><div class="side">${status()}</div></div>`;
   const n=next(),runK=j==='run'||(j==='plan'&&st.busy);
   return head()+`<div class="body">${pic()}<div class="side">${status()}
-  ${j?'':grp('Tonight',[step('Polar alignment','tPa','polar'),step('Focus','tFo','focus'),step('Plan','tPl','plan'),step('Flats and darks','tCa','calib')])}
+  ${!j&&trGone()?gone():''}${j?'':grp('Tonight',[step('Polar alignment','tPa','polar'),step('Focus','tFo','focus'),step('Plan','tPl','plan'),step('Flats and darks','tCa','calib')])}
   <div class="actions">${j==='polar'&&st.polar.state==='live'?B('main','Done','pa_done')+stopBtn():j?(runK?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:stopBtn())
    :st.polar&&st.polar.site_set===false?G('main','Set up','setup-site'):G('main',n.b,n.to)+G('quiet','Shoot without a plan','run')}</div>
   ${st.simulation?'<p class="simnote">Simulation: no camera, mount or motor is connected. Nothing moves.</p>':''}</div></div>`}},
@@ -209,20 +216,20 @@ const SCREENS={
  focus:{key:()=>[st&&st.focus.state,!!(st&&st.focus.best),job()].join(),html:()=>{const busy=!!job();
   return back('Focus')+`<div class="body"><a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden><span class="none" id="starNone">No star measured yet</span><span class="tag" id="starTag">Star close-up</span></a><svg class="graph" id="graph" viewBox="0 0 200 60" preserveAspectRatio="none"></svg><div class="side">${status()}
   <div class="actions">${busy?stopBtn():st.focus.best?G('main','Done','')+`<div class="two">${B('','Autofocus again','fo_auto')}${G('','By hand','manual')}</div>`:B('main','Autofocus','fo_auto')+`<div class="two">${G('','Move it','manual')}${B('','Focused by hand','fo_hand')}</div>`}</div></div></div>`}},
- plan:{key:()=>{const pl=st&&st.plans;return JSON.stringify([pl&&pl.active&&pl.active.id,pl&&pl.active&&pl.active.panels.map(x=>x.done),job(),autoPlan(),S.image_iso,S.image_aperture])},html:()=>{const a=(st.plans||{}).active,j=job();
+ plan:{key:()=>{const pl=st&&st.plans;return JSON.stringify([pl&&pl.active&&pl.active.id,pl&&pl.active&&pl.active.panels.map(x=>x.done),job(),autoPlan(),hasTr(),S.image_iso,S.image_aperture])},html:()=>{const a=(st.plans||{}).active,j=job();
   if(!a)return back('Plan')+`<div class="lead-in" style="margin-top:10px"><h2>No plan yet</h2><p>Send one from the planner (Send to rig), or load its send file.</p></div>${grp('',[go('Plans and plan files','','plans')])}<div class="actions">${G('main','Shoot without a plan','run')}</div>`;
   const e=a.exposure,nx=a.panels.findIndex(x=>!x.done);
   return back(esc(a.name))+`<p class="note" style="margin-top:0">${e?`${e.count} × ${e.exposure} s each panel (from the plan)`:`${S.sub_s} s × ${S.num_subs} each panel`} · ISO ${esc(S.image_iso||'camera')} · f/${esc(S.image_aperture||'camera')}</p>
   ${grp('Panels',a.panels.map((x,i)=>`<button class="row" data-go="panel/${i}"><span class="tickc ${x.done?'y':''}">${x.done?I.tick:I.ring}</span><div><b>${esc(x.name)}</b><small>${x.done?'Shot: '+x.frames+' frames':hm(x.ra)+' · Dec '+dms(x.dec)+(x.frames?' · '+x.frames+' so far':'')}</small></div>${I.chev}</button>`))}
-  ${S.mount_usb?grp('',[sw('park_at_end','Park when done','Back to home, tracking off')]):''}<div class="msg" id="msg"></div>
+  ${hasTr()?grp('',[sw('park_at_end','Park when done','Back to home, tracking off')]):''}<div class="msg" id="msg"></div>
   <div class="actions">${j==='plan'?stopBtn():autoPlan()?B('main','Shoot the whole plan','runplan',j?'disabled':''):nx>=0?G('main','Next panel','panel/'+nx):G('main','Flats and darks','calib')}${G('quiet','Plans and plan files','plans')}</div>${runbar()}`}},
  panel:{key:()=>[job(),st&&st.pointing.state,scr,panelAt(),JSON.stringify(((st.plans||{}).active||{panels:[]}).panels.map(x=>x.done))].join(),html:()=>{const a=(st.plans||{}).active,i=+scr.split('/')[1],x=a&&a.panels[i];if(!x)return back('Panel','plan');const j=job();
   return back(esc(x.name),'plan')+`<div class="body">${pic()}<div class="side">${status()}<div class="figs" id="pfig"><div><small>RA</small><b id="pRa">–</b></div><div><small>Dec</small><b id="pDec">–</b></div></div>
   <div class="actions">${j?stopBtn():(at=>x.done?B('main','Shot','shoot/'+i,'disabled')+B('','Go to','goto/'+i):at==='on'?B('main','Shoot this panel','shoot/'+i)+B('','Check again','pt_update')
    :at==='off'?B('main','Check again','pt_update')+`<div class="two">${B('','Live','pt_live')}${B('','Shoot anyway','shoot/'+i)}</div>`:B('main','Go to','goto/'+i)+B('','Shoot this panel','shoot/'+i))(panelAt())}</div></div></div>`}},
- run:{key:()=>[job()].join(),html:()=>{const j=job();
+ run:{key:()=>[job(),hasTr()].join(),html:()=>{const j=job();
   return back('Shoot without a plan')+`<div class="body">${pic()}<div class="side">${status()}
-  ${j?'':grp('',[num('sub_s','Sub length','','s','min="1"'),num('num_subs','Subs','','','min="1"'),num('dither_every','Dither every','0 = off','frames','min="0"')])}
+  ${j?'':grp('',[num('sub_s','Sub length','','s','min="1"'),num('num_subs','Subs','','','min="1"'),...(hasTr()?[num('dither_every','Dither every','0 = off','frames','min="0"')]:[])])}
   <div class="actions">${j==='run'?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:j?stopBtn():B('main','Start','start')}</div></div></div>`}},
  calib:{key:()=>[job()].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering.</p>
   ${grp('',[`<div class="row"><div><b>Flats</b><small>Panel on, cap off. Aim for about 40%.</small></div><input type="number" id="flatS" min="1" step="1" style="width:64px" value="${LS('rig-flat-s')||2}"><span class="unit">s</span><button class="mini" data-a="cal/flat">Start</button></div>`,
@@ -232,30 +239,25 @@ const SCREENS={
   <div class="actions">${job()?'<p class="note" id="calP"></p>'+stopBtn():''}</div>${runbar()}`},
  // ---- first time ----
  'setup-site':{html:()=>stepper(1,'Where are you?','For the pole’s position. It stays on the rig. North and east are +.',grp('',[num('site_lat','Latitude','','°'),num('site_lon','Longitude','','°')])+'<div class="msg" id="msg"></div>',G('main','Next','setup-lens'),'')},
- 'setup-lens':{html:()=>stepper(2,'Lens and camera','For plate solving and dither sizes.',grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','Canon 60D: 4.3','µm'),num('sensor_width_px','Image width','Full size. Canon 60D: 5184','px')])+'<div class="msg" id="msg"></div>',G('main','Next','setup-mount'),'setup-site')},
- 'setup-mount':{html:()=>stepper(3,'Your tracker','How the Pi reaches its guide port, and whether Dec can move.',grp('',[pick('st4_outputs','ST-4 outputs','The board on the Pi',ST4),pick('dec_drive','DEC drive','None: dithers in RA only',DEC),num('guide_rate','Guide rate','As set on the tracker','×')])+'<div class="msg" id="msg"></div><p class="note">Next, test the wiring: Settings → Test ST-4 outputs, then Check RA with the camera on your first night.</p>',G('main','Done',''),'setup-lens')},
+ 'setup-lens':{html:()=>stepper(2,'Lens and camera','For plate solving and dither sizes.',grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','Canon 60D: 4.3','µm'),num('sensor_width_px','Image width','Full size. Canon 60D: 5184','px')])+lensNote()+'<div class="msg" id="msg"></div>',G('main','Next','setup-mount'),'setup-site')},
+ 'setup-mount':{key:()=>JSON.stringify(tr()),html:()=>stepper(3,'Your tracker','Nothing to choose: a tracker on USB is found by itself, within half a minute.',trCard()+'<div class="msg" id="msg"></div>'+(hasTr()?'<p class="note">For Go to and a Dec motor, see Settings → Tracker.</p>':CAMONLY),G('main','Done',''),'setup-lens')},
  // ---- settings ----
- settings:{key:()=>[S.dec_drive,S.mount_usb].join(),html:()=>back('Settings')+grp('',[`<label class="row"><div><b>Night view</b><small>Red, to protect your night vision</small></div><input class="sw" type="checkbox" id="nightSw" ${document.documentElement.dataset.theme==='night'?'checked':''}></label>`])
-  +grp('Your equipment',[go('Camera','ISO, aperture, alignment frames','camera','vCam'),go('Lens','Focal length, pixels','optics','vOpt'),go('Tracker','ST-4 outputs, guide rate, DEC drive','tracker','vTr'),go('Star Adventurer over USB','The original model only','sa','vSa'),go('Site','','site','vSite'),go('Wi-Fi and clock','','wifi','vNet')])
-  +grp('During a run',[go('Dither','','dither','vDit'),go('Focus watch','Refocuses when stars grow','focuswatch','vFw'),go('Plans and plan files','From the planner, or a send file','plans','vPl')])
-  +grp('Check the wiring',[go('Test ST-4 outputs','With a meter, by day','st4test'),go('Check RA with the camera','On stars: both lines, speed and direction','racheck')])
-  +grp('Tools',[...(S.mount_usb||hasDec()?[go('Home and park','','home')]:[]),go('Move the focus by hand','','manual'),...(hasDec()?[go('Filter test','Narrowband fall-off across the frame','ftest')]:[]),go('Log','For when something goes wrong','log')])
+ settings:{key:()=>[S.dec_drive,hasTr()].join(),html:()=>back('Settings')+grp('',[`<label class="row"><div><b>Night view</b><small>Red, to protect your night vision</small></div><input class="sw" type="checkbox" id="nightSw" ${document.documentElement.dataset.theme==='night'?'checked':''}></label>`])
+  +grp('Your equipment',[go('Camera','ISO, aperture, alignment frames','camera','vCam'),go('Lens','Focal length, pixels','optics','vOpt'),go('Tracker',hasTr()?'Go to, dithers, Dec motor':'Found by itself on USB','tracker','vTr'),go('Site','','site','vSite'),go('Wi-Fi and clock','','wifi','vNet')])
+  +grp('During a run',[go(hasTr()?'Dither':'Timing','','dither',hasTr()?'vDit':''),go('Focus watch','Refocuses when stars grow','focuswatch','vFw'),go('Plans and plan files','From the planner, or a send file','plans','vPl')])
+  +grp('Tools',[...(hasTr()||hasDec()?[go('Home and park','','home')]:[]),go('Move the focus by hand','','manual'),...(hasDec()?[go('Filter test','Narrowband fall-off across the frame','ftest')]:[]),go('Log','For when something goes wrong','log')])
   +grp('',[`<button class="row danger" data-a="shutdown"><div><b id="offB">Shut down the Pi</b><small>Safe to unplug after about 20 seconds</small></div></button>`,go('Set up again','After changing the lens, tracker or site','setup-site')])+'<div class="msg" id="msg"></div>'+runbar()},
  camera:{html:()=>back('Camera','settings')+grp('Imaging · set when a run starts',[sel('image_iso','ISO'),sel('image_aperture','Aperture'),sel('image_format','Format','A large JPEG lets the rig watch the focus')])
   +grp('Alignment, Go to and focus frames',[num('pa_exposure_s','Exposure','','s','min="0.5"'),sel('pa_iso','ISO'),sel('pa_aperture','Aperture'),sel('pa_format','Format','The plate solver expects the small JPEG')])
   +'<h2 class="cap">On the camera now</h2><div class="rows" id="camNow"><div class="row"><div><small>Reading the camera…</small></div></div></div><p class="note">The mode dial (B, or M on cameras with no B) and the lens’s AF/MF switch are on the camera itself.</p><div class="msg" id="msg"></div>'+runbar(),open:loadCamera},
- optics:{html:()=>back('Lens','settings')+grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','','µm'),num('sensor_width_px','Image width','Full size','px')])+'<p class="note">Plate solving covers about 24–85 mm on APS-C, or 35–135 mm on full frame.</p><div class="msg" id="msg"></div>'+runbar()},
- tracker:{key:()=>S.dec_drive,html:()=>back('Tracker','settings')+grp('ST-4 port',[pick('st4_outputs','ST-4 outputs','The board on the Pi',ST4),num('guide_rate','Guide rate','As set on the tracker','×'),pick('ra_direction','RA direction','Check RA sets this itself',[['normal','Normal'],['reversed','Reversed']]),num('ra_plus_cal','RA+ measured','0 = use the guide rate','″/s'),num('ra_minus_cal','RA− measured','','″/s')])
-  +grp('Dec',[pick('dec_drive','DEC drive','How Dec dithers move',DEC),...(S.dec_drive==='st4'?[num('dec_plus_cal','DEC measured','0 = use the guide rate','″/s')]:[]),...(hasDec()?[num('dec_arcsec_per_step','Dec per motor step','From tools/dec_calibrate.py','″'),num('dec_backlash_steps','Dec backlash','Slack taken up on reversal','steps'),sw('goto_dec_motor','DEC by motor in Go to','You turn RA; the Dec lock stays locked'),num('goto_dec_max_deg','Largest Dec move','Bigger ones by hand','°'),num('goto_min_alt_deg','Lowest Go to target','Lower ones are refused','°')]:[])])+'<div class="msg" id="msg"></div>'+runbar()},
- sa:{key:()=>!!S.mount_usb,html:()=>back('Star Adventurer over USB','settings')+grp('',[sw('mount_usb','Star Adventurer on USB','The original model, by its mini-USB')])
-  +(S.mount_usb?grp('RA by motor · needs the Advanced firmware, switch in the middle',[sw('goto_ra_motor','RA by motor in Go to'),num('goto_ra_max_deg','Largest RA move','Bigger ones by hand','°'),num('goto_ra_rate','RA speed','72× = 18° a minute','×'),num('goto_ra_takeup_deg','RA play take-up','Ends each Go to in the tracking direction. 0 = off','°'),num('goto_min_alt_deg','Lowest Go to target','Lower ones are refused','°'),sw('pa_ra_motor','RA by motor in polar alignment'),num('pa_ra_turn_deg','Polar alignment RA turn','20° takes about 70 s','°')])
-  +grp('Tracking and dithers',[sw('ra_dither_usb','Dither RA over the mount’s USB','ST-4 if it’s not there'),sw('mount_stop_at_end','Stop tracking when a run ends'),`<div class="row"><div><b>Tracking</b><small id="mountLine">–</small></div><button class="mini" data-a="track">Track</button><button class="mini" data-a="mstop">Stop</button></div>`]):'<p class="note">Leave this off for every other tracker, the Star Adventurer 2i and GTi included: they use the ST-4 port.</p>')+'<div class="msg" id="msg"></div>'+runbar()},
- st4test:{key:()=>S.dec_drive,html:()=>back('Test ST-4 outputs','settings')+'<p class="note" style="margin:6px 4px 12px">Each button switches one guide line on for 2 seconds. A meter between that ST-4 pin and common should drop from about 3–5V to near 0V, and a relay board clicks. The mount moves a few arcseconds.</p><div class="two">'
-  +['RA+','RA-',...(S.dec_drive==='st4'?['DEC+','DEC-']:[])].map(l=>B('',l.replace('-','−'),'st4/'+l)).join('')+'</div><div class="msg" id="msg" role="status"></div>'+runbar()},
- racheck:{key:()=>[job(),!!(st&&st.ra_check&&st.ra_check.result)].join(),html:()=>{const R=st.ra_check||{},r=R.result,L=n=>{const l=r.lines[n];return l.works==null?'Not measured':(l.works?'✓ ':'✗ ')+l.rate+'″/s'},row=(b,v)=>`<div class="row"><div><b>${b}</b></div><span class="val">${v}</span></div>`;
-  return back('Check RA','settings')+'<p class="note" style="margin:6px 4px 12px">On stars, tracking on and focused. Three frames with a 30-second RA+ and RA− pulse between them, about 1½ minutes. It says whether both lines work, how fast, and which way RA+ goes. Swapped leads are put right by itself.</p>'
-  +(r?grp('',[row('RA+',L('RA+')),row('RA−',L('RA-')),row('Expected',r.expected_arcsec+'″ each'),row('RA+ goes',r.direction==='unknown'?'Unknown (no solve)':r.changed?'East: now set to '+esc(r.changed):'West ✓')]):'')+'<p class="note" id="rcMsg"></p><div class="msg" id="msg"></div>'
-  +`<div class="actions">${job()==='ra'?stopBtn():B('main',r?'Check again':'Check RA','rc_start',job()?'disabled':'')+(r&&r.lines['RA+'].works&&r.lines['RA-'].works?B('','Save these speeds','rc_use'):'')}</div>`+runbar()}},
+ optics:{html:()=>back('Lens','settings')+grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','','µm'),num('sensor_width_px','Image width','Full size','px')])+lensNote()+'<div class="msg" id="msg"></div>'+runbar()},
+ tracker:{key:()=>[S.dec_drive,JSON.stringify(tr())].join(),html:()=>back('Tracker','settings')+trCard()+(hasTr()?
+   (tr().advanced?grp('RA by motor · switch in the middle',[sw('goto_ra_motor','RA by motor in Go to'),num('goto_ra_max_deg','Largest RA move','Bigger ones by hand','°'),num('goto_ra_rate','RA speed','72× = 18° a minute','×'),num('goto_ra_takeup_deg','RA play take-up','Ends each Go to in the tracking direction. 0 = off','°'),sw('pa_ra_motor','RA by motor in polar alignment'),num('pa_ra_turn_deg','Polar alignment RA turn','20° takes about 70 s','°')])
+    :'<p class="note">It has the Standard firmware: the rig can dither it, but Go to needs Sky-Watcher’s Advanced firmware.</p>')
+   +grp('Tracking',[sw('mount_stop_at_end','Stop tracking when a run ends'),`<div class="row"><div><b>Tracking</b><small id="mountLine">–</small></div><button class="mini" data-a="track">Track</button><button class="mini" data-a="mstop">Stop</button></div>`])
+  :trGone()?'':CAMONLY)
+  +(hasTr()||hasDec()?grp('Dec',[pick('dec_drive','Dec motor','The small stepper on the Dec knob',DEC),...(hasDec()?[num('dec_arcsec_per_step','Dec per motor step','From tools/dec_calibrate.py','″'),num('dec_backlash_steps','Dec backlash','Slack taken up on reversal','steps'),sw('goto_dec_motor','Dec by motor in Go to','The Dec lock stays locked'),num('goto_dec_max_deg','Largest Dec move','Bigger ones by hand','°')]:[])]):'')
+  +(raMotor()||decMotor()?grp('',[num('goto_min_alt_deg','Lowest Go to target','Lower ones are refused','°')]):'')+'<div class="msg" id="msg"></div>'+runbar()},
  site:{html:()=>back('Site','settings')+grp('',[num('site_lat','Latitude','North +','°'),num('site_lon','Longitude','East +, west −','°')])+'<div class="msg" id="msg"></div>'+runbar()},
  wifi:{html:()=>back('Wi-Fi and clock','settings')+grp('',[info('Now on','nNow'),info('Clock','nClock'),info('Field hotspot','nSsid'),info('Its password','nPsk'),info('This page','nUrl')])+'<h2 class="cap">Networks it joins</h2><div class="rows" id="wSaved"></div>'+grp('',[go('Add a network','Garden or field, saved before you go','wifi-add')])+'<div class="msg" id="msg"></div>'+`<p class="note">If none of these is in range, the rig makes its own Wi-Fi about a minute after power-on, as a backup. Join it, then open http://${esc(location.host)} (or http://10.42.0.1). The rig takes the time from your phone when this page opens.</p>`+runbar(),open:openWifi},
  'wifi-add':{html:()=>back('Add a network','wifi')+`<div class="lead-in" style="margin-top:10px"><h2>Which network?</h2><p>The rig stays on the Wi-Fi it’s on now, and joins this one when it’s in range.</p></div>
@@ -265,13 +267,13 @@ const SCREENS={
   <div class="rows" style="margin-top:18px"><label class="row"><div><b>Show the password</b></div><input class="sw" type="checkbox" id="wShow"></label></div>
   <p class="note">Kept only on the Pi. A Pi Zero 2 W uses 2.4 GHz networks, not 5 GHz ones.</p><div class="msg" id="msg"></div>
   <div class="actions">${B('main','Save','wadd')}</div>${runbar()}`,open:scanWifi},
- dither:{html:()=>back('Dither','settings')+grp('',[num('dither_every','Every','0 = off','frames','min="0"'),num('max_dither_px','Largest offset','From the start','px'),num('min_step_px','Smallest step','','px'),num('settle_s','Settle after','','s')])+grp('Timing',[num('gap_s','Gap after each frame','Camera write time','s'),num('pre_delay_s','Wait before the first frame','','s')])+'<div class="msg" id="msg"></div>'+runbar()},
+ dither:{key:()=>hasTr(),html:()=>back(hasTr()?'Dither':'Timing','settings')+(!hasTr()?'':grp('',[num('dither_every','Every','0 = off','frames','min="0"'),num('max_dither_px','Largest offset','From the start','px'),num('min_step_px','Smallest step','','px'),num('settle_s','Settle after','','s')]))+grp('Timing',[num('gap_s','Gap after each frame','Camera write time','s'),num('pre_delay_s','Wait before the first frame','','s')])+'<div class="msg" id="msg"></div>'+runbar()},
  focuswatch:{html:()=>back('Focus watch','settings')+grp('',[num('refocus_pct','Refocus when stars grow by','0 = just warn','%'),sw('first_frame_check','Check the first frame','Plate solve and star size; stops a blurred run')])+'<div class="msg" id="msg"></div>'+runbar()},
  plans:{key:()=>JSON.stringify(st&&st.plans),html:()=>{const pl=st.plans||{plans:[]},a=pl.active;
   return back('Plans','settings')+(pl.plans.length?grp('',pl.plans.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><small>${p.done} of ${p.panels} panels${a&&a.id===p.id?' · in use':''}</small></div>${a&&a.id===p.id?G('mini','Open','plan').replace('btn mini','mini'):`<button class="mini" data-a="psel/${p.id}">Use</button>`}<button class="mini" data-a="pdel/${p.id}">Delete</button></div>`)):'<p class="note">No plans yet: send one from the planner (Send to rig).</p>')
   +grp('',[`<label class="row"><div><b>Load a send file</b><small>.asiairplan from the planner</small></div><span class="mini" style="display:grid;place-items:center">Choose</span><input type="file" id="planFile" accept=".asiairplan,.json,application/json" hidden></label>`])+'<div class="msg" id="msg"></div>'+runbar()}},
  home:{html:()=>back('Home and park','settings')+'<p class="note" style="margin:6px 4px 12px">Home: counterweight down, camera at the pole. Park undoes every move, so nothing stays wound up.</p>'
-  +grp('',[act('Park','Back to home, tracking off','Park','park'),act('Set home here','Only when it really is at home','Set','sethome'),...(S.mount_usb?[sw('park_at_end','Park when the night’s runs end','A run’s last frame, or a plan’s last panel')]:[])])+'<div class="msg" id="msg"></div>'+runbar()},
+  +grp('',[act('Park','Back to home, tracking off','Park','park'),act('Set home here','Only when it really is at home','Set','sethome'),...(hasTr()?[sw('park_at_end','Park when the night’s runs end','A run’s last frame, or a plan’s last panel')]:[])])+'<div class="msg" id="msg"></div>'+runbar()},
  manual:{key:()=>[job()].join(),html:()=>back('Move the focus by hand','settings')+`<a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden><span class="none" id="starNone">No star measured yet</span><span class="tag" id="starTag">Star close-up</span></a>
   <div class="figs three"><div><small>Stars</small><b id="mSize">–</b></div><div><small>Best</small><b id="mBest">–</b></div><div><small>From infinity</small><b id="mPos">–</b></div></div>
   <div class="pad">${['Big','Medium','Fine'].map((t,i)=>B('','Closer · '+t,'mv/Near/'+(3-i))).join('')}${['Big','Medium','Fine'].map((t,i)=>B('','Further · '+t,'mv/Far/'+(3-i))).join('')}</div>
@@ -301,7 +303,7 @@ function update(){if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);s
  const h=headline(),stat=$('stat');
  if(stat){stat.className='status '+(h.t||'');setT('sh',h.h);$('sp').innerHTML=h.p||'';
   $('strk').hidden=h.pr==null;if(h.pr!=null)$('sbar').style.width=h.pr+'%';
-  $('rfig').hidden=!st.busy;if(st.busy){const ff=st.frame_focus||{};setT('rStar',ff.last&&ff.last.arcsec!=null?ff.last.arcsec.toFixed(0)+'″':'–');setT('rChg',ff.change_pct!=null?(ff.change_pct>0?'+':'')+ff.change_pct+'%':'–');setT('rDit',String(st.dithers??'–'))}
+  $('rfig').hidden=!st.busy;if(st.busy){const ff=st.frame_focus||{};setT('rStar',ff.last&&ff.last.arcsec!=null?ff.last.arcsec.toFixed(0)+'″':'–');setT('rChg',ff.change_pct!=null?(ff.change_pct>0?'+':'')+ff.change_pct+'%':'–');setT('rDit',!hasTr()?'Off':String(st.dithers??'–'))}
   const e=(st.polar||{}).error;$('sfig').hidden=!(scr==='polar'&&e)&&!h.figs;
   if(e){const fx=(t,id)=>{const m=t.match(/(\d+(\.\d+)?)'/),w=t.replace(/^\w+: /,'').replace(/ by [\d.]+'/,'').replace(/[\d.]+'/,'');setT(id,m?m[1]+'′':t);setT(id+'w',m?w:'')};fx(e.advice[0],'fAlt');fx(e.advice[1],'fAz')}
   if(scr==='polar'&&!job()){const p=st.polar;if(p.error){stat.className='status '+(e.total_arcmin<2?'ok':'');setT('sh',e.total_arcmin.toFixed(1)+'′ from the pole');$('sp').textContent=e.total_arcmin<2?'Good enough for a wide lens. Done, or Live to get closer.':'Live, then turn the bolts until both read near zero.'}
@@ -336,9 +338,8 @@ function update(){if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);s
  // filter test
  const T=st.filter_test||{};if($('ftNow')){const nm={moving:'Moving Dec',settling:'Settling',exposing:'Exposing',returning:'Moving back'};setT('ftNow',T.state==='idle'?'Idle':nm[T.state]||T.state);setT('ftDone',T.plan?T.done+' / '+T.total:'–');setT('ftOffNow',T.plan?(T.offset_deg>0?'+':'')+T.offset_deg.toFixed(1)+'°':'–')}
  // settings summaries
- if($('vCam')){setT('vCam',(S.image_iso?'ISO '+S.image_iso:'')+(S.image_aperture?' · f/'+S.image_aperture:''));setT('vOpt',(S.focal_mm||'')+' mm');setT('vTr',(ST4.find(x=>x[0]===S.st4_outputs)||['',''])[1]);setT('vSa',S.mount_usb?'On':'Off');setT('vSite',S.site_lat||S.site_lon?'Set':'Not set');setT('vDit',S.dither_every?'Every '+S.dither_every+' frames':'Off');setT('vFw',S.refocus_pct?S.refocus_pct+'%':'Warn only');setT('vPl',(n=>n+(n===1?' plan':' plans'))(((st.plans||{}).plans||[]).length));setT('vNet',net?net.hotspot?'Its own hotspot':(net.connection||''):'')}
+ if($('vCam')){setT('vCam',(S.image_iso?'ISO '+S.image_iso:'')+(S.image_aperture?' · f/'+S.image_aperture:''));setT('vOpt',(S.focal_mm||'')+' mm');setT('vTr',hasTr()?tr().name:trGone()?'Not found':'Camera only');setT('vSite',S.site_lat||S.site_lon?'Set':'Not set');setT('vDit',S.dither_every?'Every '+S.dither_every+' frames':'Off');setT('vFw',S.refocus_pct?S.refocus_pct+'%':'Warn only');setT('vPl',(n=>n+(n===1?' plan':' plans'))(((st.plans||{}).plans||[]).length));setT('vNet',net?net.hotspot?'Its own hotspot':(net.connection||''):'')}
  if($('mountLine'))setT('mountLine',st.mount?(st.mount.busy?'Working…':st.mount.text):'Not on USB');
- if($('rcMsg'))setT('rcMsg',(st.ra_check||{}).message||'');
  if($('logBox')){setT('logBox',st.log.slice().reverse().join('\n'))}
  if($('offB'))$('offB').closest('button').disabled=!!job();
  // Stop stays in reach on the screens that don't have their own
@@ -361,13 +362,10 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='fo_hand'){LS('rig-focus-hand',Date.now());location.hash=''}
  else if(k==='mv')api('/focus',{c:'move',dir:v,size:+w,count:1});
  else if(k==='runplan'){if(await api('/point',{c:'runplan'})!==null)location.hash=''}
- else if(k==='goto')api('/point',{c:'goto',index:+v});else if(k==='shoot')api('/point',{c:'shoot',index:+v});
+ else if(k==='trforget')saveSetting('tracker_seen',false);else if(k==='goto')api('/point',{c:'goto',index:+v});else if(k==='shoot')api('/point',{c:'shoot',index:+v});
  else if(k==='pt_update')api('/point',{c:'update'});else if(k==='pt_live')api('/point',{c:'live'});
  else if(k==='park'){api('/point',{c:'park'})}
  else if(k==='sethome'){if(!confirmTap(a,'home','Tap again'))return;api('/point',{c:'sethome'})}
- else if(k==='st4'){const n=v.replace('-','−');if(await api('/cmd',{c:'st4test',line:v},true)!==null){say(n+' on for 2 seconds…');setTimeout(()=>{if($('msg')&&$('msg').textContent.startsWith(n))say(n+' off again')},2100)}}
- else if(k==='rc_start')api('/racheck',{c:'start'});
- else if(k==='rc_use'){if(await api('/racheck',{c:'use_rates'},true)!==null){say('Saved as RA+ and RA− measured');loadSettings()}}
  else if(k==='track')api('/cmd',{c:'mount_track'});else if(k==='mstop')api('/cmd',{c:'mount_stop'});
  else if(k==='wadd')addWifi(a);
  else if(k==='wdel'){if(!confirmTap(a,'w'+v,'Sure?'))return;const r=await postWifi({c:'remove',id:v});if(r){wifiRows(r.saved);say('Removed')}}
