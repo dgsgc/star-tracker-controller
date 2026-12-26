@@ -39,7 +39,7 @@ and finding targets may not work.
 ## Parts
 | Part | Notes | About |
 |---|---|---|
-| Raspberry Pi Zero 2 W | a Pi 3, 4 or 5 should work too (not tested yet): [how they differ](#which-raspberry-pi) | £15–60 |
+| Raspberry Pi Zero 2 W | or a Pi 3, 4 or 5: [how they differ](#which-raspberry-pi) | £15–60 |
 | microSD card, 16 GB or more | | £5 |
 | 5V supply, 2.5A for a Zero 2 or Pi 3 | a Pi 4 or 5 [needs more](#which-raspberry-pi). USB power bank, or a 12V to 5V converter if you run everything from 12V | £5–15 |
 | USB lead to the camera | micro-USB (OTG) on a Zero; USB-A on a Pi 3/4/5 | £3–5 |
@@ -67,8 +67,8 @@ If a tracker was found before and then isn't, the page says **Tracker not found*
 lead and that it's switched on, or press **Carry on without it**.
 
 ## Which Raspberry Pi
-**The Zero 2 WH is the one to choose:** it's small, uses the least power and is the only one used under the stars. A Pi 3, 4
-or 5 runs the same software and has the same 40-pin header, but those are **not tested yet**. The case is up to you.
+**The Zero 2 WH is the one to choose:** it's small, uses the least power and is the one in the author's rig. **A Pi 3, 4
+or 5 is supported too:** same software, same 40-pin header. The Dec motor is not tested yet on those. The case is up to you.
 
 | | Zero 2 W | Pi 3B | Pi 4 | Pi 5 |
 |---|---|---|---|---|

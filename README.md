@@ -28,9 +28,8 @@ this public version shares its code, but the installer and a night under the sta
 | **A Star Adventurer 2i or Mini, or an iOptron SkyGuider Pro** | These are next for full control | [Tell us](https://github.com/dgsgc/star-tracker-controller/issues) if you could run a short test |
 | **A Canon EOS with Bulb in M** instead of B on the dial, or a mirrorless EOS | Everything; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
 | **A Nikon, Sony, Olympus/OM System or Panasonic** | Imaging runs and plate solving; you focus by hand | Run the [camera check](#cameras) with `--try-bulb` and send the report |
-| **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W, with [more power needed](docs/hardware.md#which-raspberry-pi) | [Install it](#install) and tell us |
 
-You need a camera, a Raspberry Pi (the **Zero 2 W** is the one to get; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
+You need a camera, a Raspberry Pi (**Zero 2 W, 3, 4 or 5**; the Zero 2 W is the one to get: [how they differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
 
 Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it works with.
 

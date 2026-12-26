@@ -37,7 +37,7 @@ Each release lists what changed, and what is not tested yet.
   pauses and checks with one dither every fifth time. Not tested yet during a night.
 - **Steady memory over a long night.** The program could slowly fill a 512 MB Pi. Not tested yet over a
   whole night on a Pi.
-- **Pi 3, 4 and 5: not tested yet, with two gaps closed.** The 40-pin header is now found by name, as some older Pi 5 systems
+- **Pi 3, 4 and 5 are supported.** The Dec motor is not tested yet on those. The 40-pin header is now found by name, as some older Pi 5 systems
   number it differently, and the Wi-Fi watchdog finds the Wi-Fi chip's link on any model.
   The guide says [how the models differ](docs/hardware.md#which-raspberry-pi) in power and USB.
 - A full guide for the original Star Adventurer.
