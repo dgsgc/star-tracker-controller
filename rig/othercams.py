@@ -1,5 +1,5 @@
-"""Cameras other than Canon EOS. WRITTEN, NOT TRIED on a real camera (Dec 2026): from reading the source of
-libgphoto2 2.5.31 and pktriggercord, and tested against pretend cameras only. Please send a camera report.
+"""Cameras other than Canon EOS DSLRs. Pentax works (checked on a K-70 and a Pi 4, Dec 2026). The other makes are NOT TESTED
+YET on a real camera: written from the source of libgphoto2 2.5.31. Please send a camera report.
 
 AutoCamera picks the right driver when the camera connects, and passes everything on to it:
   - Camera (camera.py)   Canon EOS with the EOS remote release. Unchanged.
@@ -622,7 +622,7 @@ class PentaxCamera(ByHandFocus):
                 "info": {"autoexposuremode": {"label": "Mode dial", "value": mode},
                          "lensname": {"label": "Lens", "value": s.get("lens")},
                          "batterylevel": {"label": "Battery", "value": self._battery(s)}},
-                "warnings": warnings + [UNTRIED]}
+                "warnings": warnings}
 
     def get(self, name):
         return {"iso": self.iso, "aperture": self.aperture, "imageformat": "RAW + JPEG"}.get(name)
@@ -734,7 +734,7 @@ class AutoCamera:
         if pentax_plugged_in(self._usb):
             cam = PentaxCamera(self.frames)
             cam.connect()
-            self.driver, self.name = cam, f"Pentax {cam.model} (not tested yet: please report)"
+            self.driver, self.name = cam, f"Pentax {cam.model}"
             return
         gp = self._gp
         if gp is None:

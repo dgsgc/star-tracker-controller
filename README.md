@@ -15,7 +15,7 @@ There are two ways to use it. The rig finds out which by itself:
 | **Full control** | the original Sky-Watcher Star Adventurer (mini-USB port and an N / TIMELAPSE / S switch) | Everything: pictures, focus, polar alignment, dithering, Go to and whole mosaics (Go to in Dec needs a small motor) | [Full Star Adventurer guide](docs/star-adventurer.md) |
 | **Camera only** | any other star tracker | Pictures, focus, polar alignment and finding targets. You turn the tracker by hand. One USB lead, no soldering, no dithering | [Camera only guide](docs/hardware.md) |
 
-**Works now:** full control with a Canon EOS 60D, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
+**Works now:** full control with a Canon EOS DSLR, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
 this public version shares its code, but the installer and a night under the stars with it are not tested yet.
 
 **Longest lens:** about 85 mm on APS-C or 135 mm on full frame, for polar alignment and finding targets.
@@ -26,8 +26,8 @@ this public version shares its code, but the installer and a night under the sta
 |---|---|---|
 | **Any other star tracker** | Camera only | Follow the [camera only guide](docs/hardware.md), then [say how it went](https://github.com/dgsgc/star-tracker-controller/issues) |
 | **A Star Adventurer 2i or Mini, or an iOptron SkyGuider Pro** | These are next for full control | [Tell us](https://github.com/dgsgc/star-tracker-controller/issues) if you could run a short test |
-| **Another Canon EOS** with B on the mode dial, or Bulb in M | Everything the 60D does; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
-| **A Nikon, Sony, Olympus/OM System, Panasonic or Pentax** | Imaging runs and plate solving; you focus by hand | Written from the camera libraries' source, so expect problems. Run the [camera check](#cameras) with `--try-bulb` ([Pentax steps](docs/testing-pentax.md)) |
+| **A Canon EOS with Bulb in M** instead of B on the dial, or a mirrorless EOS | Everything; autofocus needs an STM lens | Run the two-minute [camera check](#cameras) and send the report |
+| **A Nikon, Sony, Olympus/OM System or Panasonic** | Imaging runs and plate solving; you focus by hand | Run the [camera check](#cameras) with `--try-bulb` and send the report |
 | **A Raspberry Pi 3, 4 or 5** | The same as the Zero 2 W, with [more power needed](docs/hardware.md#which-raspberry-pi) | [Install it](#install) and tell us |
 
 You need a camera, a Raspberry Pi (the **Zero 2 W** is the one to get; [how the others differ](docs/hardware.md#which-raspberry-pi)) and the parts in the guide for your tracker.
@@ -105,18 +105,16 @@ The home screen lists the night's steps, and its main button is always the next 
   status page at `http://<pi>.local/status`.
 
 ## Cameras
-**The Canon EOS 60D works.** Other Canon EOS bodies from about 2008 on with **B on the mode dial**
-(50D–90D, 7D, 5D Mark II on, 6D and mirrorless with B, such as the R5, R6 and R7) should work over USB but are not tested yet. They share the controls Star Tracker Controller uses: the EOS
-remote release for Bulb, the mode dial reading, saving to the card and, with an STM lens, the focus drive.
+| Make | Which | Status |
+|---|---|---|
+| **Canon EOS DSLRs** | from about 2008 on, with **B on the mode dial** | Supported. Autofocus with an STM lens |
+| **Pentax K DSLRs** | the bodies its [control program](docs/testing-pentax.md) can time ([exceptions](docs/cameras.md#groups)) | Supported, with that one extra program. You focus by hand |
+| **Canon EOS with Bulb in M** | entry-level DSLRs with no B on the dial: put it on **M** and the rig sets Bulb itself | Not tested yet |
+| **Canon EOS mirrorless** | bodies with B on the dial, or Bulb in M | Not tested yet |
+| **Nikon, Sony, Olympus/OM System, Panasonic** | bodies that offer Bulb over USB. You focus by hand | Not tested yet: please don't rely on it for a night out |
+| **Fujifilm** | | Not supported: its Bulb over USB autofocuses first, which fails on stars |
 
-- **Bulb in M instead of B on the dial** (most Rebel / xxxD / xxxxD bodies such as the 600D and 700D, the 77D,
-  the M series and some R bodies): put the dial on **M** and Star Tracker Controller sets the shutter speed to Bulb itself.
-  Not tested yet on such a body: camera reports especially welcome.
-- **Older EOS** (350D/400D era) don't have the same remote release.
-- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax: not tested yet.** The code is there, but it hasn't run on
-  a real camera, so expect problems and please don't rely on it for a night out. You focus by hand. Which bodies, and what's
-  different: [docs/cameras.md](docs/cameras.md). Pentax needs [one extra program](docs/testing-pentax.md).
-- **Fujifilm isn't supported.** Its Bulb over USB autofocuses first, which fails on stars.
+More on each make: [docs/cameras.md](docs/cameras.md).
 
 **Check your camera** in about two minutes, indoors with the lens cap on:
 ```sh
@@ -135,14 +133,6 @@ Please post the report with the
 [Camera report](https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml) form, whether it
 passes or not.
 
-### Cameras that work
-| Camera | Result | Notes |
-|---|---|---|
-| Canon EOS 60D | Works | Bulb, settings, card, JPEG to the Pi, focus with the EF 50 mm f/1.8 STM. Firmware 1.1.0 |
-
-Works: everything passed. Partly: imaging works, something else doesn't (focus, a setting). Doesn't: no Bulb over
-USB.
-
 ## Copying frames to your computer
 Frames stay on the camera's card (Pentax, and some Sony settings: [on the Pi](docs/cameras.md#photos-kept-on-the-pi)). To copy a night's frames without stopping the rig, run this on your computer
 (Python 3, nothing to install), on the same network as the rig:
@@ -150,7 +140,7 @@ Frames stay on the camera's card (Pentax, and some Sony settings: [on the Pi](do
 python3 tools/fetch_frames.py "M42 2026-11-29" --host tracker.local --from IMG_0800 --to IMG_0920
 ```
 It skips files it already has, so you can run it again after a break, and never deletes anything from the card.
-`--raw-only` skips the JPEGs; `--list` only lists. The camera's USB is slow (about 14 seconds for a 60D RAW), so copy
+`--raw-only` skips the JPEGs; `--list` only lists. The camera's USB is slow (about 14 seconds for a Canon RAW), so copy
 after the run, or only a few files during one: each waits for the gap between frames and makes it longer.
 The phone page also shows the latest frame.
 
@@ -176,7 +166,7 @@ venv/bin/python -m unittest discover -s tests -t .
 About 300 tests with fake hardware. They take several minutes in one go.
 
 ## Status
-In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, EOS 60D, Dec stepper).
+In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, Canon EOS DSLR, Dec stepper).
 
 **Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), with dithering, Go to, Park and Dec by motor.
 

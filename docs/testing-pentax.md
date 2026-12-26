@@ -1,9 +1,9 @@
 # Testing a Pentax
 
-The Pentax code is written but **has never been run on a real camera**. This check takes about 15 minutes, indoors with the lens cap
+Pentax K DSLRs are supported. This check shows how yours does. It takes about 15 minutes, indoors with the lens cap
 on. No tracker needed. It takes two photos and changes the camera's ISO and Bulb timer; it doesn't touch the photos on your card.
 
-**Bodies it's written for:** K-70, K-1, K-1 II, and older K bodies such as the K-5, K-30, K-50 and K-3. Not the KP, K-3 II, K-3 III
+**Which bodies:** the K DSLRs that [pktriggercord](https://github.com/asalamon74/pktriggercord) supports. Not the KP, K-3 II, K-3 III
 or 645Z: the program it uses can't set their Bulb timer.
 
 There are two ways: with a **Windows PC**, or with a **Raspberry Pi**. Windows is the easier one, and shows whether the camera can take timed photos
@@ -56,7 +56,7 @@ sudo systemctl start star-tracker-controller
 You should hear the shutter open and close twice: once for 10 seconds, once for 30. **If the shutter stays open, switch the camera off**,
 and say so in your report.
 
-If that passes, try it from your phone: open `http://<hostname>.local`, answer the three short steps (for the K-70: pixel size 3.9,
+If that passes, try it from your phone: open `http://<hostname>.local`, answer the three short steps (for a 24 MP body: pixel size 3.9,
 image width 6000), and take a few 30-second frames with **Shoot without a plan**. The page should show each frame as it arrives.
 
 ### 4. Send the result

@@ -30,7 +30,8 @@ Each release lists what changed, and what is not tested yet.
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.
 - A new phone page, with **Add a network**.
 - RA play take-up and the Wi-Fi watchdog (not tested yet on a real night).
-- **Nikon, Sony, Olympus/OM System, Panasonic and Pentax cameras: not tested yet.** Focus is by hand:
+- **Pentax K DSLRs are supported,** with one extra program. Focus is by hand.
+- **Nikon, Sony, Olympus/OM System and Panasonic cameras: not tested yet.** Focus is by hand:
   [which bodies, and how to help](docs/cameras.md).
 - **Dithers only when stars are seen.** If two dithers in a row move nothing in the picture (lens cap on, cloud), dithering
   pauses and checks with one dither every fifth time. Not tested yet during a night.
