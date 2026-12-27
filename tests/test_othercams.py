@@ -524,19 +524,18 @@ class PentaxTests(PentaxBase):
 
 
 class CameraCheckTests(PentaxBase):
-    """tools/camera_check.py on the pretend K-70 and Nikon."""
-    def run_check(self, fn, *argv):
-        from tools import camera_check as cc
+    """The camera check on the pretend K-70 and Nikon."""
+    def run_check(self, fn):
+        from rig import cameracheck as cc
         cc.results.clear()
-        with mock.patch.object(sys, "argv", ["camera_check.py", *argv]), \
-             mock.patch.dict(os.environ, {"RIG_DATA": self.tmp.name}), \
+        with mock.patch.dict(os.environ, {"RIG_DATA": self.tmp.name}), \
              mock.patch("sys.stdout", new_callable=io.StringIO) as out:
             fn(cc)
         return {n: s for n, s, _ in cc.results}, out.getvalue()
 
     def test_pentax_report(self):
         with mock.patch.dict(os.environ, {"PATH": f"{self.dir}:{os.environ['PATH']}"}):
-            st, text = self.run_check(lambda cc: cc.pentax_check("test"), "--try-bulb")
+            st, text = self.run_check(lambda cc: cc.pentax_check("test", True))
         self.assertNotIn("FAIL", st.values(), text)
         self.assertEqual(st["the rig's own exposure (30 s)"], "PASS")
         self.assertIn("Pentax K-70  ->  works", text)

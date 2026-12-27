@@ -67,7 +67,7 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 .sw{appearance:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s}
 .sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(20px)}
-.tickc{width:24px;height:24px;flex:none;color:var(--muted)}.tickc.y{color:var(--ok)}.tickc.n{color:var(--accent)}
+.tickc{width:24px;height:24px;flex:none;color:var(--muted)}.tickc.y{color:var(--ok)}.tickc.n{color:var(--accent)}.tickc.x{color:var(--alert)}
 .steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:6px 0 26px}
 .steps i{height:4px;border-radius:2px;background:var(--panel-2)}.steps i.on{background:var(--accent)}
 .lead-in h2{font-size:28px;line-height:1.15;font-weight:750;letter-spacing:-.015em;text-wrap:balance}
@@ -113,7 +113,7 @@ const ic=(d,w=2)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fi
 const I={logo:ic('M5 9h3l1.6-2.4h4.8L16 9h3v10H5zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 3.5v3M17.5 5h3',1.9),
  gear:ic('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z'),
  back:ic('M15 5l-7 7 7 7',2.2),chev:ic('M9 5l7 7-7 7').replace('<svg','<svg class="chev"'),
- tick:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16.3 9.5'),ring:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'),now:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l2.5 2')};
+ tick:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16.3 9.5'),ring:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'),cross:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9l6 6M15 9l-6 6'),now:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l2.5 2')};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const app=$('app');
@@ -169,7 +169,7 @@ function job(){if(!st)return null;const p=st.polar||{},P=st.pointing||{},F=st.fo
  if(['capturing','turning','live'].includes(p.state))return 'polar';
  if(F.state&&F.state!=='idle')return 'focus';
  if(['capturing','moving','live'].includes(P.state))return 'point';
- if(T.state&&T.state!=='idle')return 'ftest';return null}
+ if(T.state&&T.state!=='idle')return 'ftest';if((st.camera_check||{}).active)return 'check';return null}
 function stopAll(){const j=job();
  if(j==='plan')return api('/point',{c:'stopplan'});if(j==='run')return api('/cmd',{c:'stop'});
  if(j==='polar')return api('/polar',{c:'stop'});if(j==='focus')return api('/focus',{c:'stop'});
@@ -215,13 +215,16 @@ function headline(){
  if(j==='focus')return {h:'Focusing',p:esc(F.message||(F.last&&F.last.arcsec!=null?'Stars '+F.last.arcsec.toFixed(0)+'″':'Taking a frame'))};
  if(j==='point')return {h:P.state==='moving'?(P.target?'Going to '+esc(P.target.name):'Going home'):P.state==='live'?'Pointing, live':'Checking where it’s pointing',p:esc(P.message||'')};
  if(j==='ftest')return {h:'Filter test',p:esc(T.message||'')};
+ if(j==='check')return {h:'Checking your camera',p:'About a minute. Leave the lens cap on.'};
  // idle: problems first, then the night's next step
  if(st.error)return {t:'bad',h:'Run stopped',p:esc(st.error)};
  if(R.message&&/Couldn|stopped|No plate/i.test(R.message)&&!R.active)return {t:'warn',h:'Plan stopped',p:esc(R.message)};
  if(p.problem)return {t:'warn',h:esc(p.problem),p:esc(p.message)};
  if(p.site_set===false)return {h:'Set up first',p:'Your latitude and longitude, lens, camera and tracker.'};
+ if(st.darks_due)return {h:'Darks next',p:'The lights are done. Take your flats first if you want them, then put the lens cap on.'};
  const n=next();return {h:n.h,p:n.p}}
 function next(){const p=st.polar||{},F=st.focus||{},pl=(st.plans||{}).active;
+ if(st.darks_due)return {b:'Flats and darks',to:'calib',h:'Darks next',p:''};
  if(!p.error)return {b:'Polar align',to:'polar',h:'Polar align first',p:'Tracking off, lens cap off, camera 30° or more above the horizon.'};
  if(!focused())return {b:'Focus',to:'focus',h:'Next: focus',p:'Lens switch on MF, pointed at plenty of stars.'};
  if(pl&&pl.panels.some(x=>!x.done))return {b:autoPlan()?'Shoot the plan':'Open the plan',to:'plan',h:'Ready to shoot',p:'Polar aligned and focused. '+esc(pl.name)+' is waiting.'};
@@ -277,11 +280,12 @@ const SCREENS={
   return back('Shoot without a plan')+`<div class="body">${pic()}<div class="side">${status()}
   ${j?'':grp('',[num('sub_s','Sub length','','s','min="1"'),num('num_subs','Subs','','','min="1"'),...(hasTr()?[num('dither_every','Dither every','0 = off','frames','min="0"')]:[])])}
   <div class="actions">${j==='run'?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:j?stopBtn():B('main','Start','start')}</div></div></div>`}},
- calib:{key:()=>[job()].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering, and the mount is left alone.</p>
+ calib:{key:()=>[job(),JSON.stringify(st.darks_due)].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering, and the mount is left alone.</p>
+  ${st.darks_due&&!job()?grp('To finish tonight',[`<div class="row"><div><b>Darks: ${st.darks_due.count} × ${st.darks_due.seconds} s</b><small>Lens cap on first. The same as your lights</small></div><button class="mini" data-a="cal/due">Start</button></div>`,act('Not tonight','','Skip','cal/later')]):''}
   ${grp('',[`<div class="row"><div><b>Flats</b><small>Panel on, cap off. Aim for about 40%.</small></div><input type="number" id="flatS" min="1" step="1" style="width:64px" value="${LS('rig-flat-s')||2}"><span class="unit">s</span><button class="mini" data-a="cal/flat">Start</button></div>`,
    `<div class="row"><div><b>Flat darks</b><small>Cap on, same length as the flats</small></div><button class="mini" data-a="cal/fdark">Start</button></div>`,
    `<div class="row"><div><b>Darks</b><small>Cap on. ${S.sub_s} s, the same as your last lights</small></div><button class="mini" data-a="cal/dark">Start</button></div>`])}
-  ${grp('',[`<div class="row"><div><b>Frames in each set</b></div><input type="number" id="calN" min="1" value="${LS('rig-cal-n')||20}"></div>`])}<div class="msg" id="msg"></div>
+  ${grp('',[`<div class="row"><div><b>Frames in each set</b></div><input type="number" id="calN" min="1" value="${LS('rig-cal-n')||20}"></div>`,num('darks_at_end','Darks after the last run','The page offers them once your lights are done. 0 = off','frames','min="0"')])}<div class="msg" id="msg"></div>
   <div class="actions">${job()?'<p class="note" id="calP"></p>'+stopBtn():''}</div>${runbar()}`},
  // ---- first time ----
  'setup-site':{html:()=>stepper(1,'Where are you?','For the pole’s position. It stays on the rig. North and east are +.',grp('',[num('site_lat','Latitude','','°'),num('site_lon','Longitude','','°')])+'<div class="msg" id="msg"></div>',G('main','Next','setup-lens'),'')},
@@ -291,11 +295,12 @@ const SCREENS={
  settings:{key:()=>[S.dec_drive,hasTr()].join(),html:()=>back('Settings')+grp('',[`<label class="row"><div><b>Night view</b><small>Red, to protect your night vision</small></div><input class="sw" type="checkbox" id="nightSw" ${document.documentElement.dataset.theme==='night'?'checked':''}></label>`])
   +grp('Your equipment',[go('Camera','ISO, aperture, alignment frames','camera','vCam'),go('Lens','Focal length, pixels','optics','vOpt'),go('Tracker',hasTr()?'Go to, dithers, Dec motor':'Found by itself on USB','tracker','vTr'),go('Site','','site','vSite'),go('Wi-Fi and clock','','wifi','vNet')])
   +grp('During a run',[go(hasTr()?'Dither':'Timing','','dither',hasTr()?'vDit':''),go('Focus watch','Refocuses when stars grow','focuswatch','vFw'),go('Plans and plan files','From the planner, or a send file','plans','vPl')])
-  +grp('Tools',[...(hasTr()||hasDec()?[go('Home and park','','home')]:[]),go('Move the focus by hand','','manual'),...(hasDec()?[go('Filter test','Narrowband fall-off across the frame','ftest')]:[]),go('Log','For when something goes wrong','log')])
+  +grp('Tools',[...(hasTr()||hasDec()?[go('Home and park','','home')]:[]),go('Move the focus by hand','','manual'),go('Check my camera','Does it work with the rig?','camcheck'),...(hasDec()?[go('Filter test','Narrowband fall-off across the frame','ftest')]:[]),go('Log','For when something goes wrong','log')])
   +grp('',[`<button class="row danger" data-a="shutdown"><div><b id="offB">Shut down the Pi</b><small>The page says when it’s safe to unplug</small></div></button>`,go('Set up again','After changing the lens, tracker or site','setup-site')])+'<div class="msg" id="msg"></div>'+runbar()},
  camera:{html:()=>back('Camera','settings')+grp('Imaging · set when a run starts',[sel('image_iso','ISO'),sel('image_aperture','Aperture'),sel('image_format','Format','A large JPEG lets the rig watch the focus')])
   +grp('Alignment, Go to and focus frames',[num('pa_exposure_s','Exposure','','s','min="0.5"'),sel('pa_iso','ISO'),sel('pa_aperture','Aperture'),sel('pa_format','Format','The plate solver expects the small JPEG'),sw('narrowband_red','Narrowband filter','Focus on the stars’ red light. Set a longer exposure too')])
   +'<h2 class="cap">On the camera now</h2><div class="rows" id="camNow"><div class="row"><div><small>Reading the camera…</small></div></div></div><p class="note">The mode dial (B, or M on cameras with no B) and the lens’s AF/MF switch are on the camera itself.</p><div class="msg" id="msg"></div>'+runbar(),open:loadCamera},
+ camcheck:{key:()=>{const c=st.camera_check||{};return [job(),c.done,c.active,(c.lines||[]).length].join()},html:camCheck},
  optics:{html:()=>back('Lens','settings')+grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','','µm'),num('sensor_width_px','Image width','Full size','px')])+lensNote()+'<div class="msg" id="msg"></div>'+runbar()},
  tracker:{key:()=>[S.dec_drive,JSON.stringify(tr())].join(),html:()=>back('Tracker','settings')+trCard()+(hasTr()?
    (tr().advanced?grp('RA by motor · switch in the middle',[sw('goto_ra_motor','RA by motor in Go to'),num('goto_ra_max_deg','Largest RA move','Bigger ones by hand','°'),num('goto_ra_rate','RA speed','72× = 18° a minute','×'),num('goto_ra_takeup_deg','RA play take-up','Ends each Go to in the tracking direction. 0 = off','°'),sw('pa_ra_motor','RA by motor in polar alignment'),num('pa_ra_turn_deg','Polar alignment RA turn','20° takes about 70 s','°')])
@@ -391,7 +396,7 @@ function update(){if(off){const h=headline();$('stat').className='status '+h.t;s
  if($('logBox')){setT('logBox',st.log.slice().reverse().join('\n'))}
  if($('offB'))$('offB').closest('button').disabled=!!job();
  // Stop stays in reach on the screens that don't have their own
- if($('rbar')){const j=job();$('rbar').hidden=!j||!!document.querySelector('.actions [data-a=stop]');if(j){const h=headline();setT('rbT',h.h.replace(/&[a-z]+;/g,''));setT('rbS',st.busy&&st.total?'Frame '+st.frame+' of '+st.total:'')}}
+ if($('rbar')){const j=job();$('rbar').hidden=!j||j==='check'||!!document.querySelector('.actions [data-a=stop]');if(j){const h=headline();setT('rbT',h.h.replace(/&[a-z]+;/g,''));setT('rbS',st.busy&&st.total?'Frame '+st.frame+' of '+st.total:'')}}
  if($('calP'))setT('calP',st.busy&&st.total?'Frame '+st.frame+' of '+st.total:'Working…');
  if(Date.now()-msgT>8000&&$('msg'))$('msg').textContent='';}
 
@@ -424,10 +429,23 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='offcancel'){off=null;render(true)}
  else if(k==='ft_start'){const offs=$('ftOff').value.split(/[ ,;]+/).filter(x=>x).map(Number);if(offs.some(isNaN)){say('Positions: numbers separated by commas');return}
   LS('rig-ft-exp',$('ftExp').value);LS('rig-ft-n',$('ftN').value);LS('rig-ft-off',$('ftOff').value);api('/filtertest',{c:'start',exposure:+$('ftExp').value,frames:+$('ftN').value,offsets:offs})}
- else if(k==='cal')calibrate(v);});
+ else if(k==='cal')calibrate(v);
+ else if(k==='ck')api('/cameracheck',{c:v});
+ else if(k==='ckcopy'){if(await copyText(st.camera_check.report))say('Copied');else{$('ckRep').hidden=false;$('ckRep').value=st.camera_check.report;say('This phone won’t copy it: press and hold the text below to copy it yourself')}}});
 // Flats and darks: the rig runs a set by itself, without touching the settings for the lights
-function calibrate(kind){const n=+$('calN').value||20,fs=+$('flatS').value||2;LS('rig-flat-s',fs);LS('rig-cal-n',n);
+function calibrate(kind){if(kind==='later')return api('/calib',{kind});if(kind==='due')return api('/calib',{kind:'darks',due:true});
+ const n=+$('calN').value||20,fs=+$('flatS').value||2;LS('rig-flat-s',fs);LS('rig-cal-n',n);
  return api('/calib',{kind:{flat:'flats',fdark:'flatdarks',dark:'darks'}[kind],seconds:kind==='dark'?S.sub_s:fs,count:n})}
+// Check my camera: the same checks as tools/camera_check.py. Nothing is sent: the report is copied, and pasted by the user
+const REPORT_FORM='https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml';
+function camCheck(){const c=st.camera_check||{},L=c.lines||[],j=job(),mark={y:`<span class="tickc y">${I.tick}</span>`,x:`<span class="tickc x" role="img" aria-label="Problem">${I.cross}</span>`,'-':`<span class="tickc">${I.ring}</span>`};
+ return back('Check my camera','settings')+`<section class="status ${c.done?c.tone:''}" style="min-height:0"><h2>${c.active?'Checking your camera':c.done?esc(c.headline):'Does it work with the rig?'}</h2><p>${c.active?'Leave the lens cap on. About a minute.':c.done?esc(c.sentence):'Lens cap on, dial on B (or M if it has no B), lens on MF. It takes one short photo and saves it on the card.'}</p></section>`
+ +(L.length?'<div style="height:14px"></div>'+grp('',L.map(l=>`<div class="row">${mark[l.mark]}<div><b>${esc(l.text)}</b>${l.more?`<small>${esc(l.more)}</small>`:''}</div></div>`)):'')
+ +'<div class="msg" id="msg"></div>'+(c.active?'':`<div class="actions">${c.done&&c.can_try?B('main','Try real exposures','ck/try'):''}${B(c.done?(c.can_try?'':'main'):'main',c.done?'Check again':'Start the check','ck/start',j?'disabled':'')}${c.done&&c.report?B('','Copy the report','ckcopy'):''}</div>`)
+ +(c.done&&c.report?`<textarea id="ckRep" class="log" rows="8" readonly hidden aria-label="The report"></textarea><p class="note">Good or bad, a report helps others with the same camera. Copy it, then paste it into the <a href="${REPORT_FORM}" target="_blank" rel="noopener">camera report form</a> when you’re online. Nothing is sent by itself.</p>`:'')+runbar()}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}     // only offered on https pages
+ const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';a.readOnly=true;document.body.append(a);a.select();a.setSelectionRange(0,t.length);
+ let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
 app.addEventListener('change',e=>{const el=e.target;
  if(el.id==='nightSw'){const n=el.checked;if(n)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;LS('rig-theme',n?'night':'dark');return}
  if(el.id==='planFile')return loadPlanFile(el);

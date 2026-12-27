@@ -5,8 +5,8 @@ import sys
 import types
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
-import camera_check  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from rig import cameracheck as camera_check  # noqa: E402
 
 TIMEOUT, FILE_ADDED = 0, 2
 

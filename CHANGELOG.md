@@ -38,6 +38,9 @@ Each release lists what changed.
 - **Flats and darks leave the mount alone.** They used to start tracking again after Park. With **Check the first frame** on, a set of darks was
   stopped because a capped photo has no stars. They no longer change your number of frames either.
 - A setting changed on one phone shows on the others straight away.
+- **Check my camera** is on the phone page (Settings): each check gets a tick or a cross, with what to do about it, and a report you can copy.
+  No SSH needed. Not tested yet on a real camera from the page.
+- **Darks after the last run:** set how many in Flats and darks, and the page offers darks that match your lights once they're done.
 - The log says when a photo's stars are streaks.
 - The Lens page shows the longest lens that plate solving supports with your camera.
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.

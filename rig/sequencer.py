@@ -74,6 +74,7 @@ class Settings:
     park_at_end: bool = False       # when a run finishes all its frames and it's a single run or a plan's last
                                     # panel left: Park (RA and DEC back to home, tracking off; 16 Dec 2026)
     narrowband_red: bool = False    # autofocus and the focus checks measure the red channel (hydrogen-alpha filter)
+    darks_at_end: int = 0           # after the night's last lights the page offers this many matching darks; 0 = off
     mount_stop_at_end: bool = False # when a run finishes all its frames, stop the mount's tracking over USB
                                     # (needs the mount's mini-USB on the Pi; 15 Dec 2026)
 

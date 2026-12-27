@@ -117,7 +117,8 @@ The home screen lists the night's steps, and its main button is always the next 
 
 More on each make: [docs/cameras.md](docs/cameras.md).
 
-**Check your camera** in about two minutes, indoors with the lens cap on:
+**Check your camera** in about two minutes, indoors with the lens cap on: **Settings → Check my camera** on the phone page. It ends with a
+report you can copy. The same check over SSH:
 ```sh
 sudo systemctl stop star-tracker-controller
 ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py

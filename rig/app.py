@@ -58,6 +58,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .cameracheck import CheckSession
 from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
@@ -220,6 +221,7 @@ LIMITS = {  # name: (min, max)
     "dec_backlash_steps": (0, 5000), "goto_dec_max_deg": (1, 180), "goto_min_alt_deg": (0, 80),
     "goto_ra_max_deg": (1, 360), "goto_ra_rate": (2, 74), "goto_ra_takeup_deg": (0, 3), "pa_ra_turn_deg": (-120, 120), "sensor_width_px": (500, 20000),
     "site_lat": (-90, 90), "site_lon": (-180, 180), "pa_exposure_s": (0.5, 30), "refocus_pct": (0, 100),
+    "darks_at_end": (0, 200),
 }
 
 
@@ -267,19 +269,23 @@ class Rig:
         self.solver = solver
         self.polar = PolarSession(self.camera, self.settings, self.log, sim, solver=solver, ra=self.mount,
                                   is_busy=lambda: self.seq.busy or self.pointing.active or self.focus.active
-                                  or self.ftest.active)
+                                  or self.ftest.active or self.check.active)
         self.pointing = PointingSession(self.camera, self.settings, self.log, sim, solver=solver,
                                         is_busy=lambda: self.seq.busy or self.polar.active or self.focus.active
-                                        or self.ftest.active,
+                                        or self.ftest.active or self.check.active,
                                         fov_width_deg=self.fov_width_deg, dec=self.dec, ra=self.mount,
                                         home=self.home)
         self.focus = FocusSession(self.camera, self.settings, self.log, sim,
                                   is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                  or self.ftest.active)
+                                  or self.ftest.active or self.check.active)
         self.ftest = FilterTest(self.camera, self.dec, self.settings, self.log, sim,
                                 is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
-                                or self.focus.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH,
+                                or self.focus.active or self.check.active, prepare_camera=self._imaging_camera, log_path=FILTER_TEST_PATH,
                                 check_first=self._check_filter_test_frame)
+        self._cam_lock = threading.Lock()       # the status loop, against the camera check taking the camera over
+        self.check = CheckSession(self._release_camera, sim=sim, log=self.log,
+                                  is_busy=lambda: self.seq.busy or self.polar.active or self.pointing.active
+                                  or self.focus.active or self.ftest.active or self.plan_run["active"])
         self.polar.before_frame = self._alignment_camera
         self.pointing.before_frame = self._alignment_camera
         self.plans = PlanStore()
@@ -287,6 +293,7 @@ class Rig:
         self._plan_stop = threading.Event()
         self._limit_hit = False       # tracking reached the wind-up limit: the run was stopped, park after it
         self.calib = None             # "flats", "flatdarks" or "darks" while (and after) such a set runs
+        self.darks_due = None         # {"seconds", "count"} once the lights are done, if Darks after the last run is on
         self.shooting = None          # (plan id, panel index) the current run's frames count towards
         self.seq.on_frame = self._on_frame
         self.dither_check = DitherCheck(self.log)
@@ -336,6 +343,16 @@ class Rig:
             self._camera_problem = str(e)
             self.log(f"Camera: {e}")
 
+    def _release_camera(self):
+        """The camera check opens the camera itself. The status loop connects it again afterwards."""
+        with self._cam_lock:
+            self.cam_status = {}
+            if not self.sim:
+                try:
+                    self.camera.close()
+                except Exception:
+                    pass                      # it has let go of the camera all the same
+
     def _look_for_tracker(self):
         """Notice a tracker being plugged in or unplugged, and remember that this rig has one."""
         self.mount.look()
@@ -356,28 +373,32 @@ class Rig:
         """Refresh the camera status between exposures, and (re)connect if the camera appears later
         or was unplugged: the Pi may boot before the camera is switched on."""
         while True:
-            if (self.seq.state not in (State.EXPOSING, State.CLOSE_GUARD) and not self.seq.busy
-                    and not self.polar.active and not self.pointing.active and not self.focus.active
-                    and not self.ftest.active):
-                try:
-                    if not self.sim and not self.camera.connected:
-                        self.camera.connect()
-                        self._camera_problem = ""
-                        self.log(f"Camera connected: {self.camera.name}")
-                    self.cam_status = self.camera.status()
-                    if not self.sim and not any(self.cam_status.values()):
-                        raise RuntimeError("camera not answering")
-                except Exception as e:
-                    if not self.sim and not self.camera.connected:
-                        self._note_camera_problem(e)
-                    if not self.sim and self.camera.connected:
-                        self.log("Camera lost: check it's on and the USB cable")
-                        try:
-                            self.camera.close()
-                        except Exception:
-                            pass                  # it has let go of the camera all the same
-                    self.cam_status = {}
+            with self._cam_lock:
+                self._refresh_camera()
             time.sleep(10)
+
+    def _refresh_camera(self):
+        if (self.seq.state not in (State.EXPOSING, State.CLOSE_GUARD) and not self.seq.busy
+                and not self.polar.active and not self.pointing.active and not self.focus.active
+                and not self.ftest.active and not self.check.active):
+            try:
+                if not self.sim and not self.camera.connected:
+                    self.camera.connect()
+                    self._camera_problem = ""
+                    self.log(f"Camera connected: {self.camera.name}")
+                self.cam_status = self.camera.status()
+                if not self.sim and not any(self.cam_status.values()):
+                    raise RuntimeError("camera not answering")
+            except Exception as e:
+                if not self.sim and not self.camera.connected:
+                    self._note_camera_problem(e)
+                if not self.sim and self.camera.connected:
+                    self.log("Camera lost: check it's on and the USB cable")
+                    try:
+                        self.camera.close()
+                    except Exception:
+                        pass                  # it has let go of the camera all the same
+                self.cam_status = {}
 
     def status(self) -> dict:
         st = self.seq.status()
@@ -385,7 +406,7 @@ class Rig:
                   simulation=self.sim, log=list(self.log.lines), log_seq=self.log.seq,
                   ra_moving=self.ra.pulsing, dec_moving=self.dec.moving, polar=self.polar.status(),
                   plans=self.plans.summary(), pointing=self.pointing.status(), focus=self.focus.status(),
-                  filter_test=self.ftest.status(), mount=self.mount.status(),
+                  filter_test=self.ftest.status(), camera_check=self.check.status(), mount=self.mount.status(),
                   tracker={**self.mount.tracker(),
                            "missing": self.settings.tracker_seen and not self.mount.present()},
                   frame_focus=self.frame_focus,
@@ -393,7 +414,7 @@ class Rig:
                                                        "time": time.strftime("%H:%M:%S", time.localtime(self.latest[2]))},
                   shooting=None if not self.shooting else {"plan": self.shooting[0], "index": self.shooting[1]},
                   plan_run=dict(self.plan_run), calib=self.CALIB.get(self.calib) if self.seq.busy else None,
-                  settings_rev=self.settings_rev)
+                  darks_due=self.darks_due, settings_rev=self.settings_rev)
         st.pop("settings", None)
         return st
 
@@ -452,8 +473,10 @@ class Rig:
             return
         if self.calib:
             return                            # flats or darks: nothing to park or stop
+        left = self._panels_left()
+        if state == State.DONE and not left:
+            self._offer_darks()
         if state == State.DONE and self.settings.park_at_end:
-            left = self._panels_left()
             if left:
                 self.log(f"Run finished: {left} more panel{'s' if left > 1 else ''} to shoot in the plan, so not parking")
                 return
@@ -545,7 +568,7 @@ class Rig:
         p = self.plans.get()
         if not p:
             return "No plan: send one from the planner first"
-        if self.plan_run["active"] or self.seq.busy or self.pointing.active:
+        if self.plan_run["active"] or self.seq.busy or self.pointing.active or self.check.active:
             return "Busy: a run, Go to or plan is already going"
         if not (self.pointing.auto_ra and self.pointing.auto_dec):
             return ("Run whole plan needs RA and DEC by motor in Go to (Settings), and the tracker on USB")
@@ -621,6 +644,7 @@ class Rig:
             if done_all:
                 if skipped:
                     self._plan_say(f"Plan done except {len(skipped)} panel(s) too low just now")
+                    self._offer_darks()
                     if self.settings.park_at_end and not self._limit_hit:
                         self.pointing.command("park")
                 else:
@@ -658,6 +682,8 @@ class Rig:
             return "Stop the run first"
         if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
             return "Stop polar alignment, pointing, focusing or the filter test first"
+        if self.check.active:
+            return "Wait for the camera check to finish"
         self.log("Shutting down: unplug in about 20 s")
         if self.sim:
             return None
@@ -901,6 +927,8 @@ class Rig:
         self.camera.ensure("imageformat", self.settings.pa_format)
 
     def camera_settings(self) -> dict:
+        if self.check.active:
+            return {"connected": False, "error": "The camera check is using the camera"}
         if not self.sim and not self.camera.connected:
             return {"connected": False, **({"error": self._camera_problem} if self._camera_problem else {})}
         try:
@@ -912,6 +940,8 @@ class Rig:
     def _camera_in_use(self) -> str | None:
         if self.seq.busy:
             return "Can't change camera settings during a run"
+        if self.check.active:
+            return "The camera check is using the camera"
         if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
             return "Can't change camera settings while polar alignment, pointing, focusing or the filter test is using the camera"
         if not self.sim and not self.camera.connected:
@@ -1015,13 +1045,17 @@ class Rig:
         """A set of flats, flat darks or darks. The mount is left alone (parked stays parked), nothing is dithered or
         measured, and it doesn't count towards the plan. Darks are the same length as the lights unless told."""
         kind = str(body.get("kind", ""))
+        if kind == "later":
+            self.darks_due = None
+            return None
         if kind not in self.CALIB:
             return "Choose flats, flat darks or darks"
         if self.plan_run["active"]:
             return "A plan is running: flats and darks wait until it ends"
+        due = self.darks_due if kind == "darks" and body.get("due") else None
         try:
-            seconds = float(body.get("seconds") or self.settings.sub_s)
-            count = int(body.get("count") or 20)
+            seconds = float(due["seconds"] if due else body.get("seconds") or self.settings.sub_s)
+            count = int(due["count"] if due else body.get("count") or 20)
         except (TypeError, ValueError):
             return "Seconds and frames must be numbers"
         for name, v in (("sub_s", seconds), ("num_subs", count)):
@@ -1032,6 +1066,13 @@ class Rig:
         if not err:
             self.log(f"{self.CALIB[kind]}: {count} x {seconds:g} s, the mount is left alone")
         return err
+
+    def _offer_darks(self):
+        """After the last lights of the night: remember the darks that match them, for the page to offer."""
+        if self.settings.darks_at_end > 0:
+            self.darks_due = {"seconds": self.seq.s.sub_s, "count": self.settings.darks_at_end}
+            self.log(f"Darks next: {self.settings.darks_at_end} x {self.seq.s.sub_s:g} s. Put the lens cap on, then start "
+                     "them from the page")
 
     def _mode_dial_problem(self) -> str | None:
         """The camera's mode dial is wrong for the rig (say Tv): checked first at Start, as it's the real cause
@@ -1059,6 +1100,8 @@ class Rig:
                 return "Focusing is using the camera: wait for it or press Stop first"
             if self.ftest.active:
                 return "The filter test is running: stop it first"
+            if self.check.active:
+                return "The camera check is using the camera: wait for it to finish"
             err = self._mode_dial_problem()
             if err:
                 return err
@@ -1087,8 +1130,11 @@ class Rig:
             self.calib = calib and calib[0]
             if calib:                         # its own lengths; the settings for the lights stay as they are
                 self.seq.s = replace(self.settings, sub_s=calib[1], num_subs=calib[2], dither_every=0, pre_delay_s=0.0)
+                if self.calib == "darks":
+                    self.darks_due = None
             else:
                 self.seq.s = self.settings
+                self.darks_due = None
             self.seq.resume()
             self.seq.start()
         elif c == "pause":
@@ -1272,6 +1318,8 @@ def make_handler(rig: Rig):
                     err = "Camera not connected: switch it on and check the USB cable"
                 else:
                     err = rig.focus.command(c, b.get("dir"), b.get("size"), b.get("count", 1))
+            elif self.path == "/cameracheck":
+                err = rig.check.command(str(self._body().get("c", "")))
             elif self.path == "/filtertest":
                 b = self._body()
                 err = rig.ftest.command(str(b.get("c", "")), b)
