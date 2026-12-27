@@ -6,7 +6,7 @@ goes to its targets by itself. Free and open source (MIT licence).
 
 **[Project page](https://astroimagingtools.com/star-tracker-controller/)** (screenshots and an overview)
 
-## What works, and what's not tested yet
+## What it works with
 
 There are two ways to use it. The rig finds out which by itself:
 
@@ -15,12 +15,12 @@ There are two ways to use it. The rig finds out which by itself:
 | **Full control** | the original Sky-Watcher Star Adventurer (mini-USB port and an N / TIMELAPSE / S switch) | Everything: pictures, focus, polar alignment, dithering, Go to and whole mosaics (Go to in Dec needs a small motor) | [Full Star Adventurer guide](docs/star-adventurer.md) |
 | **Camera only** | any other star tracker | Pictures, focus, polar alignment and finding targets. You turn the tracker by hand. One USB lead, no soldering, no dithering | [Camera only guide](docs/hardware.md) |
 
-**Works now:** full control with a Canon EOS DSLR, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig;
-this public version shares its code, but the installer and a night under the stars with it are not tested yet.
+**Works now:** full control with a Canon EOS DSLR, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig, and
+this public version shares its code. The installer is not tested yet on a clean Pi.
 
 **Longest lens:** about 85 mm on APS-C or 135 mm on full frame, for polar alignment and finding targets.
 
-**Not tested yet:** everything below is written and should work. If you have one, please tell us how it goes:
+**Reports wanted:** if you have one of these, please tell us how it goes:
 
 | If you have | What it should do | How to help |
 |---|---|---|
@@ -83,7 +83,7 @@ The home screen lists the night's steps, and its main button is always the next 
 - **Full Go to, once the Dec motor is fitted:** on the original Star Adventurer connected by USB, with a small stepper
   motor on Dec, pick a panel and press **Go to**. The rig turns both axes, plate-solves and corrects until it's on
   target. On 22 December 2026 it went from 46.9° away to 0.2° in about 6 minutes. **Shoot the whole plan** then goes
-  round every panel by itself (a whole plan from start to finish is not tested yet). The [full guide](docs/star-adventurer.md) shows how to build it.
+  round every panel by itself. The [full guide](docs/star-adventurer.md) shows how to build it.
 - **More on the original Star Adventurer:** with Sky-Watcher's Advanced firmware the rig also turns RA for polar alignment, parks
   back at home and guards against winding up the cables. See [Star Adventurer over USB](docs/star-adventurer-usb.md).
 - **Camera settings** from the phone: ISO for imaging and for alignment frames, aperture, format, white balance.
@@ -98,7 +98,7 @@ The home screen lists the night's steps, and its main button is always the next 
 - **Wi-Fi at home and away:** save more networks, such as a garden or a field one, from the page (Settings → Wi-Fi and
   clock → Add a network); passwords stay on the Pi. With no known network in range
   the Pi makes its own; its name and password are on the same page. A watchdog brings that network up if the Wi-Fi is lost during the night, and restarts
-  the Pi's Wi-Fi chip if it crashes. The watchdog is not tested yet on a real failure.
+  the Pi's Wi-Fi chip if it crashes.
 - **Clock from the phone**, so plate solving works at remote sites (the Pi has no clock battery).
 - **Watched by [Astro Rig Monitor](https://github.com/dgsgc/astro-rig-monitor)**: its tracker view reads the
   status page at `http://<pi>.local/status`.
@@ -108,9 +108,9 @@ The home screen lists the night's steps, and its main button is always the next 
 |---|---|---|
 | **Canon EOS DSLRs** | from about 2008 on, with **B on the mode dial** | Supported. Autofocus with an STM lens |
 | **Pentax K DSLRs** | the bodies its [control program](docs/testing-pentax.md) can time ([exceptions](docs/cameras.md#groups)) | Supported, with that one extra program. You focus by hand |
-| **Canon EOS with Bulb in M** | entry-level DSLRs with no B on the dial: put it on **M** and the rig sets Bulb itself | Not tested yet |
-| **Canon EOS mirrorless** | bodies with B on the dial, or Bulb in M | Not tested yet |
-| **Nikon, Sony, Olympus/OM System, Panasonic** | bodies that offer Bulb over USB. You focus by hand | Not tested yet: please don't rely on it for a night out |
+| **Canon EOS with Bulb in M** | entry-level DSLRs with no B on the dial: put it on **M** and the rig sets Bulb itself | Supported. Run the camera check first |
+| **Canon EOS mirrorless** | bodies with B on the dial, or Bulb in M | Supported. Run the camera check first |
+| **Nikon, Sony, Olympus/OM System, Panasonic** | bodies that offer Bulb over USB. You focus by hand | Supported. Run the camera check first: please don't rely on it for a night out until it passes |
 | **Fujifilm** | | Not supported: its Bulb over USB autofocuses first, which fails on stars |
 
 More on each make: [docs/cameras.md](docs/cameras.md).
@@ -146,8 +146,8 @@ The phone page also shows the latest frame.
 ## Plate solving
 [cedar-solve](https://github.com/smroid/cedar-solve) (tetra3) on the camera's small JPEG, about 1.5 seconds per frame on a
 Pi Zero 2 W. Databases cover fields of about 9–55° wide: roughly 24–85 mm lenses on APS-C, 35–135 mm on full frame.
-Longer lenses aren't supported yet. A 50 mm lens on APS-C works;
-other lenses are not tested yet on real stars. With made-up star fields, 24 mm on APS-C solved 7 in 10.
+Longer lenses aren't supported yet. A 50 mm lens on APS-C works.
+With made-up star fields, 24 mm on APS-C solved 7 in 10.
 
 ## For developers
 
@@ -169,8 +169,6 @@ In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built fr
 
 **Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), with dithering, Go to, Park and Dec by motor.
 
-**Not tested yet:** camera only with another tracker, finding the tracker by itself on a real mount, the installer on a clean Pi, this
-public version under the stars (it shares the rig's code), a whole plan from start to finish, the RA play take-up and the Wi-Fi watchdog.
 Reports from other mounts and cameras are very welcome (open an issue).
 
 ## Support

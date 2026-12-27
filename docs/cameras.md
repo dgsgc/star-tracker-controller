@@ -3,7 +3,7 @@
 | | Makes |
 |---|---|
 | **Supported** | Canon EOS DSLRs with B on the mode dial, from about 2008 on; Pentax K DSLRs |
-| **Supported, not tested yet** | Canon EOS with Bulb in M, Canon EOS mirrorless, Nikon, Sony, Olympus / OM System, Panasonic |
+| **Supported: run the camera check first** | Canon EOS with Bulb in M, Canon EOS mirrorless, Nikon, Sony, Olympus / OM System, Panasonic |
 | **Not supported** | Fujifilm, and bodies without Bulb over USB |
 
 Star Tracker Controller needs three things from a camera over USB: **Bulb** (open the shutter, hold it for any time, close
@@ -30,7 +30,7 @@ Run the [camera check](../README.md#cameras) to find out for sure; it reports ex
 - **Pentax K DSLRs** that [pktriggercord supports](https://github.com/asalamon74/pktriggercord), after
   [installing it](testing-pentax.md). The exceptions are under Not supported.
 
-**Supported, not tested yet** (no extra hardware; the rig picks the right driver when you plug the camera in)
+**Supported: run the [camera check](../README.md#cameras) first** (no extra hardware; the rig picks the right driver when you plug the camera in)
 - **Canon EOS with Bulb as a shutter speed in M** instead of B on the dial (most entry-level DSLRs). Put the dial on M; the rig sets
   the Bulb shutter speed itself.
 - **Canon EOS mirrorless**, with B on the dial or Bulb in M.

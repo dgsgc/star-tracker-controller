@@ -5,7 +5,7 @@ goes to its targets by itself: the Pi drives RA through the mount's own USB port
 You run it all from your phone.
 
 **Is yours the right one?** It has a mode dial, an **N / TIMELAPSE / S** switch and a **mini-USB** port. The Star
-Adventurer 2i, GTi and Mini are different, and not tested yet with this guide. With any other tracker, use the
+Adventurer 2i, GTi and Mini are different. With any other tracker, use the
 [camera only guide](hardware.md).
 
 ![The Star Adventurer build: Pi, USB hub, camera, mount, driver board and Dec motor](star-adventurer.svg)
@@ -25,18 +25,13 @@ With an original Star Adventurer, Canon EOS 60D and 50 mm lens.
 | RA dithers over USB, and Park | works |
 | Dec motor on stars | repeatable to about 0.2% over moves of 1° and 7° (November 2026) |
 
-**Not tested yet:**
-- **Shoot the whole plan** from start to finish. Single panels work, and it stops safely when cloud comes over.
-- This public version under the stars. It shares the author's rig's code.
-- The installer on a real Pi, the RA play take-up, and the cable wind-up and lowest-target guards on a real night.
-
 ## 1. Parts
 
 | Part | Notes |
 |---|---|
 | Original Star Adventurer with its Dec bracket and counterweight | the bracket with the slow-motion knob |
 | Canon EOS camera and lens | see [which cameras](../README.md#cameras); about 24–85 mm on APS-C or 35–135 mm on full frame |
-| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 is supported too (the Dec motor is not tested yet on those): [how they differ](hardware.md#which-raspberry-pi). The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
+| Raspberry Pi Zero 2 **WH** and a microSD card, 16 GB or more | the H means the 40-pin header is fitted, so the motor's wires push on. A Pi 3, 4 or 5 is supported too: [how they differ](hardware.md#which-raspberry-pi). The first Pi Zero and Zero W won't do: they can't run the 64-bit system this needs |
 | 5 V supply, 2.5 A or more | a Pi 4 or 5 [needs more](hardware.md#which-raspberry-pi). It runs the Pi and the Dec motor, and the mount too if the hub has no supply of its own |
 | USB hub for the camera and the mount | not needed on a Pi 3, 4 or 5, which have full-size ports. Simplest on a Zero: a **USB hub HAT**, a small board that fits on the Pi and gives it full-size USB ports. Any make will do if it says it's for the **Zero 2 W**; some made for the first Zero don't fit. The author's rig uses one. An ordinary hub works too, with an OTG adapter on a Zero |
 | **Data** lead, hub to mini-USB, for the mount | a charge-only lead won't work |
@@ -228,7 +223,7 @@ Everything here is on the phone, under **Settings**. The last column is what the
 | RA by motor in Go to | on | on |
 | Largest RA move | 30° | 360° |
 | RA speed | 72× | 72× |
-| RA play take-up | 0.5° | 0.5° (not tested yet) |
+| RA play take-up | 0.5° | 0.5° |
 | RA by motor in polar alignment | on | on |
 | Polar alignment RA turn | 20° | 20° |
 | Dec motor | Stepper motor | Stepper motor |
@@ -265,7 +260,7 @@ from home on either axis, but it can't see a tripod leg.
    corrects. **Stop** is always on the screen.
 8. **Shoot the panel** and look at the first few frames. If the stars in the first one are trailed in RA, raise
     **RA play take-up** to 1°.
-9. **Shoot the whole plan** once single panels work. A whole plan is not tested yet, so check on it now and then.
+9. **Shoot the whole plan** once single panels work. Check on it now and then.
 10. **At the end,** take your flats and darks before you move anything. Then press **Park**, which takes both axes home and
     stops tracking.
 

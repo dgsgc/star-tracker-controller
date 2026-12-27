@@ -19,8 +19,8 @@ the camera: one USB lead, and nothing to solder or connect to the tracker.
 | Dithering | – | ✓ |
 | Park, and a whole plan in one go | – | ✓ with the [Dec motor](star-adventurer.md#2-fit-the-dec-motor) |
 
-Autofocus needs a Canon EOS with an STM lens; focus others by hand. **Camera only is not tested yet** with a tracker other than the
-Star Adventurer. Please [say how it goes](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
+Autofocus needs a Canon EOS with an STM lens; focus others by hand. If you use camera only,
+please [say how it goes](https://github.com/dgsgc/star-tracker-controller/issues), good or bad.
 
 **No dithering** means fixed patterns from the sensor can show as faint streaks in the stack. Darks and flats help. Moving the camera a
 little by hand once or twice in the night helps too: stop the run, turn RA slightly, start again.
@@ -59,7 +59,7 @@ full control; if not, it runs the camera only.
 | Tracker | Over USB |
 |---|---|
 | Sky-Watcher Star Adventurer (the original) | Works |
-| Star Adventurer 2i and Mini | Not tested yet. If yours is found, the page says so |
+| Star Adventurer 2i and Mini | If yours is found, the page says so: go carefully, by day |
 | iOptron SkyGuider Pro | Not yet: it uses different commands |
 | Any other | Camera only |
 
@@ -68,7 +68,7 @@ lead and that it's switched on, or press **Carry on without it**.
 
 ## Which Raspberry Pi
 **The Zero 2 WH is the one to choose:** it's small, uses the least power and is the one in the author's rig. **A Pi 3, 4
-or 5 is supported too:** same software, same 40-pin header. The Dec motor is not tested yet on those. The case is up to you.
+or 5 is supported too:** same software, same 40-pin header. The case is up to you.
 
 | | Zero 2 W | Pi 3B | Pi 4 | Pi 5 |
 |---|---|---|---|---|

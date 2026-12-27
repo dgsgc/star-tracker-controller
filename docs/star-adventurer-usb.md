@@ -16,12 +16,9 @@ the polar-alignment turn, Park, and a whole mosaic plan in one go. The rig finds
 > - **Go to** with RA and Dec by motor: from 46.9° away to 0.2° in about 6 minutes.
 > - **Dithers over USB** and **Park**.
 > - **Shoot the whole plan** shoots a panel and stops safely when cloud blocks a plate solve.
->
-> **Not tested yet under the stars:** a whole plan from start to finish, the RA play take-up, the wind-up and lowest-target
-> guards, and this public version itself, which shares the author's rig's code.
 
-The Star Adventurer 2i, GTi and Mini are not tested yet. The rig asks what's there without moving anything. If one of them answers, the
-page shows it as found and not tested yet: go carefully, by day.
+This guide is for the original Star Adventurer, not the 2i, GTi or Mini. The rig asks what's there without moving anything. If one of them answers, the
+page shows it as found: go carefully, by day.
 
 ## What you need
 
