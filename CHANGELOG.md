@@ -35,6 +35,9 @@ Each release lists what changed.
   leaves either the old file or the new one, never half of one.
 - **A clearer polar alignment screen:** the total error in large figures with arrows for the bolts, the time left while RA turns, and
   **Try again** and **Check again** buttons.
+- **Flats and darks leave the mount alone.** They used to start tracking again after Park. With **Check the first frame** on, a set of darks was
+  stopped because a capped photo has no stars. They no longer change your number of frames either.
+- A setting changed on one phone shows on the others straight away.
 - The log says when a photo's stars are streaks.
 - The Lens page shows the longest lens that plate solving supports with your camera.
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.

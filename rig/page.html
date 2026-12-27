@@ -208,7 +208,7 @@ function headline(){
   if(st.busy)return {t:st.state==='Refocusing'?'warn':'',h:st.state==='Refocusing'?'Refocusing':'Shooting '+esc(shootName||R.panel||''),...runP()};
   return {h:'Running the plan',p:esc(R.message||'')}}
  if(j==='run'){const r=runP();if(st.state==='Refocusing')return {t:'warn',h:'Refocusing',p:'Stars grew since the start. The run carries on afterwards.',pr:r.pr};
-  return {h:shootName?'Shooting '+esc(shootName):'Shooting',...r}}
+  return {h:st.calib?esc(st.calib):shootName?'Shooting '+esc(shootName):'Shooting',...r}}
  if(j==='polar'){if(p.state==='live'&&p.problem)return {t:'warn',h:esc(p.problem),p:esc(p.message)+' The numbers below are from the last good photo. Still trying.',figs:1};
   if(p.state==='live'&&p.error)return {h:'Turn the bolts',p:p.error.total_arcmin<PA_OK?'Good enough. Tighten the bolts, check it hasn’t jumped, then press Done.':'Turn a little, let go, and wait for the next photo.',figs:1};
   return {h:p.state==='turning'?'Turning RA':'Taking a frame',pr:p.turn?p.turn.pct:null,p:p.state==='turning'?'Keep clear of the mount.'+(p.turn&&p.turn.left_s?' About '+p.turn.left_s+' s left.':''):esc(p.message||'Polar alignment')}}
@@ -277,7 +277,7 @@ const SCREENS={
   return back('Shoot without a plan')+`<div class="body">${pic()}<div class="side">${status()}
   ${j?'':grp('',[num('sub_s','Sub length','','s','min="1"'),num('num_subs','Subs','','','min="1"'),...(hasTr()?[num('dither_every','Dither every','0 = off','frames','min="0"')]:[])])}
   <div class="actions">${j==='run'?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:j?stopBtn():B('main','Start','start')}</div></div></div>`}},
- calib:{key:()=>[job()].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering.</p>
+ calib:{key:()=>[job()].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering, and the mount is left alone.</p>
   ${grp('',[`<div class="row"><div><b>Flats</b><small>Panel on, cap off. Aim for about 40%.</small></div><input type="number" id="flatS" min="1" step="1" style="width:64px" value="${LS('rig-flat-s')||2}"><span class="unit">s</span><button class="mini" data-a="cal/flat">Start</button></div>`,
    `<div class="row"><div><b>Flat darks</b><small>Cap on, same length as the flats</small></div><button class="mini" data-a="cal/fdark">Start</button></div>`,
    `<div class="row"><div><b>Darks</b><small>Cap on. ${S.sub_s} s, the same as your last lights</small></div><button class="mini" data-a="cal/dark">Start</button></div>`])}
@@ -425,13 +425,9 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='ft_start'){const offs=$('ftOff').value.split(/[ ,;]+/).filter(x=>x).map(Number);if(offs.some(isNaN)){say('Positions: numbers separated by commas');return}
   LS('rig-ft-exp',$('ftExp').value);LS('rig-ft-n',$('ftN').value);LS('rig-ft-off',$('ftOff').value);api('/filtertest',{c:'start',exposure:+$('ftExp').value,frames:+$('ftN').value,offsets:offs})}
  else if(k==='cal')calibrate(v);});
-// Flats and darks: a plain run with fixed lengths and dithering off; the dither setting comes back when it ends
-async function calibrate(kind){const n=+$('calN').value||20,fs=+$('flatS').value||2;LS('rig-flat-s',fs);LS('rig-cal-n',n);
- const sub=kind==='dark'?S.sub_s:fs;if(LS('rig-cal-dither')===null||LS('rig-cal-dither')==='')LS('rig-cal-dither',String(S.dither_every));
- const keepSub=LS('rig-cal-sub')||'';if(!keepSub)LS('rig-cal-sub',String(S.sub_s));
- if(await api('/settings',{sub_s:sub,num_subs:n,dither_every:0},true)===null)return;api('/cmd',{c:'start'});}
-function calibrateDone(){const d=LS('rig-cal-dither'),s=LS('rig-cal-sub');if(d!==null&&d!==''&&st&&!st.busy){const body={dither_every:+d};if(s)body.sub_s=+s;
- fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(r.ok){LS('rig-cal-dither','');LS('rig-cal-sub','');loadSettings()}})}}
+// Flats and darks: the rig runs a set by itself, without touching the settings for the lights
+function calibrate(kind){const n=+$('calN').value||20,fs=+$('flatS').value||2;LS('rig-flat-s',fs);LS('rig-cal-n',n);
+ return api('/calib',{kind:{flat:'flats',fdark:'flatdarks',dark:'darks'}[kind],seconds:kind==='dark'?S.sub_s:fs,count:n})}
 app.addEventListener('change',e=>{const el=e.target;
  if(el.id==='nightSw'){const n=el.checked;if(n)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;LS('rig-theme',n?'night':'dark');return}
  if(el.id==='planFile')return loadPlanFile(el);
@@ -473,11 +469,11 @@ async function addWifi(b){const ssid=$('wPick').value||$('wName').value,near=wif
 let clockNote='';
 async function sendTime(){try{const r=await (await fetch('/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ms:Date.now()})})).json();
  clockNote=r.changed?'Set from this phone':(r.reason==='synced from the internet'?'Internet time':(r.reason==='already right'?'Right':r.reason||'–'));setT('nClock',clockNote)}catch(e){}}
-let wasBusy=false,firstStatus=true;
+let setRev=null,firstStatus=true;
 async function poll(){if(off)return pollOff();
  try{st=await (await fetch('/status')).json();offline=false}catch(e){if(off)return;offline=true;render();update();return}
  if(firstStatus){firstStatus=false;if(st.polar&&st.polar.site_set===false&&!location.hash)location.hash='setup-site'}
- if(wasBusy&&!st.busy)calibrateDone();wasBusy=st.busy;
+ if(st.settings_rev!==setRev){const first=setRev===null;setRev=st.settings_rev;if(!first)loadSettings()}      // changed here or on another phone
  render();update()}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 scr=location.hash.slice(1);

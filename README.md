@@ -18,6 +18,8 @@ There are two ways to use it. The rig finds out which by itself:
 **Works now:** full control with a Canon EOS DSLR, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig, and
 this public version shares its code. The installer is not tested yet on a clean Pi.
 
+**[Will it work with mine?](docs/will-it-work.md)** lists trackers, cameras, lenses and Raspberry Pis, with what works and what isn't tested yet.
+
 **Longest lens:** about 85 mm on APS-C or 135 mm on full frame, for polar alignment and finding targets.
 
 **Reports wanted:** if you have one of these, please tell us how it goes:

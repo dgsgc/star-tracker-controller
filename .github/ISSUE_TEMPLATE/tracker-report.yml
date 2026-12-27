@@ -1,0 +1,52 @@
+name: Tracker report
+description: Tell others how Star Tracker Controller went with your tracker
+title: "Tracker report: "
+labels: ["tracker report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Good or bad, it helps the next person with the same tracker. Please leave out anything private (your location, addresses, passwords).
+  - type: input
+    id: tracker
+    attributes:
+      label: Star tracker
+      placeholder: e.g. Star Adventurer 2i, SkyGuider Pro
+    validations:
+      required: true
+  - type: dropdown
+    id: use
+    attributes:
+      label: How you used it
+      options: ["Camera only: nothing connected to the tracker", "Full control: tracker on USB"]
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How it went
+      options: ["It worked", "Partly", "It didn't work"]
+    validations:
+      required: true
+  - type: input
+    id: kit
+    attributes:
+      label: Camera, lens and Raspberry Pi
+      placeholder: e.g. Canon EOS 600D, 50 mm f/1.8, Pi Zero 2 W
+    validations:
+      required: true
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What you used
+      options:
+        - label: Took a run of pictures
+        - label: Focus
+        - label: Polar alignment
+        - label: Finding a target
+        - label: Dithering (full control only)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What went well or badly, and the tracker's firmware version if you know it. Settings → Log on the phone page helps if something failed.

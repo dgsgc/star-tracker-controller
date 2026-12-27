@@ -368,6 +368,7 @@ class FocusSession:
                 self.message = f"Only {n} stars: too few to judge focus (twilight, cloud, or use longer focus frames)"
                 return None
             self._record(self.last["arcsec"])
+            self._clear_stale()
             return self.last["arcsec"]
         data, name = self._take_frame()
         if data is None:
@@ -405,7 +406,13 @@ class FocusSession:
             self.message = f"Only {n} stars: too few to judge focus (twilight, cloud, or use longer focus frames)"
             return None
         self._record(self.last["arcsec"])
+        self._clear_stale()
         return self.last["arcsec"]
+
+    def _clear_stale(self):
+        """A good frame after a poor one: the poor frame's message no longer holds."""
+        if self.message.startswith(("Only ", "No star", "First frame")):
+            self.message = f"Stars {self.last['arcsec']:.0f}\" from {self.last['stars']} stars"
 
     def _keep(self) -> float:
         """The share of the frame's width and height autofocus measures: most of it with a narrowband filter, which

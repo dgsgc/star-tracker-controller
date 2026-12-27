@@ -51,7 +51,7 @@ import subprocess
 import threading
 import time
 import urllib.parse
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -243,6 +243,7 @@ class Rig:
                 self.log("Camera not found yet: switch it on (mode dial on B, or M if it has no B); it connects by itself")
                 self._note_camera_problem(e)
         self.settings = load_settings()
+        self.settings_rev = 0         # goes up with each change, so other phones' pages read them again
         if self.settings.dec_drive not in DRIVES:
             self.settings.dec_drive = "none"
         self.dec = make_dec(self.settings.dec_drive, self.backend, self.settings.dec_backlash_steps)
@@ -285,6 +286,7 @@ class Rig:
         self.plan_run = {"active": False, "panel": None, "message": ""}   # Run whole plan (16 Dec 2026)
         self._plan_stop = threading.Event()
         self._limit_hit = False       # tracking reached the wind-up limit: the run was stopped, park after it
+        self.calib = None             # "flats", "flatdarks" or "darks" while (and after) such a set runs
         self.shooting = None          # (plan id, panel index) the current run's frames count towards
         self.seq.on_frame = self._on_frame
         self.dither_check = DitherCheck(self.log)
@@ -340,6 +342,7 @@ class Rig:
         if self.mount.present() and not self.settings.tracker_seen:
             self.settings.tracker_seen = True
             save_settings(self.settings)
+            self.settings_rev += 1
 
     def _tracker_loop(self):
         while True:
@@ -389,7 +392,8 @@ class Rig:
                   latest=None if not self.latest else {"file": self.latest[0],
                                                        "time": time.strftime("%H:%M:%S", time.localtime(self.latest[2]))},
                   shooting=None if not self.shooting else {"plan": self.shooting[0], "index": self.shooting[1]},
-                  plan_run=dict(self.plan_run))
+                  plan_run=dict(self.plan_run), calib=self.CALIB.get(self.calib) if self.seq.busy else None,
+                  settings_rev=self.settings_rev)
         st.pop("settings", None)
         return st
 
@@ -446,6 +450,8 @@ class Rig:
             if err:
                 self.log(f"Park: {err}")
             return
+        if self.calib:
+            return                            # flats or darks: nothing to park or stop
         if state == State.DONE and self.settings.park_at_end:
             left = self._panels_left()
             if left:
@@ -688,6 +694,8 @@ class Rig:
                 return
             data, name = self.camera.download(*exp.jpeg), exp.jpeg[1]
             self.latest = (name, data, time.time())      # shown on the page (Latest frame)
+        if self.calib:
+            return                      # no stars to measure or check
         panel = None
         if self.shooting:
             p = self.plans.get(self.shooting[0])
@@ -969,6 +977,7 @@ class Rig:
             setattr(self.settings, f.name, getattr(new, f.name))
         self.dec.backlash_steps = self.settings.dec_backlash_steps
         save_settings(self.settings)
+        self.settings_rev += 1
         self.log("Settings saved")
         if drive_changed:
             self._swap_dec()
@@ -1000,6 +1009,30 @@ class Rig:
         self.pointing.dec = self.dec
         self.log(f"DEC drive: {self.settings.dec_drive}")
 
+    CALIB = {"flats": "Flats", "flatdarks": "Flat darks", "darks": "Darks"}
+
+    def calibrate(self, body: dict) -> str | None:
+        """A set of flats, flat darks or darks. The mount is left alone (parked stays parked), nothing is dithered or
+        measured, and it doesn't count towards the plan. Darks are the same length as the lights unless told."""
+        kind = str(body.get("kind", ""))
+        if kind not in self.CALIB:
+            return "Choose flats, flat darks or darks"
+        if self.plan_run["active"]:
+            return "A plan is running: flats and darks wait until it ends"
+        try:
+            seconds = float(body.get("seconds") or self.settings.sub_s)
+            count = int(body.get("count") or 20)
+        except (TypeError, ValueError):
+            return "Seconds and frames must be numbers"
+        for name, v in (("sub_s", seconds), ("num_subs", count)):
+            lo, hi = LIMITS[name]
+            if not lo <= v <= hi:
+                return f"{'Seconds' if name == 'sub_s' else 'Frames'} must be between {lo} and {hi}"
+        err = self.command("start", calib=(kind, seconds, count))
+        if not err:
+            self.log(f"{self.CALIB[kind]}: {count} x {seconds:g} s, the mount is left alone")
+        return err
+
     def _mode_dial_problem(self) -> str | None:
         """The camera's mode dial is wrong for the rig (say Tv): checked first at Start, as it's the real cause
         when the ISO or aperture then can't be set."""
@@ -1011,7 +1044,8 @@ class Rig:
             return None
         return w[0] if w else None
 
-    def command(self, c: str, shoot=None) -> str | None:
+    def command(self, c: str, shoot=None, calib=None) -> str | None:
+        """calib: (kind, seconds, frames) for a set of flats or darks."""
         if c == "start":
             if self.seq.busy:
                 return "A run is already going"
@@ -1040,16 +1074,21 @@ class Rig:
                 self.camera.ensure("imageformat", self.settings.image_format)
             except Exception as e:
                 return f"Couldn't set the image format ({self.settings.image_format}): {e}"
-            msg, err = self.mount.ensure_tracking()
+            msg, err = (None, None) if calib else self.mount.ensure_tracking()
             if err:
                 return f"Not started: {err}. Check the tracker is on and its switch is in the middle (or on N)"
             if msg:
                 self.log(msg)
-            if not self.mount.present() and self.settings.dither_every > 0:
+            if not calib and not self.mount.present() and self.settings.dither_every > 0:
                 self.log("No tracker on USB: running the camera only, without dithers")
             self._reset_frame_focus()
             self.dither_check.reset()
             self.shooting = shoot
+            self.calib = calib and calib[0]
+            if calib:                         # its own lengths; the settings for the lights stay as they are
+                self.seq.s = replace(self.settings, sub_s=calib[1], num_subs=calib[2], dither_every=0, pre_delay_s=0.0)
+            else:
+                self.seq.s = self.settings
             self.seq.resume()
             self.seq.start()
         elif c == "pause":
@@ -1221,6 +1260,8 @@ def make_handler(rig: Rig):
                     err = rig.point(b)
             elif self.path == "/settings":
                 err = rig.set_settings(self._body())
+            elif self.path == "/calib":
+                err = rig.calibrate(self._body())
             elif self.path == "/cmd":
                 b = self._body()
                 err = rig.command(str(b.get("c", "")))
