@@ -110,7 +110,7 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 <script>
 // ---------------- icons and small builders ----------------
 const ic=(d,w=2)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const I={logo:ic('M5 9h3l1.6-2.4h4.8L16 9h3v10H5zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 3.5v3M17.5 5h3',1.9),
+const I={logo:'<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="20" height="14" rx="3"/><circle cx="14" cy="19" r="4"/><path d="M9 12l2-3h6l2 3"/></g><path d="M26.5 2.2l1.06 2.74 2.74 1.06-2.74 1.06-1.06 2.74-1.06-2.74-2.74-1.06 2.74-1.06z" fill="currentColor"/></svg>',
  gear:ic('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z'),
  back:ic('M15 5l-7 7 7 7',2.2),chev:ic('M9 5l7 7-7 7').replace('<svg','<svg class="chev"'),
  tick:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16.3 9.5'),ring:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'),now:ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l2.5 2')};
