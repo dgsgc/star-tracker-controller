@@ -30,6 +30,7 @@ page shows it as found: go carefully, by day.
   symbol so the mount is on (with it off the USB chip still shows a COM port, but the loader can't connect). Turn
   auto-detect off and pick the port. Sky-Watcher says you can switch freely between the Standard and Advanced
   firmware, so you can flash the Standard one back the same way.
+  **Only for the original Star Adventurer:** don't put it on a 2i, a Mini, a GTi or any other model.
 - **The switch in the middle (TIMELAPSE)** and the dial on the star. In this position the Advanced firmware
   doesn't track by itself, so nothing fights the rig. The rig starts tracking (1×) when a run starts.
 - **Range of Rotation left at 360** (the Advanced firmware's default). At 000 ("rotate in one direction without

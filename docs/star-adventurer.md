@@ -117,6 +117,9 @@ Keep the small power jumper on the ULN2003 board fitted. Cover the board's four 
 The mount needs Sky-Watcher's own **Advanced firmware** (3.130) so that the Pi can turn RA both ways. You do this once.
 Sky-Watcher says you can switch between the Standard and Advanced firmware freely.
 
+**Only for the original Star Adventurer,** the one with a mini-USB port and an N / TIMELAPSE / S switch. Don't put it on a 2i, a Mini, a GTi or any
+other model.
+
 1. On Sky-Watcher's website, find the **Motor Controller Firmware Loader** and the Star Adventurer **Advanced** firmware.
    Download the **Standard** firmware too, so you can go back.
 2. Join the mount to the Windows PC with the mini-USB data lead.
