@@ -41,6 +41,10 @@ RA play: Go to always leaves the RA gears pressed the way they track. Before its
 goto_ra_takeup_deg unless the last move already did that; a backward move goes that much too far and comes forward
 again (rig.swmount.MountLink.move_ra). So tracking bites at once and the first sub doesn't trail.
 
+Steady stars: after a fast RA move the camera can coast ahead of the gears, and then it stands still for a minute or
+two until the motor has caught up. So after RA has moved, Go to takes short frames until two gaps in a row show no
+drift, and only then says it's there.
+
 Home and wind-up (16 Dec 2026): with a rig.home.Home, no motor move may end more than HOME_RANGE_DEG from home
 on either axis (cables: half a turn of slack each way is usual). If the short way round in RA would
 pass it, RA goes the long way round. Park drives both axes back to home together (end of the night: nothing
@@ -68,6 +72,9 @@ GOTO_STEP_DELAY_S = 0.002       # per motor step during Go to (dithers use the m
 HALF_STEPS_PER_S = 935          # measured at 2 ms per step on 16 Dec 2026 (8,324 half-steps in 8.9 s)
 SIM_SPEEDUP = 30                # simulated moves run this much faster than the real motor
 SIDEREAL_DEG_S = 360.0 / 86164.0905
+SETTLE_GAP_S = 8.0              # between the test frames that check the mount has started carrying the camera
+SETTLE_DRIFT = 2.0              # arcsec a second in RA: less than this is tracking (not tracking at all is 15)
+SETTLE_MAX_S = 300.0            # give up waiting after this and carry on
 HOME_RANGE_DEG = 180.0          # neither axis goes further than this from home (cables)
 
 
@@ -156,6 +163,7 @@ class PointingSession:
         self.ra_manual = False
         self._ra_flips = 0
         self._ra_note = None
+        self._ra_moved = False          # RA was turned in this Go to: wait for steady stars before saying it's there
         self.home = home                # rig.home.Home (None: no wind-up guard)
         self.sim_ra_home = 0.0          # simulation: RA motor degrees from home
         self.is_busy = is_busy
@@ -339,6 +347,7 @@ class PointingSession:
             got = self.ra.take_up_play(self._takeup(), rate=float(getattr(self.s, "goto_ra_rate", 72.0)),
                                        abort=self._stop.is_set)
             if got:
+                self._ra_moved = True
                 self.log(f"Pointing: RA play taken up ({got:+.2f}° forward)")
         except Exception as e:
             self.ra_manual = True
@@ -394,6 +403,7 @@ class PointingSession:
             self.sim_ptr.ra_motor(motor)
             self.sim_ra_home += motor
         else:
+            self._ra_moved = True
             try:
                 self.ra.move_ra(motor, rate=rate, abort=self._stop.is_set, takeup_deg=takeup)
             except Exception as e:
@@ -639,8 +649,50 @@ class PointingSession:
                 self.message = f"Checking: taking a frame for {self.target['name']}"
                 if not self._frame():
                     break
+            if self._ra_moved and self.result and self.result["on_target"] and not self._stop.is_set():
+                self._settle()
         finally:
             self.state = "pointed" if self.result else "idle"
+
+    def _settle(self) -> bool:
+        """After an RA move: short frames until the stars hold still. True once they do."""
+        name, start, last, steady, failed = self.target["name"], time.monotonic(), None, 0, 0
+        self.state = "capturing"
+        while not self._stop.is_set():
+            waited = time.monotonic() - start
+            if waited > SETTLE_MAX_S:
+                self.log(f"Pointing: the stars were still drifting after {waited:.0f} s: carrying on. "
+                         "Check that the mount is tracking and the RA clutch is tight")
+                self.message = f"On {name}, but the stars are still drifting: check the RA clutch."
+                return False
+            self.message = f"On {name}. Waiting for the stars to hold still ({waited:.0f} s)"
+            t, said = time.monotonic(), self.message
+            pos = self._measure()
+            if pos is None:
+                failed += 1
+                if failed >= 3:
+                    self.log("Pointing: couldn't check that the stars hold still (no plate solve): carrying on")
+                    return False
+                self.message = said
+                last, steady = None, 0
+            else:
+                failed = 0
+                if last is not None:
+                    drift = (((pos[0] - last[1] + 540.0) % 360.0) - 180.0) * 3600.0 / max(0.1, t - last[0])
+                    self.log(f"Pointing: stars drifting {abs(drift):.1f}\" a second in RA")
+                    steady = steady + 1 if abs(drift) <= SETTLE_DRIFT else 0
+                last = (t, pos[0])
+                if steady >= 2:
+                    self._ra_moved = False
+                    tg = self.target
+                    self.result = offsets(pos[0], pos[1], tg["ra"], tg["dec"], on_target_deg(self.fov_width_deg()))
+                    self.result.update(self._angle_check(tg.get("angle")))
+                    self.message = f"On {name} ({self.result['sep_deg']:.1f}° off), stars steady."
+                    self.log(f"Pointing: stars steady {time.monotonic() - start:.0f} s after the move, "
+                             f"{self.result['sep_deg']:.1f}° from {name}")
+                    return True
+            self._stop.wait(max(0.0, SETTLE_GAP_S - (time.monotonic() - t)))
+        return False
 
     def _live(self):
         self.message = "Live: move the camera; the numbers update after each frame"

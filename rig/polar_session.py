@@ -84,14 +84,22 @@ class PolarSession:
         self.err = None
         self.spread = 0.0
         self.message = ""
+        self.problem = ""        # a headline for the page when the last photo or turn failed ("" = nothing wrong)
         self.last_solve = None
         self.live_count = 0
         self.ref_att = None      # camera orientation at the last good frame, for tracking the bolts
+        self._turn_from = None   # (when the RA turn started, how long it should take in seconds)
         self.ra_by_hand = False  # the motor turn failed this session: back to turning RA by hand
 
     @property
     def active(self) -> bool:
         return self.state in ("capturing", "turning", "live")
+
+    @property
+    def can_retry(self) -> bool:
+        """The photo after a turn failed: it can be taken again as it is (page: Try again)."""
+        return (self.state == "waiting" and bool(self.points)
+                and self.problem in ("Couldn't find the stars", "The photo failed"))
 
     @property
     def auto_ra(self) -> bool:
@@ -103,9 +111,12 @@ class PolarSession:
         d = float(getattr(self.s, "pa_ra_turn_deg", 45.0) or 45.0)
         return math.copysign(max(10.0, abs(d)), d)
 
+    def _turn_secs(self) -> float:
+        return abs(self._turn_deg()) / (float(getattr(self.s, "goto_ra_rate", 72.0)) * 360.0 / 86164.0905)
+
     def _turn_text(self) -> str:
         d = self._turn_deg()
-        secs = abs(d) / (float(getattr(self.s, "goto_ra_rate", 72.0)) * 360.0 / 86164.0905)
+        secs = self._turn_secs()
         return f"{abs(d):.0f}° {'forward' if d > 0 else 'backward'} (about {secs / 60:.0f} min)"
 
     def site(self):
@@ -128,11 +139,13 @@ class PolarSession:
                 self.before_frame()
             except Exception as e:
                 self.message = f"Couldn't set the camera for alignment: {e}"
+                self.problem = "The photo failed"
                 return None
         exp = self.camera.expose(self.s.pa_exposure_s)
         t_mid = datetime.now(timezone.utc) - timedelta(seconds=self.s.pa_exposure_s / 2)
         if not exp.ok:
             self.message = exp.error or "Exposure failed"
+            self.problem = "The photo failed"
             return None
         return self.camera.download(*exp.jpeg), t_mid, exp.jpeg[1]
 
@@ -141,18 +154,20 @@ class PolarSession:
         jpeg, t_mid, name = shot
         sol = self.solver.solve(jpeg, self.s.focal_mm, self.s.sensor_width_mm())
         if sol is None:
-            self.message = ("No plate solve: check the lens cap is off, focus, cloud, and try a longer "
-                            "exposure or higher ISO")
+            self.message = ("The photo couldn't be matched to the sky. Check for cloud, a building in the way, "
+                            "the focus and the lens cap.")
+            self.problem = "Couldn't find the stars"
             return None
+        self.problem = ""
         self.last_solve = {"ra": round(sol.ra_deg, 3), "dec": round(sol.dec_deg, 3),
                            "matches": sol.matches, "seconds": round(sol.seconds, 1), "file": name}
         return polar.attitude_from_solve(sol.ra_deg, sol.dec_deg, sol.roll_deg, t_mid, self.site())
 
     # ---------------- commands ----------------
     def command(self, c: str) -> str | None:
-        if c in ("start", "next", "live", "update") and self.is_busy():
+        if c in ("start", "next", "retry", "live", "update") and self.is_busy():
             return "The camera is in use (a run, pointing or focusing): stop it first"
-        if c in ("start", "next", "live", "update") and self.s.site_lat == 0 and self.s.site_lon == 0:
+        if c in ("start", "next", "retry", "live", "update") and self.s.site_lat == 0 and self.s.site_lon == 0:
             return "Set your site's latitude and longitude in Settings first"
         if c == "stop":
             self._stop.set()
@@ -161,11 +176,12 @@ class PolarSession:
                 self.message = "Live adjustment stopped"
             elif self.state == "turning":
                 pass                                # the turn stops at once and says so
-            elif not self.active:
+            elif not self.active and not (self._thread is not None and self._thread.is_alive()):
                 self.reset()
             return None
-        if self.active:
-            return "Busy: wait for the current frame"
+        if self.active or (self._thread is not None and self._thread.is_alive()):
+            return "Busy: wait for the current frame"       # Done in Live: its last photo may still be coming in
+        self.problem = ""
         if c == "start":
             self.reset()
             self._stop.clear()
@@ -182,6 +198,11 @@ class PolarSession:
                 if self.sim:
                     self.sim_sky.turn_ra(70.0)
                 self._run(self._add_point)
+        elif c == "retry":                       # the last photo again, without another turn
+            if not self.points:
+                return "Press Start first"
+            self._stop.clear()
+            self._run(self._add_point)
         elif c == "update":
             if self.axis is None:
                 return "Need two points first"
@@ -227,7 +248,7 @@ class PolarSession:
         turner.start()
         att = self._solve_att(shot)
         if att is None:                                      # no point 1: stop the turn, nothing to measure
-            msg = self.message
+            msg = self.message + " RA wasn't turned any further."
             self._stop.set()
             turner.join()
             self.state, self.message = "idle", msg
@@ -243,6 +264,7 @@ class PolarSession:
     def _turn(self) -> dict:
         """Turn RA (blocking). {"error": text} if it failed."""
         d = self._turn_deg()
+        self._turn_from = (time.monotonic(), 1.0 if self.sim else self._turn_secs() + 4.0)   # 4 s to start and stop
         self.state = "turning"
         self.message = f"The mount is turning RA {self._turn_text()}. Keep clear of the camera."
         self.log(f"Polar: turning RA {d:+.0f}°")
@@ -268,6 +290,7 @@ class PolarSession:
             self.state = "fitted" if self.axis is not None else "waiting"
             self.message = (f"The RA turn failed ({result['error']}). Loosen the RA clutch, turn RA by hand 45-90°, "
                             f"lock it, then press Next point.")
+            self.problem = "RA didn't turn"
             self.log(f"Polar: {self.message}")
             return False
         if self._stop.is_set():
@@ -305,6 +328,7 @@ class PolarSession:
                 self.state = "waiting"
                 self.message = ("RA didn't turn between the frames (the sky barely rotated): loosen the RA clutch, "
                                 "turn RA 45-90 deg, lock it, press Next point")
+                self.problem = "RA didn't turn"
                 self.log(f"Polar: {self.message}")
                 return
             self.err = polar.error(self.axis, self.site())
@@ -367,11 +391,18 @@ class PolarSession:
         if self.err is not None:
             self.log(f"Polar: finished {self.err.total_arcmin:.1f}' from the pole")
 
+    def _turn_status(self):
+        """How far the RA turn should be by now, for the page: {"pct", "left_s"}, or None when it isn't turning."""
+        if self.state != "turning" or not self._turn_from:
+            return None
+        gone, whole = time.monotonic() - self._turn_from[0], self._turn_from[1]
+        return {"pct": round(min(98.0, 100.0 * gone / whole)), "left_s": max(0, round(whole - gone))}
+
     def status(self) -> dict:
         e = self.err
         return {
             "state": self.state, "points": len(self.points), "spread_deg": round(self.spread, 1),
-            "message": self.message, "last_solve": self.last_solve, "live_frames": self.live_count,
+            "message": self.message, "problem": self.problem, "can_retry": self.can_retry, "turn": self._turn_status(), "last_solve": self.last_solve, "live_frames": self.live_count,
             "error": None if e is None else {
                 "alt_arcmin": round(e.alt_arcmin, 1), "az_arcmin": round(e.az_arcmin, 1),
                 "total_arcmin": round(e.total_arcmin, 1), "advice": list(e.advice())},

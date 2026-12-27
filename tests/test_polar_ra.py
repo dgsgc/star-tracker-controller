@@ -3,6 +3,7 @@
 Run:  cd pi && python3 -m unittest -v tests.test_polar_ra
 """
 import time
+import threading
 import unittest
 
 from rig.polar_session import PolarSession
@@ -142,6 +143,61 @@ class OverlapTest(unittest.TestCase):
         self.assertEqual(aborted, [True])
         self.assertEqual(ps.state, "idle")
         self.assertIn("No plate solve", ps.message)
+
+    def test_no_stars_is_reported_until_the_next_try(self):
+        class Solver:
+            def solve(self, *a, **k):
+                return None
+
+        ps = PolarSession(None, settings(pa_ra_motor=False), lambda m: None, sim=False, ra=None)
+        ps.solver = Solver()
+        ps._capture = lambda: (b"", None, "f.jpg")
+        ps._start()
+        st = ps.status()
+        self.assertEqual(st["state"], "idle")
+        self.assertEqual(st["problem"], "Couldn't find the stars")
+        self.assertIn("cloud", st["message"])
+        ps._run = lambda fn: None                      # pressing Start again clears it
+        self.assertIsNone(ps.command("start"))
+        self.assertEqual(ps.status()["problem"], "")
+
+    def test_the_second_photo_can_be_tried_again_without_a_turn(self):
+        link = FakeLink()
+        ps = PolarSession(None, settings(pa_ra_motor=True), lambda m: None, sim=False, ra=link)
+        ps.points, ps.state, ps.problem = [object()], "waiting", "Couldn't find the stars"
+        self.assertTrue(ps.status()["can_retry"])
+        took = []
+        ps._add_point = lambda att=None: took.append(1)
+        self.assertIsNone(ps.command("retry"))
+        ps._thread.join(2)
+        self.assertEqual((took, link.moves), ([1], []))
+        self.assertFalse(ps.status()["can_retry"])
+
+    def test_the_turn_shows_how_far_it_has_got(self):
+        ps = PolarSession(None, settings(pa_ra_motor=True), lambda m: None, sim=False, ra=FakeLink())
+        self.assertIsNone(ps.status()["turn"])
+        ps.state, ps._turn_from = "turning", (time.monotonic() - 20, 80.0)
+        self.assertEqual(ps.status()["turn"], {"pct": 25, "left_s": 60})
+        ps._turn_from = (time.monotonic() - 200, 80.0)
+        self.assertEqual(ps.status()["turn"], {"pct": 98, "left_s": 0})
+
+    def test_done_in_live_keeps_the_result_while_the_last_photo_comes_in(self):
+        ps = PolarSession(None, settings(pa_ra_motor=True), lambda m: None, sim=False, ra=FakeLink())
+        gate = threading.Event()
+        ps.state, ps.err = "live", "kept"
+        ps._thread = threading.Thread(target=gate.wait, daemon=True)
+        ps._thread.start()
+        ps.command("stop")
+        self.assertEqual(ps.state, "fitted")
+        ps.command("stop")
+        self.assertEqual(ps.err, "kept")
+        self.assertIn("Busy", ps.command("start"))
+        gate.set()
+
+    def test_a_failed_turn_is_a_problem_on_the_page(self):
+        ps = PolarSession(None, settings(pa_ra_motor=True), lambda m: None, sim=False, ra=FakeLink(fail="no reply"))
+        self.assertFalse(ps._after_turn(ps._turn()))
+        self.assertEqual(ps.status()["problem"], "RA didn't turn")
 
 
 class MountLinkPolarTest(unittest.TestCase):

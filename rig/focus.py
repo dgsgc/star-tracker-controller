@@ -144,6 +144,27 @@ def star_size(gray: np.ndarray, max_stars: int = 80, gamma: float = 1.0, exclude
     return typical_star(stars)
 
 
+def trail_px(gray: np.ndarray, half: int = 600) -> float | None:
+    """How long the bright stars near the middle are, in pixels, when most are clearly streaks; else None."""
+    from scipy import ndimage
+    h, w = gray.shape
+    a = gray[max(0, h // 2 - half):h // 2 + half, max(0, w // 2 - half):w // 2 + half].astype(np.float32)
+    a -= ndimage.gaussian_filter(a, 12)
+    labels, n = ndimage.label(a > 8 * 1.4826 * max(0.5, float(np.median(np.abs(a)))), np.ones((3, 3)))
+    shapes = []
+    for i, box in enumerate(ndimage.find_objects(labels), 1):
+        y, x = np.nonzero(labels[box] == i)
+        if not 6 <= len(y) <= 400:
+            continue                                     # hot pixels and noise; the very brightest stars
+        spread = np.linalg.eigvalsh(np.cov(np.vstack([x, y])) + np.eye(2) / 12)
+        shapes.append((len(y), 3.46 * math.sqrt(spread[1]), math.sqrt(spread[1] / spread[0])))
+    if len(shapes) < 15:
+        return None
+    top = np.array(sorted(shapes, reverse=True)[:80])
+    length, ratio = np.median(top[:, 1]), np.median(top[:, 2])
+    return round(float(length), 1) if ratio > 1.8 and length > 6 else None
+
+
 def typical_star(stars: list):
     """star_size's answer from star_list's stars."""
     if not stars:

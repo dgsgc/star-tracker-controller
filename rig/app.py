@@ -61,7 +61,7 @@ import numpy as np
 from .camera import SETTABLE, CameraError, Exposure, config_warnings
 from .decdrive import DRIVES, make_dec
 from .filtertest import FilterTest
-from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_list, star_size, to_crop, typical_star
+from .focus import REF_TOLERANCE, FocusSession, jpeg_centre_grey, star_list, star_size, to_crop, trail_px, typical_star
 from . import hostinfo, memory
 from .dithercheck import DitherCheck
 from .gpio import FakeBackend
@@ -724,6 +724,9 @@ class Rig:
                 g = jpeg_centre_grey(data, keep=0.6)
                 del data
                 stars, seen = star_list(g)
+                trail = trail_px(g)
+                if trail:
+                    self.log(f"{name}: the stars are streaks about {trail:.0f} pixels long (tracking, a knock or a cable?)")
                 level = float(np.median(g[::4, ::4]))
                 del g
                 res = typical_star(stars)

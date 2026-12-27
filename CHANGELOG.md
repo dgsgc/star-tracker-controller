@@ -26,6 +26,12 @@ Each release lists what changed.
   tracker goes missing, the page says so.
 - **ST-4 is gone:** the relay board, the soldered build, their settings and checks. A tracker is now controlled over USB or not at all. If you
   built one, the last version with ST-4 is still in this project's history.
+- **No streaks after a Go to:** after a fast move the tracker's gears take a minute or two to catch up. Go to now takes short photos until the
+  stars hold still, then starts the run.
+- **Polar alignment and Go to cope with buildings:** roofs and walls in the photo are left out before solving.
+- **A clearer polar alignment screen:** the total error in large figures with arrows for the bolts, the time left while RA turns, and
+  **Try again** and **Check again** buttons.
+- The log says when a photo's stars are streaks.
 - The Lens page shows the longest lens that plate solving supports with your camera.
 - Star Adventurer over USB: Go to, polar alignment with RA by motor, Park and whole plans.
 - A new phone page, with **Add a network**.

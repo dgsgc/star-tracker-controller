@@ -79,6 +79,16 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 .figs div{background:var(--panel);border-radius:12px;padding:10px 12px;min-width:0}
 .figs small{display:block;font-size:13px;color:var(--muted);font-weight:600}
 .figs b{font-size:24px;font-weight:750;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa{background:var(--panel);border-radius:14px;padding:16px 14px 14px;text-align:center;margin-top:4px}
+.pa .tot{font-size:min(29vw,132px);line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.pa .tot.ok{color:var(--ok)}.pa .tot.warn{color:var(--warn)}
+.pa .sub{color:var(--text-2);font-size:15px;margin-top:4px}
+.pa .bolts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.pa .bolts>div{background:var(--panel-2);border-radius:12px;padding:10px 6px 12px;min-width:0}
+.pa small{display:block;font-size:14px;color:var(--muted);font-weight:600}
+.pa .amt{display:flex;align-items:center;justify-content:center;gap:6px;font-size:38px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums}
+.pa .amt svg{width:34px;height:34px;flex:none;color:var(--accent)}
+.pa .way{font-size:17px;font-weight:650}
 .figs.three{grid-template-columns:1fr 1fr 1fr}.figs.three b{font-size:19px}
 .note{font-size:14px;color:var(--muted);margin:8px 4px 0}
 .msg{font-size:15px;color:var(--warn);margin:10px 4px 0;min-height:0}.msg:empty{display:none}
@@ -176,14 +186,16 @@ function headline(){
   return {h:'Running the plan',p:esc(R.message||'')}}
  if(j==='run'){const r=runP();if(st.state==='Refocusing')return {t:'warn',h:'Refocusing',p:'Stars grew since the start. The run carries on afterwards.',pr:r.pr};
   return {h:shootName?'Shooting '+esc(shootName):'Shooting',...r}}
- if(j==='polar'){if(p.state==='live'&&p.error)return {h:'Turn the bolts',p:'Both numbers go down as you get closer. Under 2′ is plenty for a wide lens.',figs:1};
-  return {h:p.state==='turning'?'Turning RA':'Taking a frame',p:p.state==='turning'?'Keep clear of the mount.':esc(p.message||'Polar alignment')}}
+ if(j==='polar'){if(p.state==='live'&&p.problem)return {t:'warn',h:esc(p.problem),p:esc(p.message)+' The numbers below are from the last good photo. Still trying.',figs:1};
+  if(p.state==='live'&&p.error)return {h:'Turn the bolts',p:p.error.total_arcmin<PA_OK?'Good enough. Tighten the bolts, check it hasn’t jumped, then press Done.':'Turn a little, let go, and wait for the next photo.',figs:1};
+  return {h:p.state==='turning'?'Turning RA':'Taking a frame',pr:p.turn?p.turn.pct:null,p:p.state==='turning'?'Keep clear of the mount.'+(p.turn&&p.turn.left_s?' About '+p.turn.left_s+' s left.':''):esc(p.message||'Polar alignment')}}
  if(j==='focus')return {h:'Focusing',p:esc(F.message||(F.last&&F.last.arcsec!=null?'Stars '+F.last.arcsec.toFixed(0)+'″':'Taking a frame'))};
- if(j==='point')return {h:P.state==='moving'?'Going to '+esc(P.target?P.target.name:''):P.state==='live'?'Pointing, live':'Checking where it’s pointing',p:esc(P.message||'')};
+ if(j==='point')return {h:P.state==='moving'?(P.target?'Going to '+esc(P.target.name):'Going home'):P.state==='live'?'Pointing, live':'Checking where it’s pointing',p:esc(P.message||'')};
  if(j==='ftest')return {h:'Filter test',p:esc(T.message||'')};
  // idle: problems first, then the night's next step
  if(st.error)return {t:'bad',h:'Run stopped',p:esc(st.error)};
  if(R.message&&/Couldn|stopped|No plate/i.test(R.message)&&!R.active)return {t:'warn',h:'Plan stopped',p:esc(R.message)};
+ if(p.problem)return {t:'warn',h:esc(p.problem),p:esc(p.message)};
  if(p.site_set===false)return {h:'Set up first',p:'Your latitude and longitude, lens, camera and tracker.'};
  const n=next();return {h:n.h,p:n.p}}
 function next(){const p=st.polar||{},F=st.focus||{},pl=(st.plans||{}).active;
@@ -195,6 +207,17 @@ function next(){const p=st.polar||{},F=st.focus||{},pl=(st.plans||{}).active;
 
 // ---------------- screens ----------------
 const pic=(tag='Last frame')=>`<a class="view" id="pic" href="" target="_blank"><img id="picImg" alt="" hidden><span class="none" id="picNone">No frame yet</span><span class="tag" id="picTag">${tag}</span></a>`;
+// Polar alignment: the total big enough to read from the bolts, and which way to turn each one
+const PA_OK=5;
+const paBox=()=>`<div class="pa" id="pa"><div class="tot" id="paT">–</div><div class="sub" id="paS">from the pole</div><div class="bolts">${[['Altitude','Alt'],['Azimuth','Az']].map(([n,k])=>`<div><small>${n}</small><div class="amt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="pa${k}I" d="M12 20V4M5 11l7-7 7 7"/></svg><span id="pa${k}">–</span></div><div class="way" id="pa${k}W"></div></div>`).join('')}</div></div>`;
+let paN=-1,paAt=0;
+function paFill(p){const e=p.error;if(!e||!$('pa'))return;const live=p.state==='live',T=e.total_arcmin,big=x=>x>=100?x.toFixed(0):x.toFixed(1);
+ if(p.live_frames!==paN){paN=p.live_frames;paAt=Date.now()}
+ $('paT').className='tot '+(live&&p.problem?'warn':T<PA_OK?'ok':'');setT('paT',big(T)+'′');
+ setT('paS',live?(p.problem?'from the last good photo':p.live_frames?'from the pole · updated '+Math.round((Date.now()-paAt)/1000)+' s ago':'from the pole · first photo coming'):'from the pole');
+ const put=(k,v,way,d)=>{setT('pa'+k,big(Math.abs(v))+'′');setT('pa'+k+'W',way);$('pa'+k+'I').setAttribute('d',d)};
+ const up='M12 20V4M5 11l7-7 7 7',dn='M12 4v16M5 13l7 7 7-7',rt='M4 12h16M13 5l7 7-7 7',lf='M20 12H4M11 5l-7 7 7 7',east=e.az_arcmin<=0,right=east===!(+S.site_lat<0);   // facing the pole
+ put('Alt',e.alt_arcmin,e.alt_arcmin>0?'Lower':'Raise',e.alt_arcmin>0?dn:up);put('Az',e.az_arcmin,east?'East':'West',right?rt:lf)}
 const status=()=>`<div class="status" id="stat" aria-live="polite"><h2 id="sh"></h2><p id="sp"></p><div class="track" id="strk" hidden><i id="sbar"></i></div><div class="figs" id="sfig" hidden><div><small>Altitude</small><b id="fAlt">–</b><small id="fAltw"></small></div><div><small>Azimuth</small><b id="fAz">–</b><small id="fAzw"></small></div></div><div class="figs three" id="rfig" hidden><div><small>Stars</small><b id="rStar">–</b></div><div><small>Change</small><b id="rChg">–</b></div><div><small>Dithers</small><b id="rDit">–</b></div></div></div><div class="msg" id="msg" role="status"></div>`;
 const stopBtn=()=>B('stop','Stop','stop');
 function runbar(){return `<div class="bar" id="rbar" hidden><div><span id="rbT"></span><small id="rbS"></small></div>${B('stop','Stop','stop')}</div>`}
@@ -208,10 +231,10 @@ const SCREENS={
   <div class="actions">${j==='polar'&&st.polar.state==='live'?B('main','Done','pa_done')+stopBtn():j?(runK?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:stopBtn())
    :st.polar&&st.polar.site_set===false?G('main','Set up','setup-site'):G('main',n.b,n.to)+G('quiet','Shoot without a plan','run')}</div>
   ${st.simulation?'<p class="simnote">Simulation: no camera, mount or motor is connected. Nothing moves.</p>':''}</div></div>`}},
- polar:{key:()=>[st&&st.polar.state,!!(st&&st.polar.points),autoPa(),job()].join(),html:()=>{const p=st.polar,j=job(),busy=['capturing','turning'].includes(p.state)||(j&&j!=='polar');
-  return back('Polar alignment')+`<div class="body">${pic()}<div class="side">${status()}<div class="actions">
-  ${p.state==='live'?B('main','Done','pa_done')+stopBtn():busy?stopBtn():
-   (p.points&&!autoPa()&&p.state!=='fitted'?B('main','Next point','pa_next')+B('quiet','Start again','pa_stop'):p.error?B('main','Live: turn the bolts','pa_live')+`<div class="two">${B('','Measure again','pa_start')}${B('','Done','pa_done')}</div>`:B('main','Start','pa_start'))}
+ polar:{key:()=>[st&&st.polar.state,!!(st&&st.polar.can_retry),!!(st&&st.polar.error),!!(st&&st.polar.points),autoPa(),job()].join(),html:()=>{const p=st.polar,j=job(),busy=['capturing','turning'].includes(p.state)||(j&&j!=='polar');
+  return back('Polar alignment')+`<div class="body">${p.error?paBox():''}<div class="side">${status()}<div class="actions">
+  ${p.state==='live'?B('main','Done','pa_done')+stopBtn():busy?stopBtn():p.can_retry?B('main','Try again','pa_retry')+B('quiet','Start from the beginning','pa_start'):
+   (p.points&&!autoPa()&&p.state!=='fitted'?B('main','Next point','pa_next')+B('quiet','Start again','pa_stop'):p.error?B('main','Live: turn the bolts','pa_live')+`<div class="two">${B('','Check again','pa_update')}${B('','Done','pa_done')}</div>`+B('quiet','Start from the beginning','pa_start'):B('main','Start','pa_start'))}
   </div></div></div>`}},
  focus:{key:()=>[st&&st.focus.state,!!(st&&st.focus.best),job()].join(),html:()=>{const busy=!!job();
   return back('Focus')+`<div class="body"><a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden><span class="none" id="starNone">No star measured yet</span><span class="tag" id="starTag">Star close-up</span></a><svg class="graph" id="graph" viewBox="0 0 200 60" preserveAspectRatio="none"></svg><div class="side">${status()}
@@ -304,9 +327,10 @@ function update(){if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);s
  if(stat){stat.className='status '+(h.t||'');setT('sh',h.h);$('sp').innerHTML=h.p||'';
   $('strk').hidden=h.pr==null;if(h.pr!=null)$('sbar').style.width=h.pr+'%';
   $('rfig').hidden=!st.busy;if(st.busy){const ff=st.frame_focus||{};setT('rStar',ff.last&&ff.last.arcsec!=null?ff.last.arcsec.toFixed(0)+'″':'–');setT('rChg',ff.change_pct!=null?(ff.change_pct>0?'+':'')+ff.change_pct+'%':'–');setT('rDit',!hasTr()?'Off':String(st.dithers??'–'))}
-  const e=(st.polar||{}).error;$('sfig').hidden=!(scr==='polar'&&e)&&!h.figs;
+  const e=(st.polar||{}).error;$('sfig').hidden=scr==='polar'||!h.figs;if(scr==='polar')paFill(st.polar);
   if(e){const fx=(t,id)=>{const m=t.match(/(\d+(\.\d+)?)'/),w=t.replace(/^\w+: /,'').replace(/ by [\d.]+'/,'').replace(/[\d.]+'/,'');setT(id,m?m[1]+'′':t);setT(id+'w',m?w:'')};fx(e.advice[0],'fAlt');fx(e.advice[1],'fAz')}
-  if(scr==='polar'&&!job()){const p=st.polar;if(p.error){stat.className='status '+(e.total_arcmin<2?'ok':'');setT('sh',e.total_arcmin.toFixed(1)+'′ from the pole');$('sp').textContent=e.total_arcmin<2?'Good enough for a wide lens. Done, or Live to get closer.':'Live, then turn the bolts until both read near zero.'}
+  if(scr==='polar'&&!job()){const p=st.polar;if(p.problem){stat.className='status warn';setT('sh',p.problem);$('sp').textContent=p.message}
+   else if(p.error){const ok=e.total_arcmin<PA_OK;stat.className='status '+(ok?'ok':'');setT('sh',ok?'Good enough':'Turn the bolts');$('sp').textContent=ok?'Fine for a wide lens. Press Done, or Live to get closer. For long lenses, aim for under 2′.':'Press Live, then turn the bolts until the big number is under 5′.'}
    else if(!p.site_set){stat.className='status warn';setT('sh','Set your site first');$('sp').textContent='Settings → Site: latitude and longitude.'}
    else if(p.points){setT('sh','Point '+p.points+' done');$('sp').textContent=p.message||'Turn RA by hand 45–90°, lock it, then press Next point.'}
    else{setT('sh','Polar alignment');$('sp').textContent=autoPa()?'The rig takes a frame, turns RA by motor, takes another, then tells you which way to turn the bolts.':'The rig takes a frame. Then turn RA by hand 45–90°, lock it, and press Next point.'}}
@@ -355,7 +379,7 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  if(k==='stop'){if(st&&st.busy&&!confirmTap(a,'stop','Tap again to stop'))return;stopAll()}
  else if(k==='pause')api('/cmd',{c:st.pause_requested?'resume':'pause'});
  else if(k==='start'){api('/cmd',{c:'start'})}
- else if(k==='pa_start')api('/polar',{c:'start'});else if(k==='pa_next')api('/polar',{c:'next'});else if(k==='pa_live')api('/polar',{c:'live'});
+ else if(k==='pa_start')api('/polar',{c:'start'});else if(k==='pa_retry')api('/polar',{c:'retry'});else if(k==='pa_next')api('/polar',{c:'next'});else if(k==='pa_update')api('/polar',{c:'update'});else if(k==='pa_live')api('/polar',{c:'live'});
  else if(k==='pa_stop')api('/polar',{c:'stop'});
  else if(k==='pa_done'){if(job()==='polar')await api('/polar',{c:'stop'});location.hash=''}   // Stop when it isn't live would wipe the result
  else if(k==='fo_auto')api('/focus',{c:'auto'});else if(k==='fo_measure')api('/focus',{c:'measure'});else if(k==='fo_home')api('/focus',{c:'home'});
@@ -365,7 +389,7 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='trforget')saveSetting('tracker_seen',false);else if(k==='goto')api('/point',{c:'goto',index:+v});else if(k==='shoot')api('/point',{c:'shoot',index:+v});
  else if(k==='pt_update')api('/point',{c:'update'});else if(k==='pt_live')api('/point',{c:'live'});
  else if(k==='park'){api('/point',{c:'park'})}
- else if(k==='sethome'){if(!confirmTap(a,'home','Tap again'))return;api('/point',{c:'sethome'})}
+ else if(k==='sethome'){if(!confirmTap(a,'home','Tap again'))return;if(await api('/point',{c:'sethome'})!==null)say('Home is set')}
  else if(k==='track')api('/cmd',{c:'mount_track'});else if(k==='mstop')api('/cmd',{c:'mount_stop'});
  else if(k==='wadd')addWifi(a);
  else if(k==='wdel'){if(!confirmTap(a,'w'+v,'Sure?'))return;const r=await postWifi({c:'remove',id:v});if(r){wifiRows(r.saved);say('Removed')}}
