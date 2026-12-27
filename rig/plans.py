@@ -19,6 +19,8 @@ import time
 import uuid
 from pathlib import Path
 
+from .savefile import save_text
+
 # Settings, plans and logs live here, apart from the code (so updating the code never touches them)
 DATA_DIR = Path(os.environ.get("RIG_DATA", Path.home() / "star-tracker-controller-data"))
 PLANS_PATH = Path(os.environ.get("RIG_PLANS", DATA_DIR / "plans.json"))
@@ -103,9 +105,7 @@ class PlanStore:
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"plans": self.plans, "active": self.active}, indent=1))
-        tmp.replace(self.path)
+        save_text(self.path, json.dumps({"plans": self.plans, "active": self.active}, indent=1))
 
     def add(self, new_plans: list):
         """Store plans; a plan with the same name replaces the old one (progress kept for panels that

@@ -41,6 +41,9 @@ FINE_MAX = 26                       # fine steps searched through the best mediu
 FINE_STEP = 2                       # ... measured every 2nd fine step: the curve is flat over ~10 fine steps near the
                                     # best (60D, 50 mm STM), so single steps only added frames (~2 min of a 7-8 min focus)
 FOCUS_FORMAT = "Large Fine JPEG"
+NARROWBAND_KEEP = 0.9               # share of the frame measured with a narrowband filter
+NARROWBAND_MIN_STARS = 12
+LIVE_VIEW_MAX_S = 10.0              # focus frames this long or longer are taken mirror down (see _take_frame)
 REFOCUS_SPAN = 16                   # quick refocus: fine steps searched either side of the current focus
 REFOCUS_STEP = 2                    # ... in pairs of fine steps (17 frames)
 MIN_STARS = 20                      # fewer stars than this and a focus frame isn't trusted (23 Nov 2026: in twilight a
@@ -188,16 +191,22 @@ def to_crop(points, w: int, h: int, keep: float):
     return np.asarray(points, float).reshape(-1, 2) - (my, mx)
 
 
-def jpeg_centre_grey(data: bytes, keep: float = 0.5) -> np.ndarray:
+def jpeg_centre_grey(data: bytes, keep: float = 0.5, red: bool = False) -> np.ndarray:
     """The centre of a JPEG as greyscale uint8, decoded straight to grey (a third of the memory of colour).
-    keep: the fraction of the width and height kept."""
+    keep: the fraction of the width and height kept.
+    red: the red channel instead of grey, for a hydrogen-alpha (narrowband) filter: through one, grey is mostly
+    green and finds few stars."""
     from PIL import Image
     im = Image.open(io.BytesIO(data))
-    im.draft("L", im.size)
-    im = im.convert("L")
+    if red:
+        im.load()                       # cropped before the channel is taken: 60 MB less at the peak
+    else:
+        im.draft("L", im.size)
+        im = im.convert("L")
     w, h = im.size
     mx, my = centre_box(w, h, keep)
-    return np.asarray(im.crop((mx, my, w - mx, h - my)))
+    im = im.crop((mx, my, w - mx, h - my))
+    return np.asarray(im.convert("RGB").getchannel("R") if red else im)
 
 
 def star_crop_png(gray: np.ndarray, yx, half: int = 20, zoom: int = 4) -> str:
@@ -365,9 +374,9 @@ class FocusSession:
             return None
         from PIL import Image
         w, h = Image.open(io.BytesIO(data)).size
-        g = jpeg_centre_grey(data)
+        g = jpeg_centre_grey(data, keep=self._keep(), red=self.s.narrowband_red)
         del data
-        excl = to_crop(self.hot_map, w, h, 0.5)
+        excl = to_crop(self.hot_map, w, h, self._keep())
         req = None
         if self._in_sweep:
             req = self._prev_seen if self._prev_seen is not None else np.zeros((0, 2))
@@ -387,16 +396,25 @@ class FocusSession:
         sizes = np.array([st[0] for st in stars])
         px, n = float(np.median(sizes)), len(stars)
         k = int(np.argmin(np.abs(sizes - px)))
-        self.last = {"arcsec": round(px * self.arcsec_per_px(), 1), "stars": n, "file": name, "usable": n >= MIN_STARS}
+        self.last = {"arcsec": round(px * self.arcsec_per_px(), 1), "stars": n, "file": name, "usable": n >= self._min_stars()}
         try:
             self.crop = star_crop_png(g, (stars[k][1], stars[k][2]))
         except Exception:
             self.crop = None
-        if n < MIN_STARS:
+        if n < self._min_stars():
             self.message = f"Only {n} stars: too few to judge focus (twilight, cloud, or use longer focus frames)"
             return None
         self._record(self.last["arcsec"])
         return self.last["arcsec"]
+
+    def _keep(self) -> float:
+        """The share of the frame's width and height autofocus measures: most of it with a narrowband filter, which
+        shows about a quarter of the stars."""
+        return NARROWBAND_KEEP if self.s.narrowband_red else 0.5
+
+    def _min_stars(self) -> int:
+        """Stars a focus frame needs."""
+        return NARROWBAND_MIN_STARS if self.s.narrowband_red else MIN_STARS
 
     def _take_frame(self):
         """One focus frame from live view: (JPEG bytes, file name), or (None, None) with the message set."""
@@ -406,8 +424,13 @@ class FocusSession:
             cam.ensure("iso", self.s.pa_iso)
             cam.ensure("aperture", self.s.image_aperture)
             cam.ensure("imageformat", FOCUS_FORMAT)
-            cam.live_view(True)            # shoot from live view: the mirror is already up, so no mirror shake
-            exp = cam.expose(self.s.pa_exposure_s, cancel=self._stop, keep_live_view=True)
+            # Short frames come from live view: the mirror is already up, so no mirror shake. Long ones (10 s and over)
+            # are taken mirror down: long live-view frames through a narrowband filter had a large glare and few
+            # stars, and mirror shake doesn't matter in them. Focus moves turn live view back on by themselves.
+            lv = self.s.pa_exposure_s < LIVE_VIEW_MAX_S
+            if lv:
+                cam.live_view(True)
+            exp = cam.expose(self.s.pa_exposure_s, cancel=self._stop, keep_live_view=lv)
         finally:
             try:
                 cam.ensure("imageformat", old_format)
@@ -433,10 +456,10 @@ class FocusSession:
             return
         from PIL import Image
         w, h = Image.open(io.BytesIO(data)).size
-        g = jpeg_centre_grey(data)
+        g = jpeg_centre_grey(data, keep=self._keep(), red=self.s.narrowband_red)
         del data
         stars, _ = star_list(g, max_stars=400)
-        mx, my = centre_box(w, h, 0.5)
+        mx, my = centre_box(w, h, self._keep())
         self.hot_map = np.array([(y + my, x + mx) for f, y, x in stars if f < HOT_MAX_FWHM_PX], float).reshape(-1, 2)
         self.log(f"Focus: {len(self.hot_map)} hot pixels mapped")
 
@@ -491,7 +514,7 @@ class FocusSession:
         if self._stop.is_set():
             return self._stopped()
         if all(v is None for v in sizes.values()):
-            self.message = (f"Too few stars at every focus (under {MIN_STARS}): use longer focus frames "
+            self.message = (f"Too few stars at every focus (under {self._min_stars()}): use longer focus frames "
                             "(Settings → Camera → alignment exposure), or wait until it's darker or clearer"
                             if (self.last or {}).get("stars") else
                             "No stars found at any focus: check the lens cap and cloud, or use longer focus frames")

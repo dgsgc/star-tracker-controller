@@ -2,6 +2,7 @@
 
 Run:  cd pi && python3 -m unittest -v tests.test_focus
 """
+import io
 import tempfile
 import time
 import unittest
@@ -9,10 +10,12 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+from PIL import Image
 
 from rig import app as rigapp
 from rig import focus
-from rig.focus import FocusSession, SimLens, star_list, star_size
+from rig.focus import FocusSession, SimLens, jpeg_centre_grey, star_list, star_size
+from rig.sequencer import Settings
 
 
 def wait_for(cond, timeout=60.0):
@@ -320,6 +323,73 @@ class SessionTests(unittest.TestCase):
         changed, msg = f.quick_refocus()
         self.assertIn("full autofocus", msg)
         self.assertLessEqual(abs(f.sim_lens.pos - SimLens.BEST), 2)
+
+
+class NarrowbandFocus(unittest.TestCase):
+    """A hydrogen-alpha filter puts the star light in red; grey (mostly green) dilutes it."""
+
+    class Cam:
+        def __init__(self, data):
+            self.data, self.calls = data, []
+
+        def get(self, name):
+            return "RAW"
+
+        def ensure(self, name, value):
+            pass
+
+        def live_view(self, on):
+            self.calls.append(("live_view", on))
+
+        def expose(self, seconds, cancel=None, keep_live_view=False):
+            self.calls.append(("expose", seconds, keep_live_view))
+            return type("Exp", (), {"ok": True, "jpeg": ("/", "IMG_1.JPG"), "raw": None})()
+
+        def download(self, folder, name):
+            return self.data
+
+    @staticmethod
+    def frame(stars, seed=1):
+        """A JPEG of a dark sky with red stars all over it."""
+        rng = np.random.default_rng(seed)
+        a = np.zeros((1200, 1800, 3), np.float32) + rng.normal(12, 1.5, (1200, 1800, 3))
+        yy, xx = np.mgrid[-8:9, -8:9]
+        blob = 180 * np.exp(-(yy ** 2 + xx ** 2) / (2 * 1.6 ** 2))
+        done = []
+        while len(done) < stars:
+            y, x = rng.integers(80, 1120), rng.integers(110, 1690)
+            if all(abs(y - b) + abs(x - c) > 60 for b, c in done):
+                done.append((y, x))
+                a[y - 8:y + 9, x - 8:x + 9, 0] += blob
+        buf = io.BytesIO()
+        Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(buf, "JPEG", quality=95)
+        return buf.getvalue()
+
+    def session(self, stars, **settings):
+        s = Settings(**settings)
+        return FocusSession(self.Cam(self.frame(stars)), s, log=lambda *a: None, sim=False)
+
+    def test_red_keeps_the_red_signal(self):
+        data = self.frame(30)
+        grey, red = jpeg_centre_grey(data), jpeg_centre_grey(data, red=True)
+        self.assertEqual(grey.shape, red.shape)
+        self.assertGreater(int(red.max()), 2 * int(grey.max()))
+
+    def test_few_red_stars_are_enough_with_the_switch_on(self):
+        f = self.session(18, narrowband_red=True, pa_exposure_s=10)
+        self.assertIsNotNone(f._measure())
+        self.assertTrue(f.last["usable"])
+        self.assertGreaterEqual(f.last["stars"], 12)
+        off = self.session(18, narrowband_red=False, pa_exposure_s=10)
+        self.assertIsNone(off._measure())
+
+    def test_long_frames_are_taken_mirror_down(self):
+        f = self.session(18, pa_exposure_s=10)
+        f._take_frame()
+        self.assertEqual(f.camera.calls, [("expose", 10, False)])
+        f = self.session(18, pa_exposure_s=2)
+        f._take_frame()
+        self.assertEqual(f.camera.calls, [("live_view", True), ("expose", 2, True)])
 
 
 if __name__ == "__main__":

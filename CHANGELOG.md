@@ -29,6 +29,10 @@ Each release lists what changed.
 - **No streaks after a Go to:** after a fast move the tracker's gears take a minute or two to catch up. Go to now takes short photos until the
   stars hold still, then starts the run.
 - **Polar alignment and Go to cope with buildings:** roofs and walls in the photo are left out before solving.
+- **Autofocus with a narrowband filter:** switch on **Narrowband filter** in Settings → Camera and set a longer exposure there. Autofocus then
+  measures the stars' red light over most of the frame.
+- **Shut down says when it's safe to unplug.** Settings, plans and the home position are written to the card straight away, so a power cut
+  leaves either the old file or the new one, never half of one.
 - **A clearer polar alignment screen:** the total error in large figures with arrows for the bolts, the time left while RA turns, and
   **Try again** and **Check again** buttons.
 - The log says when a photo's stars are streaks.

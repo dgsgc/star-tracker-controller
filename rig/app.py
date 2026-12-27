@@ -68,6 +68,7 @@ from .gpio import FakeBackend
 from .plans import PlanError, PlanStore, parse_send_file
 from .pointing import PointingSession
 from .polar_session import PolarSession
+from .savefile import save_text
 from .sequencer import Sequencer, Settings, State
 from .swmount import MountLink, RaGuide
 from .wifi import SimWifi, Wifi, WifiError
@@ -208,9 +209,7 @@ def load_settings() -> Settings:
 
 def save_settings(s: Settings):
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS_PATH.with_suffix(".tmp")
-    tmp.write_text(json.dumps(asdict(s), indent=1))
-    tmp.replace(SETTINGS_PATH)
+    save_text(SETTINGS_PATH, json.dumps(asdict(s), indent=1))
 
 
 LIMITS = {  # name: (min, max)
@@ -721,7 +720,7 @@ class Rig:
             else:
                 from PIL import Image
                 w = Image.open(io.BytesIO(data)).size[0]
-                g = jpeg_centre_grey(data, keep=0.6)
+                g = jpeg_centre_grey(data, keep=0.6, red=self.settings.narrowband_red)
                 del data
                 stars, seen = star_list(g)
                 trail = trail_px(g)
@@ -811,7 +810,7 @@ class Rig:
                     solved = self.solver.solve(buf.getvalue(), self.settings.focal_mm,
                                                 self.settings.sensor_width_mm()) is not None
                 del im
-                g = jpeg_centre_grey(data, keep=0.6)
+                g = jpeg_centre_grey(data, keep=0.6, red=self.settings.narrowband_red)
                 res = star_size(g, exclude=to_crop(self.focus.hot_map, w, h, 0.6))
                 del g
                 arcsec = round(res[0] * (self.settings.sensor_width_px / w) * self.focus.arcsec_per_px(), 1) if res else None

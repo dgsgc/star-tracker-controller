@@ -15,6 +15,8 @@ import json
 import threading
 from pathlib import Path
 
+from .savefile import save_text
+
 
 class Home:
     def __init__(self, path: Path | None, arcsec_per_step=lambda: 0.0, log=print):
@@ -74,9 +76,7 @@ class Home:
             return
         with self._lock:
             try:
-                tmp = self.path.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"dec_half_steps": self.dec_half_steps, "ra_home_deg": self.ra_home_deg,
-                                           "ra_count_shift": self.ra_shift}))
-                tmp.replace(self.path)
+                save_text(self.path, json.dumps({"dec_half_steps": self.dec_half_steps, "ra_home_deg": self.ra_home_deg,
+                                                 "ra_count_shift": self.ra_shift}))
             except Exception as e:
                 self.log(f"Home: couldn't save ({e})")

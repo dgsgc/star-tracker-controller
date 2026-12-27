@@ -137,7 +137,7 @@ function dms(d){return (d<0?'−':'+')+Math.abs(d).toFixed(1)+'°'}
 function setT(id,t){const e=$(id);if(e&&e.textContent!==t)e.textContent=t}
 
 // ---------------- state ----------------
-let st=null,S={},off=false,offline=false,scr='',lastKey='',latestFile=null,latestUrl='',msgT=0,camInfo=null,net=null;
+let st=null,S={},off=null,offline=false,scr='',lastKey='',latestFile=null,latestUrl='',msgT=0,camInfo=null,net=null;
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
 // What this rig can do by itself: full control with a tracker on USB, the camera only without one
 const tr=()=>(st&&st.tracker)||{},hasTr=()=>!!tr().found,trGone=()=>!!tr().missing;
@@ -174,9 +174,32 @@ function stopAll(){const j=job();
  if(j==='plan')return api('/point',{c:'stopplan'});if(j==='run')return api('/cmd',{c:'stop'});
  if(j==='polar')return api('/polar',{c:'stop'});if(j==='focus')return api('/focus',{c:'stop'});
  if(j==='point')return api('/point',{c:'stop'});if(j==='ftest')return api('/filtertest',{c:'stop'});}
+// Shutting down: once the rig stops answering, count down, then say it's safe to unplug. The rig can't say so itself.
+// Timed on a Pi Zero 2 W, ten restarts: all finished within 10.3 s of the command, 9.6 s after the page went quiet.
+const OFF={misses:3,quiet:15,least:20,stuck:60};        // missed answers in a row, then seconds
+function offStep(o,answered,now){
+ if(answered){if(o.safe)return null;                     // switched on again: back to normal
+  return {at:o.at,misses:0,quietAt:0,left:null,safe:false,stuck:now-o.at>=OFF.stuck*1000}}
+ if(o.safe)return o;
+ const misses=o.misses+1,quietAt=o.quietAt||now,left=Math.ceil(Math.max(OFF.quiet-(now-quietAt)/1000,OFF.least-(now-o.at)/1000));
+ const gone=misses>=OFF.misses;return {at:o.at,misses,quietAt,left:gone?left:null,safe:gone&&left<=0,stuck:false}}
+function offHead(o){
+ if(o.safe)return {t:'ok',h:'Safe to unplug',p:'The rig has shut down.'};
+ if(o.stuck)return {t:'bad',h:'It hasn’t shut down',p:'The rig is still answering. Keep the power on and try again.'};
+ if(o.left!=null)return {t:'warn',h:'Nearly there',p:'About '+Math.max(5,Math.ceil(o.left/5)*5)+' seconds more. Keep the power on.'};
+ return {t:'warn',h:'Shutting down',p:'Keep the power on, and leave this page open. It says when it’s safe to unplug.'}}
+const offScreen=()=>`<header><div class="brand">${I.logo}Star Tracker</div></header><div class="body"><div class="side">${status()}${off.stuck?`<div class="actions">${B('stop','Shut down again','offagain')}${B('','Keep using the rig','offcancel')}</div>`:''}</div></div>`;
+let offBusy=false;
+async function pollOff(){if(offBusy)return;offBusy=true;const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);let j=null;
+ try{j=await (await fetch('/status',{signal:c.signal})).json()}catch(e){}
+ clearTimeout(t);offBusy=false;if(!off)return;
+ off=offStep(off,!!j,Date.now());if(j){st=j;offline=false}
+ if(!off){lastKey='';loadSettings()}render();update()}
+async function shutDown(){if(await api('/cmd',{c:'shutdown'})===null)return;off={at:Date.now(),misses:0,quietAt:0,left:null,safe:false,stuck:false};render(true);scrollTo(0,0)}
 // One headline and one sentence for whatever is going on
 function headline(){
- if(offline)return off?{h:'Switched off',p:'Safe to unplug once the green light stays dark, about 20 seconds.'}:{t:'bad',h:'Can’t reach the rig',p:'Check the phone is on the same Wi-Fi as the rig (or the rig’s own hotspot), then wait a moment.'};
+ if(off)return offHead(off);
+ if(offline)return {t:'bad',h:'Can’t reach the rig',p:'Check the phone is on the same Wi-Fi as the rig (or the rig’s own hotspot), then wait a moment.'};
  const j=job(),p=st.polar||{},P=st.pointing||{},F=st.focus||{},T=st.filter_test||{},R=st.plan_run||{},pl=(st.plans||{}).active;
  const shootName=st.shooting&&pl&&st.shooting.plan===pl.id?pl.panels[st.shooting.index].name:null;
  const runP=()=>{const left=st.busy?' · '+fmt(st.remaining_s)+' left':'';return {pr:st.total?100*st.frame/st.total:0,p:(['Dithering','Settling'].includes(st.state)?st.state+' after frame '+st.frame+' of '+st.total:`Frame ${st.frame} of ${st.total}`)+`${left}.`+(st.pause_requested?' Pausing after this frame.':'')}};
@@ -269,9 +292,9 @@ const SCREENS={
   +grp('Your equipment',[go('Camera','ISO, aperture, alignment frames','camera','vCam'),go('Lens','Focal length, pixels','optics','vOpt'),go('Tracker',hasTr()?'Go to, dithers, Dec motor':'Found by itself on USB','tracker','vTr'),go('Site','','site','vSite'),go('Wi-Fi and clock','','wifi','vNet')])
   +grp('During a run',[go(hasTr()?'Dither':'Timing','','dither',hasTr()?'vDit':''),go('Focus watch','Refocuses when stars grow','focuswatch','vFw'),go('Plans and plan files','From the planner, or a send file','plans','vPl')])
   +grp('Tools',[...(hasTr()||hasDec()?[go('Home and park','','home')]:[]),go('Move the focus by hand','','manual'),...(hasDec()?[go('Filter test','Narrowband fall-off across the frame','ftest')]:[]),go('Log','For when something goes wrong','log')])
-  +grp('',[`<button class="row danger" data-a="shutdown"><div><b id="offB">Shut down the Pi</b><small>Safe to unplug after about 20 seconds</small></div></button>`,go('Set up again','After changing the lens, tracker or site','setup-site')])+'<div class="msg" id="msg"></div>'+runbar()},
+  +grp('',[`<button class="row danger" data-a="shutdown"><div><b id="offB">Shut down the Pi</b><small>The page says when it’s safe to unplug</small></div></button>`,go('Set up again','After changing the lens, tracker or site','setup-site')])+'<div class="msg" id="msg"></div>'+runbar()},
  camera:{html:()=>back('Camera','settings')+grp('Imaging · set when a run starts',[sel('image_iso','ISO'),sel('image_aperture','Aperture'),sel('image_format','Format','A large JPEG lets the rig watch the focus')])
-  +grp('Alignment, Go to and focus frames',[num('pa_exposure_s','Exposure','','s','min="0.5"'),sel('pa_iso','ISO'),sel('pa_aperture','Aperture'),sel('pa_format','Format','The plate solver expects the small JPEG')])
+  +grp('Alignment, Go to and focus frames',[num('pa_exposure_s','Exposure','','s','min="0.5"'),sel('pa_iso','ISO'),sel('pa_aperture','Aperture'),sel('pa_format','Format','The plate solver expects the small JPEG'),sw('narrowband_red','Narrowband filter','Focus on the stars’ red light. Set a longer exposure too')])
   +'<h2 class="cap">On the camera now</h2><div class="rows" id="camNow"><div class="row"><div><small>Reading the camera…</small></div></div></div><p class="note">The mode dial (B, or M on cameras with no B) and the lens’s AF/MF switch are on the camera itself.</p><div class="msg" id="msg"></div>'+runbar(),open:loadCamera},
  optics:{html:()=>back('Lens','settings')+grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','','µm'),num('sensor_width_px','Image width','Full size','px')])+lensNote()+'<div class="msg" id="msg"></div>'+runbar()},
  tracker:{key:()=>[S.dec_drive,JSON.stringify(tr())].join(),html:()=>back('Tracker','settings')+trCard()+(hasTr()?
@@ -316,13 +339,14 @@ const short=t=>t.replace(/^(RA|DEC): /,'').replace(/^turn /,'').replace(/ \(.*\)
 
 // ---------------- drawing a screen, and updating it in place ----------------
 function cur(){return SCREENS[scr.split('/')[0]]||SCREENS['']}
-function render(force){const s=cur();if(!st&&!offline&&scr!=='settings')return;
+function render(force){const s=off?{key:()=>'off'+off.stuck,html:offScreen}:cur();if(!st&&!offline&&scr!=='settings')return;
  const k=scr+'|'+(s.key?s.key():'');if(!force&&k===lastKey)return;lastKey=k;
  const keepMsg=$('msg')&&Date.now()-msgT<6000?$('msg').textContent:'';
- app.className=(scr===''||['polar','panel','run'].includes(scr.split('/')[0]))?'home':'';
+ app.className=(off||scr===''||['polar','panel','run'].includes(scr.split('/')[0]))?'home':'';
  app.innerHTML=s.html();fill();latestUrl='';if(keepMsg)say(keepMsg);update();}
-function show(n){scr=n;lastKey='';render(true);scrollTo(0,0);const s=cur();if(s.open)s.open()}
-function update(){if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);setT('chip','Offline');return}if(!st)return;
+function show(n){scr=n;lastKey='';render(true);scrollTo(0,0);const s=cur();if(!off&&s.open)s.open()}
+function update(){if(off){const h=headline();$('stat').className='status '+h.t;setT('sh',h.h);setT('sp',h.p);return}
+ if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);setT('chip','Offline');return}if(!st)return;
  const h=headline(),stat=$('stat');
  if(stat){stat.className='status '+(h.t||'');setT('sh',h.h);$('sp').innerHTML=h.p||'';
   $('strk').hidden=h.pr==null;if(h.pr!=null)$('sbar').style.width=h.pr+'%';
@@ -395,7 +419,9 @@ app.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(
  else if(k==='wdel'){if(!confirmTap(a,'w'+v,'Sure?'))return;const r=await postWifi({c:'remove',id:v});if(r){wifiRows(r.saved);say('Removed')}}
  else if(k==='psel')api('/plans',{c:'select',id:v});
  else if(k==='pdel'){if(!confirmTap(a,'del'+v,'Sure?'))return;api('/plans',{c:'delete',id:v})}
- else if(k==='shutdown'){const b=$('offB');if(!confirmTap(b,'off','Tap again to shut down'))return;if(await api('/cmd',{c:'shutdown'})!==null){off=true;b.textContent='Shutting down…'}}
+ else if(k==='shutdown'){const b=$('offB');if(!confirmTap(b,'off','Tap again to shut down'))return;shutDown()}
+ else if(k==='offagain')shutDown();
+ else if(k==='offcancel'){off=null;render(true)}
  else if(k==='ft_start'){const offs=$('ftOff').value.split(/[ ,;]+/).filter(x=>x).map(Number);if(offs.some(isNaN)){say('Positions: numbers separated by commas');return}
   LS('rig-ft-exp',$('ftExp').value);LS('rig-ft-n',$('ftN').value);LS('rig-ft-off',$('ftOff').value);api('/filtertest',{c:'start',exposure:+$('ftExp').value,frames:+$('ftN').value,offsets:offs})}
  else if(k==='cal')calibrate(v);});
@@ -448,8 +474,8 @@ let clockNote='';
 async function sendTime(){try{const r=await (await fetch('/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ms:Date.now()})})).json();
  clockNote=r.changed?'Set from this phone':(r.reason==='synced from the internet'?'Internet time':(r.reason==='already right'?'Right':r.reason||'–'));setT('nClock',clockNote)}catch(e){}}
 let wasBusy=false,firstStatus=true;
-async function poll(){
- try{st=await (await fetch('/status')).json();offline=false}catch(e){offline=true;render();update();return}
+async function poll(){if(off)return pollOff();
+ try{st=await (await fetch('/status')).json();offline=false}catch(e){if(off)return;offline=true;render();update();return}
  if(firstStatus){firstStatus=false;if(st.polar&&st.polar.site_set===false&&!location.hash)location.hash='setup-site'}
  if(wasBusy&&!st.busy)calibrateDone();wasBusy=st.busy;
  render();update()}
