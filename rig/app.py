@@ -676,18 +676,39 @@ class Rig:
             self.log(f"Shooting {panel['name']}: {self.settings.num_subs} x {self.settings.sub_s:g} s")
         return err
 
+    POWER_OFF = ["/usr/bin/systemctl", "poweroff"]
+
+    def _may_power_off(self) -> bool:
+        """Does sudo let us, without a password? (-l only asks; install.sh gives the permission.)"""
+        try:
+            return subprocess.run(["sudo", "-n", "-l", *self.POWER_OFF], capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def _power_off(self):
+        """-l can say yes to a command that still needs the password, so say so if it fails here."""
+        try:
+            ok = subprocess.run(["sudo", "-n", *self.POWER_OFF], capture_output=True, timeout=30).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if not ok:
+            self.log("The Pi did NOT shut down: it wants a password. Run the installer again to fix it")
+
     def shutdown(self, power_off=None) -> str | None:
-        """Power the Pi off cleanly (safe to unplug about 20 s later). Refused while the camera is in use."""
+        """Power the Pi off cleanly (the page then says when it's safe to unplug). Refused while the camera is in use."""
         if self.seq.busy:
             return "Stop the run first"
         if self.polar.active or self.pointing.active or self.focus.active or self.ftest.active:
             return "Stop polar alignment, pointing, focusing or the filter test first"
         if self.check.active:
             return "Wait for the camera check to finish"
-        self.log("Shutting down: unplug in about 20 s")
+        if not self.sim and power_off is None:
+            if not self._may_power_off():
+                return "The Pi wants a password to shut down. Run the installer again to fix it"
+            power_off = self._power_off
+        self.log("Shutting down: keep the power on until the page says it's safe")
         if self.sim:
             return None
-        power_off = power_off or (lambda: subprocess.Popen(["sudo", "-n", "/usr/bin/systemctl", "poweroff"]))
         def later():
             time.sleep(1.0)          # let the page get its reply first
             try:

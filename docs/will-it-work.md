@@ -45,8 +45,7 @@ Not sure? The [camera check](../README.md#cameras) takes about two minutes, indo
 | Pi | Result | Notes |
 |---|---|---|
 | **Zero 2 W or 2 WH** | **Works** | The one to get. The WH has its pins fitted |
-| **4** | **Works** | Needs a stronger power supply. The Dec motor is not tested yet on it |
-| 3 and 5 | Not tested yet | The 5 needs a stronger power supply |
+| **3, 4 or 5** | **Supported** | The 4 and 5 need a stronger power supply. The Dec motor is not tested yet on these |
 | Zero or Zero W (first version) | **Won't work** | Can't run the 64-bit system |
 
 [How they differ](hardware.md#which-raspberry-pi)

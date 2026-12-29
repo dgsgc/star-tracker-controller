@@ -70,7 +70,7 @@ class SaveTests(unittest.TestCase):
         wifi.root_add("Garden", "secret-password", nm, self.dir)
         self.assertNotIn("secret-password", repr(nm.calls))
         with mock.patch.object(wifi.subprocess, "run") as run:
-            run.return_value = mock.Mock(stdout='{"result": null}')
+            run.return_value = mock.Mock(returncode=0, stdout='{"result": null}', stderr="")
             wifi.Wifi().add("Garden", "secret-password")
         self.assertNotIn("secret-password", repr(run.call_args.args))
         self.assertIn("secret-password", run.call_args.kwargs["input"])
@@ -167,6 +167,56 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.call({"c": "nonsense"})[0], 400)
         self.assertEqual(self.call({"c": "add", "ssid": "G", "password": "longenough"}, "http://evil.example")[0], 403)
         self.assertEqual(len(self.rig.wifi.saved()), 1)
+
+
+class Permission(unittest.TestCase):
+    """New Raspberry Pi OS cards want a password for sudo: install.sh allows just what the page runs."""
+    RULES = (Path(__file__).parent.parent / "system" / "sudoers").read_text()
+
+    def allowed(self):
+        return {line.split("NOPASSWD: ")[1] for line in self.RULES.splitlines() if line.startswith("__USER__")}
+
+    def test_the_rules_match_exactly_what_the_page_runs(self):
+        ran = []
+        ok = mock.Mock(returncode=0, stdout='{"result": null}', stderr="")
+        with tempfile.NamedTemporaryFile() as f, mock.patch.object(wifi.subprocess, "run", return_value=ok) as run:
+            with mock.patch.object(wifi, "ROOT_COPY", Path(f.name)):
+                w = wifi.Wifi()
+                w.scan(), w.add("Garden", "longenough"), w.remove("u")
+            for c in run.call_args_list:
+                self.assertEqual(c.args[0][:2], ["sudo", "-n"])
+                ran.append(" ".join(c.args[0][2:]).replace(f.name, str(wifi.ROOT_COPY)))
+        ran.append(" ".join(rigapp.Rig.POWER_OFF))
+        self.assertEqual(set(ran), self.allowed())
+
+    def test_nothing_wider_is_allowed(self):
+        for rule in self.allowed():
+            self.assertNotIn("*", rule)
+            self.assertNotIn("/home", rule)
+
+    def test_without_the_copy_it_runs_its_own_file(self):
+        ok = mock.Mock(returncode=0, stdout='{"result": []}', stderr="")
+        with mock.patch.object(wifi, "ROOT_COPY", Path("/nonexistent/wifi.py")), \
+                mock.patch.object(wifi.subprocess, "run", return_value=ok) as run:
+            wifi.Wifi().scan()
+        self.assertEqual(run.call_args.args[0][4], str(Path(wifi.__file__).resolve()))
+
+    def test_a_password_question_says_what_to_do(self):
+        no = mock.Mock(returncode=1, stdout="", stderr="sudo: a password is required\n")
+        with mock.patch.object(wifi.subprocess, "run", return_value=no):
+            with self.assertRaisesRegex(WifiError, "Run the installer again"):
+                wifi.Wifi().scan()
+
+    def test_shut_down_says_so_instead_of_doing_nothing(self):
+        rig = mock.Mock(sim=False, POWER_OFF=rigapp.Rig.POWER_OFF)
+        rig.seq.busy = rig.polar.active = rig.pointing.active = rig.focus.active = rig.ftest.active = False
+        rig._may_power_off = lambda: rigapp.Rig._may_power_off(rig)
+        with mock.patch.object(rigapp.subprocess, "run", return_value=mock.Mock(returncode=1)), \
+                mock.patch.object(rigapp.threading, "Thread") as thread:
+            self.assertIn("Run the installer again", rigapp.Rig.shutdown(rig))
+            thread.assert_not_called()
+            rigapp.Rig._power_off(rig)                       # and if it's only refused at the last moment
+        self.assertIn("did NOT shut down", rig.log.call_args.args[0])
 
 
 if __name__ == "__main__":

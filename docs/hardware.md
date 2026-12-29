@@ -95,3 +95,6 @@ The current figures are [Raspberry Pi's own](https://www.raspberrypi.com/documen
 ## Power
 A power bank or a 5V converter for the Pi is enough. With a [Dec motor](star-adventurer.md#2-fit-the-dec-motor), if the Pi resets when it moves, the supply sags:
 use a stronger supply, shorter thicker wires or a capacitor (470 µF) across 5V and ground near the Pi.
+
+If the Pi is slow to appear, or keeps restarting as it starts up, try another USB power lead first. A poor one can let the voltage dip
+when the Wi-Fi comes on.

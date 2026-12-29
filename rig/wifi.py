@@ -11,6 +11,8 @@ Changing the Pi's networks needs root, so the app runs this same file with sudo 
     sudo -n python3 -I wifi.py add      with {"ssid": ..., "password": ...} on stdin
     sudo -n python3 -I wifi.py remove   with {"id": <the network's uuid>} on stdin
     sudo -n python3 -I wifi.py scan
+New Raspberry Pi OS cards want a password for sudo, so install.sh allows just these (system/sudoers), on a copy of this
+file that only root can change (ROOT_COPY). Without the copy, as before the installer made one, it runs this file.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ import uuid
 from pathlib import Path
 
 HOTSPOTS = ("stc-hotspot", "rig-hotspot")      # the Pi's own field network: never listed, changed or removed
+ROOT_COPY = Path("/usr/local/lib/star-tracker-controller/wifi.py")
 NM_DIR = Path("/etc/NetworkManager/system-connections")
 
 
@@ -163,9 +166,12 @@ def root_scan(nmcli=_nmcli) -> list:
 # ---------------- what the app uses ----------------
 class Wifi:
     def _root(self, what, data=None):
+        script = ROOT_COPY if ROOT_COPY.exists() else Path(__file__).resolve()
         try:
-            r = subprocess.run(["sudo", "-n", "/usr/bin/python3", "-I", str(Path(__file__).resolve()), what],
+            r = subprocess.run(["sudo", "-n", "/usr/bin/python3", "-I", str(script), what],
                                input=json.dumps(data or {}), capture_output=True, text=True, timeout=40)
+            if r.returncode and "password" in r.stderr:
+                raise WifiError("The Pi wants a password for this. Run the installer again to fix it")
             out = json.loads(r.stdout)
         except (OSError, ValueError, subprocess.SubprocessError):
             raise WifiError("The Pi couldn't change its Wi-Fi settings") from None

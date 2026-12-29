@@ -277,6 +277,7 @@ from home on either axis, but it can't see a tripod leg.
 | RA hands back to you during a Go to | The page says why. Usually the RA clutch was loose |
 | The Dec motor hums but doesn't turn | Belt too tight, or the camera out of balance |
 | Dec lands short or skips | Belt too loose, Dec clutch loose, or the pulley's grub screw off the flat |
+| The Pi keeps restarting as it starts up | Try another USB power lead: see [Power](hardware.md#power) |
 | The Pi restarts when something moves | A weak supply: see [Power](hardware.md#power), or use a powered hub |
 | Plate solving fails | Check the focus, the focal length in **Settings → Lens**, and for cloud |
 

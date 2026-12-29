@@ -16,7 +16,7 @@ There are two ways to use it. The rig finds out which by itself:
 | **Camera only** | any other star tracker | Pictures, focus, polar alignment and finding targets. You turn the tracker by hand. One USB lead, no soldering, no dithering | [Camera only guide](docs/hardware.md) |
 
 **Works now:** full control with a Canon EOS DSLR, a 50 mm lens and a Raspberry Pi Zero 2 W. That's the author's own rig, and
-this public version shares its code. The installer is not tested yet on a clean Pi.
+this public version shares its code.
 
 **[Will it work with mine?](docs/will-it-work.md)** lists trackers, cameras, lenses and Raspberry Pis, with what works and what isn't tested yet.
 
@@ -40,8 +40,9 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
 0. **Build the hardware:** the [full Star Adventurer guide](docs/star-adventurer.md) for the original model, or the
    [camera only guide](docs/hardware.md) for any other tracker.
 1. Put **Raspberry Pi OS Lite (64-bit)** on a card with Raspberry Pi Imager. In its settings, set a hostname
-   (for example `tracker`), your user, your **home Wi-Fi** and SSH. The Wi-Fi is set here, on the computer, so your
-   phone stays on its own Wi-Fi and never has to change networks.
+   (for example `tracker`), your user, your **home Wi-Fi** and SSH (with your password is simplest). The Wi-Fi is set here, on the computer, so your
+   phone stays on its own Wi-Fi and never has to change networks. Set the **Wi-Fi country** too. A Pi Zero 2 W only joins
+   **2.4 GHz** Wi-Fi; a Pi 3B+, 4 or 5 joins 5 GHz as well.
 2. Start the Pi on your home Wi-Fi, SSH in and run:
    ```sh
    curl -fsSL https://raw.githubusercontent.com/dgsgc/star-tracker-controller/main/install.sh | sh
@@ -56,7 +57,7 @@ Not affiliated with Sky-Watcher, iOptron or Canon; their names only say what it 
 **Using it somewhere else?** While you're still at home, add that place's Wi-Fi under **Settings → Wi-Fi and clock → Add a
 network**. It's saved even when it isn't in range. With no known network nearby, the Pi makes its own as a backup.
 
-**To update,** run the installer again: it keeps your settings. A [checklist for each night](docs/checklist.svg) is
+**To update,** run the installer again: it keeps your settings. It may ask for your Pi password. A [checklist for each night](docs/checklist.svg) is
 handy to print.
 
 ## First night
@@ -168,7 +169,7 @@ venv/bin/python -m unittest discover -s tests -t .
 About 300 tests with fake hardware. They take several minutes in one go.
 
 ## Status
-In development: no numbered release yet (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, Canon EOS DSLR, Dec stepper).
+**0.9.0**, the first numbered release (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, Canon EOS DSLR, Dec stepper).
 
 **Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), with dithering, Go to, Park and Dec by motor.
 
