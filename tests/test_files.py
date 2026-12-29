@@ -51,6 +51,7 @@ class FileTests(unittest.TestCase):
         self.assertIsNone(self.rig.command("start"))
         self.assertTrue(wait_for(lambda: self.rig.seq.busy, 2))
         self.assertTrue(wait_for(lambda: not self.rig.seq.busy))
+        self.assertEqual((self.rig.seq.state, self.rig.seq.frames_done), ("Done", n), self.rig.status()["log"])
 
     def test_latest_frame_is_kept_and_served(self):
         with self.assertRaises(urllib.error.HTTPError) as e:
