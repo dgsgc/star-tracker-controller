@@ -1,6 +1,6 @@
 # Versions
 
-The newest release is **0.9.0**. The installer gives you the latest code.
+The newest release is **0.10.0**. The installer gives you the latest code.
 
 ## How versions are numbered
 `major.minor.patch`, for example 0.9.1:
@@ -16,7 +16,7 @@ The newest release is **0.9.0**. The installer gives you the latest code.
 
 Each release lists what changed.
 
-## Not released yet
+## 0.10.0 (29 December 2026)
 - **Check my camera** is on the phone page (Settings): each check gets a tick or a cross, with what to do about it, and a report you can copy.
   All the checks are listed from the start and ticked as they're done. No SSH needed.
 - **Darks after the last run:** set how many in Flats and darks, and the page offers darks that match your lights once they're done.
