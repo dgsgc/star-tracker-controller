@@ -1,6 +1,6 @@
 # Versions
 
-**No numbered release yet.** Until the first one, the installer gives you the latest code.
+The newest release is **0.9.0**. The installer gives you the latest code.
 
 ## How versions are numbered
 `major.minor.patch`, for example 0.9.1:
@@ -10,22 +10,23 @@
 - **major** (0.x → 1.0.0): 1.0.0 is the first version that meets the list below. After that, a new major number means your
   build or settings need changing.
 
-**0.9.0** will be the first numbered release, once the installer has worked on a clean Pi.
-
-**1.0.0** needs all of these:
-1. The installer has worked on a clean Pi, following only the guide.
-2. This public version has been used under the stars.
-3. **Shoot the whole plan** has run from start to finish.
+**1.0.0** needs both of these:
+1. This public version has been used under the stars.
+2. **Shoot the whole plan** has run from start to finish.
 
 Each release lists what changed.
 
-## Not released yet
+## 0.9.0 (29 December 2026)
+The first numbered release.
+
 - **Camera only:** use the rig with any star tracker, with just one USB lead to the camera. No dithering, and you turn the tracker by hand.
   [Guide](docs/hardware.md).
 - **The tracker is found by itself.** With an original Star Adventurer on USB you get full control; with nothing there, camera only. If a
   tracker goes missing, the page says so.
 - **ST-4 is gone:** the relay board, the soldered build, their settings and checks. A tracker is now controlled over USB or not at all. If you
   built one, the last version with ST-4 is still in this project's history.
+- **Shut down and the Wi-Fi buttons on new Raspberry Pi OS cards:** since April 2026 new cards want a password for these, so the buttons
+  failed, and Shut down said it was safe to unplug when the Pi was still on. The installer now gives the page permission for just those jobs. Run it again to get the fix.
 - **No streaks after a Go to:** after a fast move the tracker's gears take a minute or two to catch up. Go to now takes short photos until the
   stars hold still, then starts the run.
 - **Polar alignment and Go to cope with buildings:** roofs and walls in the photo are left out before solving.

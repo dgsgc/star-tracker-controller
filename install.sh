@@ -10,6 +10,7 @@
 #   - makes the field Wi-Fi name and a random password, kept only on the Pi (/etc/star-tracker-controller/hotspot.conf)
 #   - watches the Wi-Fi: restarts a crashed Wi-Fi chip, and starts the field Wi-Fi if the network is lost
 #   - keeps the system logs across restarts (capped at 50 MB), so problems in the field can be looked into later
+#   - lets the page change the Wi-Fi and shut the Pi down without your password (/etc/sudoers.d/star-tracker-controller)
 #   - starts Star Tracker Controller at power-on: open http://<this Pi's name>.local on your phone
 set -eu
 
@@ -49,6 +50,20 @@ if [ ! -f /etc/star-tracker-controller/hotspot.conf ]; then
   sudo chown "root:$ME" /etc/star-tracker-controller/hotspot.conf
   sudo chmod 640 /etc/star-tracker-controller/hotspot.conf
 fi
+
+echo "== Permission for the page's Wi-Fi and Shut down buttons"
+# New Raspberry Pi OS cards ask for a password for sudo, which the page can't type. Only these jobs are allowed, and
+# the Wi-Fi one runs a copy that only root can change (the one in $APP could be edited by anything you run).
+sudo install -d -m 755 -o root -g root /usr/local/lib/star-tracker-controller
+sudo install -m 644 -o root -g root "$APP/rig/wifi.py" /usr/local/lib/star-tracker-controller/wifi.py
+RULES=$(mktemp)
+sed "s#__USER__#$ME#g" "$APP/system/sudoers" > "$RULES"
+if sudo visudo -cqf "$RULES"; then
+  sudo install -m 440 -o root -g root "$RULES" /etc/sudoers.d/star-tracker-controller
+else
+  echo "Couldn't set that permission: the page's Wi-Fi and Shut down buttons may not work. Everything else will."
+fi
+rm -f "$RULES"
 
 echo "== Start at power-on"
 sudo usermod -aG gpio,plugdev,dialout "$ME" 2>/dev/null || true

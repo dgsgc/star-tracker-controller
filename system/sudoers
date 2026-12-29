@@ -1,0 +1,7 @@
+# Star Tracker Controller: the three Wi-Fi jobs and the shutdown on the phone page, without a password. New Raspberry
+# Pi OS cards (April 2026 on) ask for one, and the page can't type it. Nothing else is allowed, and wifi.py here is a
+# copy only root can change. Made by install.sh; delete this file to take the permission away.
+__USER__ ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
+__USER__ ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/star-tracker-controller/wifi.py add
+__USER__ ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/star-tracker-controller/wifi.py remove
+__USER__ ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/star-tracker-controller/wifi.py scan
