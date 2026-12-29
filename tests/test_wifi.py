@@ -209,7 +209,7 @@ class Permission(unittest.TestCase):
 
     def test_shut_down_says_so_instead_of_doing_nothing(self):
         rig = mock.Mock(sim=False, POWER_OFF=rigapp.Rig.POWER_OFF)
-        rig.seq.busy = rig.polar.active = rig.pointing.active = rig.focus.active = rig.ftest.active = False
+        rig.seq.busy = rig.polar.active = rig.pointing.active = rig.focus.active = rig.check.active = rig.ftest.active = False
         rig._may_power_off = lambda: rigapp.Rig._may_power_off(rig)
         with mock.patch.object(rigapp.subprocess, "run", return_value=mock.Mock(returncode=1)), \
                 mock.patch.object(rigapp.threading, "Thread") as thread:

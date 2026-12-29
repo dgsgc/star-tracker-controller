@@ -37,7 +37,7 @@ def report(model, versions, verdict=None):
     lines = [f"Camera check: {model or 'camera not found'}  ->  {verdict or ('problems found' if failed else 'works')}",
              f"System: {versions}"]
     lines += [f"- {status} {name}{': ' + detail if detail else ''}" for name, status, detail in results]
-    outcome.update(model=model or "", text=clean("\n".join(lines)), 
+    outcome.update(model=model or "", text=clean("\n".join(lines)),
                    ok=not failed and (not verdict or verdict.startswith("works")))
     print("\n----- paste from here into an issue -----\n" + outcome["text"] + "\n----- to here -----")
     return 0 if outcome["ok"] else 1
@@ -529,7 +529,7 @@ class CheckSession:
     def status(self) -> dict:
         marks = {"PASS": "y", "FAIL": "x", "SKIP": "-"}
         st = {"active": self.active, "done": self.done,
-              "lines": [{"mark": marks[s], "text": plain(n), "more": d if s != "PASS" else ""}
+              "lines": [{"mark": marks[s], "text": plain(n), "more": d[:1].upper() + d[1:] if s != "PASS" else ""}
                         for n, s, d in list(results) if s in marks]}
         if self.done:
             h, p, tone = verdict()
