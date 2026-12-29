@@ -170,7 +170,7 @@ venv/bin/python -m unittest discover -s tests -t .
 About 300 tests with fake hardware. They take several minutes in one go.
 
 ## Status
-**0.10.0** (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, Canon EOS DSLR, Dec stepper).
+**0.11.0** (see [Versions](CHANGELOG.md)). Built from a working personal rig (Star Adventurer, Canon EOS DSLR, Dec stepper).
 
 **Works now:** the [Star Adventurer over USB](docs/star-adventurer-usb.md), with dithering, Go to, Park and Dec by motor.
 

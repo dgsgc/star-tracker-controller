@@ -1,6 +1,6 @@
 # Versions
 
-The newest release is **0.10.0**. The installer gives you the latest code.
+The newest release is **0.11.0**. The installer gives you the latest code.
 
 ## How versions are numbered
 `major.minor.patch`, for example 0.9.1:
@@ -15,6 +15,13 @@ The newest release is **0.10.0**. The installer gives you the latest code.
 2. **Shoot the whole plan** has run from start to finish.
 
 Each release lists what changed.
+
+## 0.11.0 (29 December 2026)
+- **A new layout for tablets.** What the rig is doing and its buttons share one box, beside the picture sideways or below it upright, with the
+  night's steps underneath. Phones keep the same page.
+- **Polar alignment** on a tablet has a target that shows where your mount points compared with the pole, and which step you're on.
+- **Focus** on a tablet has the move buttons and star sizes on the same screen.
+- **Settings** on a tablet opens each page beside the list.
 
 ## 0.10.0 (29 December 2026)
 - **Check my camera** is on the phone page (Settings): each check gets a tick or a cross, with what to do about it, and a report you can copy.

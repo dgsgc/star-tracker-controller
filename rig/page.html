@@ -103,10 +103,43 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 .graph{width:100%;height:60px;margin-top:12px;background:var(--panel);border-radius:12px}
 .simnote{font-size:13px;color:var(--muted);text-align:center;margin-top:12px}
 .body,.side{display:flex;flex-direction:column;flex:1}
+.nowbox{display:contents}
 @media (max-height:740px) and (max-width:899px){.status{min-height:92px;padding-top:12px}.status h2{font-size:27px}}
-@media (min-width:900px){#app.home{max-width:1060px}
+@media (min-width:900px) and (max-height:599px){#app.home{max-width:1060px}      /* a phone on its side */
  #app.home .body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,.9fr);gap:0 40px;margin-top:6px;align-items:stretch}
  #app.home .side{display:flex;flex-direction:column}#app.home .view{align-self:start}}
+/* A tablet: what's happening and its buttons share one box, the night's steps under it.
+   Sideways the box sits beside the picture, upright below it. The whole picture shows: its edges matter for framing */
+@media (min-width:700px) and (min-height:600px){
+ #app{max-width:640px;padding:max(8px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+ #app:has(>.body){max-width:940px}
+ header{height:56px;order:-2}.brand{font-size:20px}.brand svg{width:27px;height:27px}header h1{font-size:21px}.chip{font-size:15px}
+ .body,.side{flex:none}.body{gap:16px}.side{gap:16px}
+ .nowbox{display:block;background:var(--panel);border-radius:18px;padding:22px}.nowbox .btn:not(.main):not(.stop):not(.quiet){background:var(--panel-2)}
+ .nowbox .figs div{background:var(--panel-2)}.nowbox .rows{background:var(--panel-2);margin-top:16px}
+ .status{padding:0;min-height:0}.status h2,.lead-in h2{font-size:32px}.status p,.lead-in p{font-size:18px}
+ .track{height:6px;border-radius:3px;margin-top:18px}.figs{margin-top:18px}
+ .actions{margin-top:0;padding-top:20px}.tonight .cap{display:none}.simnote{margin-top:0}
+ .view{max-height:40vh}.view .how{position:absolute;inset:0;width:100%;height:100%}.graph:empty{display:none}.pa.none .amt svg,.pa.none .dial path[id],.pa.none .dial circle[id]{display:none}
+ .side .figs.three b{font-size:16.5px}.side .figs.three div{padding-left:10px;padding-right:6px}.pa.none .tot{font-size:44px!important;color:var(--muted)}.side .figs.three small{font-size:12.5px;white-space:nowrap}
+ .body:has(#picNone:not([hidden]))>.view{display:none}.view img{object-fit:contain}.view.star{aspect-ratio:3/2}
+ .btn{min-height:54px}.btn.main,.btn.stop{min-height:58px}.two .btn{min-height:58px;font-size:18px}
+ .figs b{font-size:28px}.figs.three b{font-size:23px}.graph{height:84px;margin:0}
+ .pa{margin:0;padding:24px;border-radius:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;grid-template-rows:1fr auto auto 1fr}.dial{grid-row:1/-1;width:100%;max-height:46vh}.pa .tot{grid-row:2;grid-column:2}.pa .sub{grid-row:3;grid-column:2}.pa .bolts{grid-row:4;grid-column:2;align-self:start}
+ .pa .tot{font-size:min(14vw,120px)}.pa .amt{font-size:36px}.pa .amt svg{width:32px;height:32px}.pa .way{font-size:21px}.pa .sub,.pa small{font-size:16px}
+ #app:has(>.split){max-width:1180px}.split{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1fr);gap:0 28px;align-items:start}
+ .detail{display:flex;flex-direction:column;position:sticky;top:0;max-height:100dvh;overflow-y:auto;padding-bottom:24px}.detail.top>header .back{display:none}.detail>*{flex:none}
+ .list .row small{display:none}.list .row{min-height:52px;padding:8px 16px}.list .cap{margin-top:20px}.row[aria-current]{background:var(--sel)}
+ .pad{margin-top:14px}.pad .btn{min-height:52px;padding:0 4px;font-size:15px}
+ .bar{order:-1;position:sticky;top:0;bottom:auto;margin:0 0 14px;padding:12px 14px 12px 20px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+}
+@media (min-width:900px) and (min-height:600px) and (orientation:landscape){
+ #app:has(>.body){max-width:1320px}
+ #app>.body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,400px);grid-template-rows:minmax(0,1fr) auto;gap:16px 24px}
+ #app>.body>*{grid-column:1}#app>.body>.side{grid-column:2;grid-row:1/-1;align-self:start}
+ #app>.body>.view{aspect-ratio:auto;height:100%;max-height:none;min-height:0}#app>.body>.view img{position:absolute;inset:0}
+ #app>.body>.pa{height:calc(100dvh - 106px);min-height:520px;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto auto}#app>.body>.pa .dial{grid-row:1;grid-column:1/-1;height:100%;max-height:none;min-height:0}#app>.body>.pa .tot{grid-row:2;grid-column:1;font-size:104px}#app>.body>.pa .sub{grid-row:3;grid-column:1}#app>.body>.pa .bolts{grid-row:2/4;grid-column:2;align-self:center}#app>.body:has(>.side:only-child),#app>.body:has(#picNone:not([hidden])){display:block;max-width:640px;width:100%;margin:0 auto}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><div id="app"></div>
 <script>
@@ -237,13 +270,26 @@ function next(){const p=st.polar||{},F=st.focus||{},pl=(st.plans||{}).active;
 const pic=(tag='Last frame')=>`<a class="view" id="pic" href="" target="_blank"><img id="picImg" alt="" hidden><span class="none" id="picNone">No frame yet</span><span class="tag" id="picTag">${tag}</span></a>`;
 // Polar alignment: the total big enough to read from the bolts, and which way to turn each one
 const PA_OK=5;
-const paBox=()=>`<div class="pa" id="pa"><div class="tot" id="paT">–</div><div class="sub" id="paS">from the pole</div><div class="bolts">${[['Altitude','Alt'],['Azimuth','Az']].map(([n,k])=>`<div><small>${n}</small><div class="amt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="pa${k}I" d="M12 20V4M5 11l7-7 7 7"/></svg><span id="pa${k}">–</span></div><div class="way" id="pa${k}W"></div></div>`).join('')}</div></div>`;
+// A tablet has room for more on each screen: the last photo, the night's steps, the settings list. A phone never gets these
+const TAB=matchMedia('(min-width:700px) and (min-height:600px)'),tablet=()=>TAB.matches;
+const tonight=()=>`<div class="tonight">${grp('Tonight',[step('Polar alignment','tPa','polar'),step('Focus','tFo','focus'),step('Plan','tPl','plan'),step('Flats and darks','tCa','calib')])}</div>`;
+const byHandBox=()=>`<div class="nowbox"><div class="figs three" style="margin-top:0"><div><small>Stars</small><b id="mSize">–</b></div><div><small>Best</small><b id="mBest">–</b></div><div><small>From infinity</small><b id="mPos">–</b></div></div>${movePad('<br>')}</div>`;
+const movePad=(by=' · ')=>`<div class="pad">${['Big','Medium','Fine'].map((t,i)=>B('','Closer'+by+t,'mv/Near/'+(3-i))).join('')}${['Big','Medium','Fine'].map((t,i)=>B('','Further'+by+t,'mv/Far/'+(3-i))).join('')}</div>`;
+// The target, as seen facing the pole: the middle is the pole, the dot is where the mount points. Rings at 5′, 30′ and 2°
+const dialR=a=>Math.min(94,a<=5?a/5*22:a<=30?22+(a-5)/25*30:52+(a-30)/90*36);
+const dial=()=>`<svg class="dial" viewBox="-100 -100 200 200" role="img" aria-label="Where the mount points, compared with the pole"><g fill="none" stroke="var(--line)" stroke-width="1"><circle r="88"/><circle r="52"/><path d="M-97 0H97M0-97V97"/></g><circle r="22" fill="var(--sel)" stroke="var(--ok)" stroke-width="1.4"/><g fill="var(--muted)" font-size="6.5"><text x="3" y="-24.5">5′</text><text x="3" y="-54.5">30′</text><text x="3" y="-90.5">2°</text></g><path id="paL" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="4 3"/><circle id="paD" r="5" fill="var(--accent)"/></svg>`;
+const paSteps=()=>{const p=st.polar,b=['capturing','turning'].includes(p.state),n=p.error?3:p.points?(b&&p.state!=='turning'?2:1):0;
+ return grp('',[['First photo','Of the stars near the pole'],['Turn RA 45–90°',autoPa()?'The motor does this':'By hand, then lock the clutch'],['Second photo','The rig works out the error'],['Turn the bolts','Until it’s under 5′']].map(([h,s],i)=>{const on=i===n&&(b||p.points||p.error);return `<div class="row"><span class="tickc ${i<n?'y':on?'n':''}">${i<n?I.tick:on?I.now:I.ring}</span><div><b>${h}</b><small>${s}</small></div></div>`}))};
+const focusHow=()=>`<span id="starNone"><svg class="how" viewBox="0 0 300 170" role="img" aria-label="Stars shrink to the sharpest point, then grow again"><path d="M40 40Q150 190 260 40" fill="none" stroke="var(--accent)" stroke-width="1.6"/>${[[40,40,15],[88,86,9],[150,115,3.5],[212,86,9],[260,40,15]].map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r+3}" fill="var(--field)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${i===2?'var(--ok)':'var(--text-2)'}" opacity="${i===2?1:.55}"/>`).join('')}<g fill="var(--muted)" font-size="8.5" text-anchor="middle"><text x="150" y="137" fill="var(--ok)">Sharpest</text><text x="150" y="157">It steps through the focus until the stars are smallest</text></g></svg></span>`;
+const paBox=()=>`<div class="pa${st.polar.error?'':' none'}" id="pa">${tablet()?dial():''}<div class="tot" id="paT">–</div><div class="sub" id="paS">${st.polar.error?'from the pole':'Not measured yet'}</div><div class="bolts">${[['Altitude','Alt'],['Azimuth','Az']].map(([n,k])=>`<div><small>${n}</small><div class="amt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="pa${k}I" d="M12 20V4M5 11l7-7 7 7"/></svg><span id="pa${k}">–</span></div><div class="way" id="pa${k}W"></div></div>`).join('')}</div></div>`;
 let paN=-1,paAt=0;
 function paFill(p){const e=p.error;if(!e||!$('pa'))return;const live=p.state==='live',T=e.total_arcmin,big=x=>x>=100?x.toFixed(0):x.toFixed(1);
  if(p.live_frames!==paN){paN=p.live_frames;paAt=Date.now()}
  $('paT').className='tot '+(live&&p.problem?'warn':T<PA_OK?'ok':'');setT('paT',big(T)+'′');
  setT('paS',live?(p.problem?'from the last good photo':p.live_frames?'from the pole · updated '+Math.round((Date.now()-paAt)/1000)+' s ago':'from the pole · first photo coming'):'from the pole');
  const put=(k,v,way,d)=>{setT('pa'+k,big(Math.abs(v))+'′');setT('pa'+k+'W',way);$('pa'+k+'I').setAttribute('d',d)};
+ if($('paD')){const x=(e.az_arcmin<=0)===!(+S.site_lat<0)?-Math.abs(e.az_arcmin):Math.abs(e.az_arcmin),y=-e.alt_arcmin,h=Math.hypot(x,y)||1,k=dialR(h)/h;
+  $('paD').setAttribute('cx',(x*k).toFixed(1));$('paD').setAttribute('cy',(y*k).toFixed(1));$('paD').setAttribute('fill',T<PA_OK?'var(--ok)':'var(--accent)');$('paL').setAttribute('d',`M${(x*k).toFixed(1)} ${(y*k).toFixed(1)}L0 0`)}
  const up='M12 20V4M5 11l7-7 7 7',dn='M12 4v16M5 13l7 7 7-7',rt='M4 12h16M13 5l7 7-7 7',lf='M20 12H4M11 5l-7 7 7 7',east=e.az_arcmin<=0,right=east===!(+S.site_lat<0);   // facing the pole
  put('Alt',e.alt_arcmin,e.alt_arcmin>0?'Lower':'Raise',e.alt_arcmin>0?dn:up);put('Az',e.az_arcmin,east?'East':'West',right?rt:lf)}
 const status=()=>`<div class="status" id="stat" aria-live="polite"><h2 id="sh"></h2><p id="sp"></p><div class="track" id="strk" hidden><i id="sbar"></i></div><div class="figs" id="sfig" hidden><div><small>Altitude</small><b id="fAlt">–</b><small id="fAltw"></small></div><div><small>Azimuth</small><b id="fAz">–</b><small id="fAzw"></small></div></div><div class="figs three" id="rfig" hidden><div><small>Stars</small><b id="rStar">–</b></div><div><small>Change</small><b id="rChg">–</b></div><div><small>Dithers</small><b id="rDit">–</b></div></div></div><div class="msg" id="msg" role="status"></div>`;
@@ -252,21 +298,22 @@ function runbar(){return `<div class="bar" id="rbar" hidden><div><span id="rbT">
 const SCREENS={
  // Home: the picture, one headline, then either the night's steps and the next button, or the running job and Stop
  '':{key:()=>[job(),st&&st.busy,st&&st.polar&&st.polar.state,offline,st&&st.polar&&st.polar.site_set,st&&st.busy&&st.pause_requested,trGone()].join(),html:()=>{const j=job();
-  if(offline)return head()+`<div class="body"><div class="side">${status()}</div></div>`;
+  if(offline)return head()+`<div class="body"><div class="side"><div class="nowbox">${status()}</div></div></div>`;
   const n=next(),runK=j==='run'||(j==='plan'&&st.busy);
-  return head()+`<div class="body">${pic()}<div class="side">${status()}
-  ${!j&&trGone()?gone():''}${j?'':grp('Tonight',[step('Polar alignment','tPa','polar'),step('Focus','tFo','focus'),step('Plan','tPl','plan'),step('Flats and darks','tCa','calib')])}
+  return head()+`<div class="body">${pic()}<div class="side"><div class="nowbox">${status()}
+  ${!j&&trGone()?gone():''}${j||tablet()?'':grp('Tonight',[step('Polar alignment','tPa','polar'),step('Focus','tFo','focus'),step('Plan','tPl','plan'),step('Flats and darks','tCa','calib')])}
   <div class="actions">${j==='polar'&&st.polar.state==='live'?B('main','Done','pa_done')+stopBtn():j?(runK?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:stopBtn())
-   :st.polar&&st.polar.site_set===false?G('main','Set up','setup-site'):G('main',n.b,n.to)+G('quiet','Shoot without a plan','run')}</div>
+   :st.polar&&st.polar.site_set===false?G('main','Set up','setup-site'):G('main',n.b,n.to)+G('quiet','Shoot without a plan','run')}</div></div>
+  ${tablet()?tonight():''}
   ${st.simulation?'<p class="simnote">Simulation: no camera, mount or motor is connected. Nothing moves.</p>':''}</div></div>`}},
  polar:{key:()=>[st&&st.polar.state,!!(st&&st.polar.can_retry),!!(st&&st.polar.error),!!(st&&st.polar.points),autoPa(),job()].join(),html:()=>{const p=st.polar,j=job(),busy=['capturing','turning'].includes(p.state)||(j&&j!=='polar');
-  return back('Polar alignment')+`<div class="body">${p.error?paBox():''}<div class="side">${status()}<div class="actions">
+  return back('Polar alignment')+`<div class="body">${p.error||tablet()?paBox():''}<div class="side"><div class="nowbox">${status()}<div class="actions">
   ${p.state==='live'?B('main','Done','pa_done')+stopBtn():busy?stopBtn():p.can_retry?B('main','Try again','pa_retry')+B('quiet','Start from the beginning','pa_start'):
    (p.points&&!autoPa()&&p.state!=='fitted'?B('main','Next point','pa_next')+B('quiet','Start again','pa_stop'):p.error?B('main','Live: turn the bolts','pa_live')+`<div class="two">${B('','Check again','pa_update')}${B('','Done','pa_done')}</div>`+B('quiet','Start from the beginning','pa_start'):B('main','Start','pa_start'))}
-  </div></div></div>`}},
+  </div></div>${tablet()?paSteps():''}</div></div>`}},
  focus:{key:()=>[st&&st.focus.state,!!(st&&st.focus.best),job()].join(),html:()=>{const busy=!!job();
-  return back('Focus')+`<div class="body"><a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden><span class="none" id="starNone">No star measured yet</span><span class="tag" id="starTag">Star close-up</span></a><svg class="graph" id="graph" viewBox="0 0 200 60" preserveAspectRatio="none"></svg><div class="side">${status()}
-  <div class="actions">${busy?stopBtn():st.focus.best?G('main','Done','')+`<div class="two">${B('','Autofocus again','fo_auto')}${G('','By hand','manual')}</div>`:B('main','Autofocus','fo_auto')+`<div class="two">${G('','Move it','manual')}${B('','Focused by hand','fo_hand')}</div>`}</div></div></div>`}},
+  return back('Focus')+`<div class="body"><a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden>${tablet()?focusHow():'<span class="none" id="starNone">No star measured yet</span>'}<span class="tag" id="starTag">Star close-up</span></a><svg class="graph" id="graph" viewBox="0 0 200 60" preserveAspectRatio="none"></svg><div class="side"><div class="nowbox">${status()}
+  <div class="actions">${busy?stopBtn():st.focus.best?G('main','Done','')+(tablet()?B('','Autofocus again','fo_auto'):`<div class="two">${B('','Autofocus again','fo_auto')}${G('','By hand','manual')}</div>`):B('main','Autofocus','fo_auto')+(tablet()?B('','Focused by hand','fo_hand'):`<div class="two">${G('','Move it','manual')}${B('','Focused by hand','fo_hand')}</div>`)}</div></div>${tablet()?byHandBox():''}</div></div>`}},
  plan:{key:()=>{const pl=st&&st.plans;return JSON.stringify([pl&&pl.active&&pl.active.id,pl&&pl.active&&pl.active.panels.map(x=>x.done),job(),autoPlan(),hasTr(),S.image_iso,S.image_aperture])},html:()=>{const a=(st.plans||{}).active,j=job();
   if(!a)return back('Plan')+`<div class="lead-in" style="margin-top:10px"><h2>No plan yet</h2><p>Send one from the planner (Send to rig), or load its send file.</p></div>${grp('',[go('Plans and plan files','','plans')])}<div class="actions">${G('main','Shoot without a plan','run')}</div>`;
   const e=a.exposure,nx=a.panels.findIndex(x=>!x.done);
@@ -275,13 +322,13 @@ const SCREENS={
   ${hasTr()?grp('',[sw('park_at_end','Park when done','Back to home, tracking off')]):''}<div class="msg" id="msg"></div>
   <div class="actions">${j==='plan'?stopBtn():autoPlan()?B('main','Shoot the whole plan','runplan',j?'disabled':''):nx>=0?G('main','Next panel','panel/'+nx):G('main','Flats and darks','calib')}${G('quiet','Plans and plan files','plans')}</div>${runbar()}`}},
  panel:{key:()=>[job(),st&&st.pointing.state,scr,panelAt(),JSON.stringify(((st.plans||{}).active||{panels:[]}).panels.map(x=>x.done))].join(),html:()=>{const a=(st.plans||{}).active,i=+scr.split('/')[1],x=a&&a.panels[i];if(!x)return back('Panel','plan');const j=job();
-  return back(esc(x.name),'plan')+`<div class="body">${pic()}<div class="side">${status()}<div class="figs" id="pfig"><div><small>RA</small><b id="pRa">–</b></div><div><small>Dec</small><b id="pDec">–</b></div></div>
+  return back(esc(x.name),'plan')+`<div class="body">${pic()}<div class="side"><div class="nowbox">${status()}<div class="figs" id="pfig"><div><small>RA</small><b id="pRa">–</b></div><div><small>Dec</small><b id="pDec">–</b></div></div>
   <div class="actions">${j?stopBtn():(at=>x.done?B('main','Shot','shoot/'+i,'disabled')+B('','Go to','goto/'+i):at==='on'?B('main','Shoot this panel','shoot/'+i)+B('','Check again','pt_update')
-   :at==='off'?B('main','Check again','pt_update')+`<div class="two">${B('','Live','pt_live')}${B('','Shoot anyway','shoot/'+i)}</div>`:B('main','Go to','goto/'+i)+B('','Shoot this panel','shoot/'+i))(panelAt())}</div></div></div>`}},
+   :at==='off'?B('main','Check again','pt_update')+`<div class="two">${B('','Live','pt_live')}${B('','Shoot anyway','shoot/'+i)}</div>`:B('main','Go to','goto/'+i)+B('','Shoot this panel','shoot/'+i))(panelAt())}</div></div>${tablet()?tonight():''}</div></div>`}},
  run:{key:()=>[job(),hasTr()].join(),html:()=>{const j=job();
-  return back('Shoot without a plan')+`<div class="body">${pic()}<div class="side">${status()}
+  return back('Shoot without a plan')+`<div class="body">${pic()}<div class="side"><div class="nowbox">${status()}
   ${j?'':grp('',[num('sub_s','Sub length','','s','min="1"'),num('num_subs','Subs','','','min="1"'),...(hasTr()?[num('dither_every','Dither every','0 = off','frames','min="0"')]:[])])}
-  <div class="actions">${j==='run'?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:j?stopBtn():B('main','Start','start')}</div></div></div>`}},
+  <div class="actions">${j==='run'?`<div class="two">${B('',st.pause_requested?'Carry on':'Pause','pause')}${stopBtn()}</div>`:j?stopBtn():B('main','Start','start')}</div></div>${tablet()?tonight():''}</div></div>`}},
  calib:{key:()=>[job(),JSON.stringify(st.darks_due)].join(),html:()=>back('Flats and darks')+`<p class="note" style="margin:6px 4px 4px">Same lengths every night, so the dark library keeps working. Imaging ISO and aperture; no dithering, and the mount is left alone.</p>
   ${st.darks_due&&!job()?grp('To finish tonight',[`<div class="row"><div><b>Darks: ${st.darks_due.count} × ${st.darks_due.seconds} s</b><small>Lens cap on first. The same as your lights</small></div><button class="mini" data-a="cal/due">Start</button></div>`,act('Not tonight','','Skip','cal/later')]):''}
   ${grp('',[`<div class="row"><div><b>Flats</b><small>Panel on, cap off. Aim for about 40%.</small></div><input type="number" id="flatS" min="1" step="1" style="width:64px" value="${LS('rig-flat-s')||2}"><span class="unit">s</span><button class="mini" data-a="cal/flat">Start</button></div>`,
@@ -329,7 +376,7 @@ const SCREENS={
   +grp('',[act('Park','Back to home, tracking off','Park','park'),act('Set home here','Only when it really is at home','Set','sethome'),...(hasTr()?[sw('park_at_end','Park when the night’s runs end','A run’s last frame, or a plan’s last panel')]:[])])+'<div class="msg" id="msg"></div>'+runbar()},
  manual:{key:()=>[job()].join(),html:()=>back('Move the focus by hand','settings')+`<a class="view star" id="star"><img id="starImg" alt="Star close-up" hidden><span class="none" id="starNone">No star measured yet</span><span class="tag" id="starTag">Star close-up</span></a>
   <div class="figs three"><div><small>Stars</small><b id="mSize">–</b></div><div><small>Best</small><b id="mBest">–</b></div><div><small>From infinity</small><b id="mPos">–</b></div></div>
-  <div class="pad">${['Big','Medium','Fine'].map((t,i)=>B('','Closer · '+t,'mv/Near/'+(3-i))).join('')}${['Big','Medium','Fine'].map((t,i)=>B('','Further · '+t,'mv/Far/'+(3-i))).join('')}</div>
+  ${movePad()}
   <p class="note">Each move takes a short frame and measures the stars. Smaller is sharper. Lens switch on MF.</p><div class="msg" id="msg"></div>
   <div class="actions">${job()==='focus'?stopBtn():B('','Measure','fo_measure')+B('quiet','Go to the infinity end','fo_home')}</div>`},
  ftest:{key:()=>[job()].join(),html:()=>back('Filter test','settings')+`<p class="note" style="margin:6px 4px 12px">Measures how much a narrowband filter loses away from the middle of the frame. Filter on, focused with it, tracking on, a bright emission nebula in the middle. Leave the mount alone while it runs.</p>`
@@ -345,12 +392,21 @@ function stepper(n,h,p,mid,actn,b){return `<header>${b?`<button class="icon back
 const short=t=>t.replace(/^(RA|DEC): /,'').replace(/^turn /,'').replace(/ \(.*\)$/,'');
 
 // ---------------- drawing a screen, and updating it in place ----------------
-function cur(){return SCREENS[scr.split('/')[0]]||SCREENS['']}
+// On a tablet: a settings page opens beside the list, and Plan and Flats and darks sit beside the last photo
+const INSET=['camera','optics','tracker','site','wifi','wifi-add','dither','focuswatch','plans','home','manual','camcheck','ftest','log'],BESIDE=['plan','calib'];
+const at=()=>tablet()&&scr==='settings'?'camera':scr;
+function page(s){const h=s.html();if(!tablet()||off)return h;const n=at();
+ if(INSET.includes(n)){const sel=n==='wifi-add'?'wifi':n,list=SCREENS.settings.html().replace('<div class="msg" id="msg"></div>','').replace(runbar(),'');
+  return `<div class="split"><nav class="list" aria-label="Settings">${list.replace(`data-go="${sel}"`,`data-go="${sel}" aria-current="page"`)}</nav><div class="detail${n==='wifi-add'?'':' top'}">${h}</div></div>`}
+ if(BESIDE.includes(n)&&st){const i=h.indexOf('</header>')+9;return h.slice(0,i)+`<div class="body">${pic()}<div class="side">${h.slice(i).replace(runbar(),'')}</div></div>`+(h.includes(runbar())?runbar():'')}
+ return h}
+function cur(){return SCREENS[at().split('/')[0]]||SCREENS['']}
+TAB.addEventListener('change',()=>show(scr));
 function render(force){const s=off?{key:()=>'off'+off.stuck,html:offScreen}:cur();if(!st&&!offline&&scr!=='settings')return;
- const k=scr+'|'+(s.key?s.key():'');if(!force&&k===lastKey)return;lastKey=k;
+ const k=scr+'|'+tablet()+'|'+(s.key?s.key():'');if(!force&&k===lastKey)return;lastKey=k;
  const keepMsg=$('msg')&&Date.now()-msgT<6000?$('msg').textContent:'';
  app.className=(off||scr===''||['polar','panel','run'].includes(scr.split('/')[0]))?'home':'';
- app.innerHTML=s.html();fill();latestUrl='';if(keepMsg)say(keepMsg);update();}
+ app.innerHTML=page(s);fill();latestUrl='';if(keepMsg)say(keepMsg);update();}
 function show(n){scr=n;lastKey='';render(true);scrollTo(0,0);const s=cur();if(!off&&s.open)s.open()}
 function update(){if(off){const h=headline();$('stat').className='status '+h.t;setT('sh',h.h);setT('sp',h.p);return}
  if(offline){const h=headline();setT('sh',h.h);setT('sp',h.p);setT('chip','Offline');return}if(!st)return;
@@ -459,7 +515,7 @@ app.addEventListener('change',e=>{const el=e.target;
 async function loadPlanFile(inp){const f=inp.files[0];inp.value='';if(!f)return;
  try{const r=await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});const j=await r.json().catch(()=>({}));
   say(r.ok&&j.ok?'Loaded: '+j.received.map(x=>x.name).join(', ')+(j.warnings.length?'. '+j.warnings.join(' · '):''):(j.error||'Not a planner send file'));poll()}catch(e){say('No connection to the rig')}}
-async function loadCamera(){try{const c=await (await fetch('/camera')).json();camInfo=c;if(scr!=='camera')return;
+async function loadCamera(){try{const c=await (await fetch('/camera')).json();camInfo=c;if(at()!=='camera')return;
  if(!c.connected){$('camNow').innerHTML='<div class="row"><div><small>'+esc(c.error||'Camera not connected: switch it on and check the USB cable')+'</small></div></div>';return}
  const iso=((c.settable.iso||{}).choices||[]).filter(x=>x!=='Auto'),ap=((c.settable.aperture||{}).choices||[]).filter(x=>/^[0-9.]+$/.test(x)),fm=((c.settable.imageformat||{}).choices||[]).filter(x=>/^RAW \+ .*JPEG/.test(x));
  const opts=(k,list,lab)=>{const s=document.querySelector(`select[data-k=${k}]`);if(!s)return;s.replaceChildren(new Option('Camera’s own',''),...list.map(x=>new Option(lab(x),x)))};
