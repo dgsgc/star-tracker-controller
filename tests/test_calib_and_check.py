@@ -1,6 +1,7 @@
 """Flats and darks as their own runs, darks offered after the lights, and Check my camera on the page."""
 import os
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -59,6 +60,25 @@ class CalibTests(Base):
         self.assertIsNone(self.rig.calibrate({"kind": "darks", "count": 3}))
         self.finish()
         self.assertEqual((self.rig.seq.state, self.rig.seq.frames_done), ("Done", 3))
+
+    def test_a_late_answer_about_the_last_run_doesnt_stop_the_darks(self):
+        """Seen on a real camera: the lights ended while their first frame was still being solved, and its "no stars"
+        then stopped the darks."""
+        go, asked = threading.Event(), threading.Event()
+        def slow(data):
+            asked.set()
+            go.wait(10)
+            return "no star pattern found"
+        with mock.patch.object(self.rig, "check_first_frame", side_effect=slow), \
+                mock.patch.object(self.rig, "_measure_frame") as measure:
+            self.assertIsNone(self.rig.command("start"))
+            self.assertTrue(asked.wait(10))
+            self.finish()
+            self.assertIsNone(self.rig.calibrate({"kind": "darks", "count": 2}))
+            go.set()
+            self.finish()
+            measure.assert_not_called()
+        self.assertEqual((self.rig.seq.state, self.rig.seq.frames_done, self.rig.seq.error), ("Done", 2, ""))
 
     def test_flats_have_their_own_length_and_the_next_run_its_own(self):
         self.assertIsNone(self.rig.calibrate({"kind": "flats", "seconds": 1.5, "count": 1}))
@@ -134,6 +154,25 @@ class CheckTests(Base):
         self.assertEqual((st["headline"], st["tone"], st["can_try"]), ("Your camera works", "ok", False))
         self.assertIn("->  works", st["report"])
         self.assertTrue(self.rig.camera_settings()["connected"])
+
+    def test_every_check_is_listed_from_the_start_and_ticked_as_it_goes(self):
+        step, reached = threading.Event(), threading.Event()
+        def part(trying):
+            cc.check("camera library (gphoto2)", "PASS")
+            cc.check("connect over USB", "PASS")
+            reached.set()
+            step.wait(10)
+            for n in cc.CANON[2:]:
+                cc.check(n, "PASS")
+            cc.report("Canon", "x")
+        with mock.patch.object(cc, "sim_run", part):
+            self.assertIsNone(self.rig.check.command("start"))
+            self.assertTrue(reached.wait(10))
+            marks = [x["mark"] for x in self.rig.check.status()["lines"]]
+            self.assertEqual(marks, ["y", "y", "now"] + ["wait"] * (len(cc.CANON) - 3))
+            step.set()
+            self.assertTrue(wait(lambda: self.rig.check.done and not self.rig.check.active))
+        self.assertEqual([x["mark"] for x in self.rig.check.status()["lines"]], ["y"] * len(cc.CANON))
 
     def test_refused_during_a_run(self):
         self.assertIsNone(self.rig.command("start"))

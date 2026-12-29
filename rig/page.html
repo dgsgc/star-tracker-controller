@@ -68,6 +68,8 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 .sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(20px)}
 .tickc{width:24px;height:24px;flex:none;color:var(--muted)}.tickc.y{color:var(--ok)}.tickc.n{color:var(--accent)}.tickc.x{color:var(--alert)}
+.tickc.now{color:var(--accent);animation:pulse 1.2s ease-in-out infinite}.todo b{color:var(--muted);font-weight:500}
+@keyframes pulse{50%{opacity:.35}}
 .steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:6px 0 26px}
 .steps i{height:4px;border-radius:2px;background:var(--panel-2)}.steps i.on{background:var(--accent)}
 .lead-in h2{font-size:28px;line-height:1.15;font-weight:750;letter-spacing:-.015em;text-wrap:balance}
@@ -105,7 +107,7 @@ header h1{font-size:18px;font-weight:650;flex:1;min-width:0;white-space:nowrap;o
 @media (min-width:900px){#app.home{max-width:1060px}
  #app.home .body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,.9fr);gap:0 40px;margin-top:6px;align-items:stretch}
  #app.home .side{display:flex;flex-direction:column}#app.home .view{align-self:start}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><div id="app"></div>
 <script>
 // ---------------- icons and small builders ----------------
@@ -300,7 +302,7 @@ const SCREENS={
  camera:{html:()=>back('Camera','settings')+grp('Imaging · set when a run starts',[sel('image_iso','ISO'),sel('image_aperture','Aperture'),sel('image_format','Format','A large JPEG lets the rig watch the focus')])
   +grp('Alignment, Go to and focus frames',[num('pa_exposure_s','Exposure','','s','min="0.5"'),sel('pa_iso','ISO'),sel('pa_aperture','Aperture'),sel('pa_format','Format','The plate solver expects the small JPEG'),sw('narrowband_red','Narrowband filter','Focus on the stars’ red light. Set a longer exposure too')])
   +'<h2 class="cap">On the camera now</h2><div class="rows" id="camNow"><div class="row"><div><small>Reading the camera…</small></div></div></div><p class="note">The mode dial (B, or M on cameras with no B) and the lens’s AF/MF switch are on the camera itself.</p><div class="msg" id="msg"></div>'+runbar(),open:loadCamera},
- camcheck:{key:()=>{const c=st.camera_check||{};return [job(),c.done,c.active,(c.lines||[]).length].join()},html:camCheck},
+ camcheck:{key:()=>{const c=st.camera_check||{};return [job(),c.done,c.active,(c.lines||[]).map(l=>l.mark+l.text)].join()},html:camCheck},
  optics:{html:()=>back('Lens','settings')+grp('',[num('focal_mm','Focal length','','mm'),num('pixel_um','Pixel size','','µm'),num('sensor_width_px','Image width','Full size','px')])+lensNote()+'<div class="msg" id="msg"></div>'+runbar()},
  tracker:{key:()=>[S.dec_drive,JSON.stringify(tr())].join(),html:()=>back('Tracker','settings')+trCard()+(hasTr()?
    (tr().advanced?grp('RA by motor · switch in the middle',[sw('goto_ra_motor','RA by motor in Go to'),num('goto_ra_max_deg','Largest RA move','Bigger ones by hand','°'),num('goto_ra_rate','RA speed','72× = 18° a minute','×'),num('goto_ra_takeup_deg','RA play take-up','Ends each Go to in the tracking direction. 0 = off','°'),sw('pa_ra_motor','RA by motor in polar alignment'),num('pa_ra_turn_deg','Polar alignment RA turn','20° takes about 70 s','°')])
@@ -438,9 +440,9 @@ function calibrate(kind){if(kind==='later')return api('/calib',{kind});if(kind==
  return api('/calib',{kind:{flat:'flats',fdark:'flatdarks',dark:'darks'}[kind],seconds:kind==='dark'?S.sub_s:fs,count:n})}
 // Check my camera: the same checks as tools/camera_check.py. Nothing is sent: the report is copied, and pasted by the user
 const REPORT_FORM='https://github.com/dgsgc/star-tracker-controller/issues/new?template=camera-report.yml';
-function camCheck(){const c=st.camera_check||{},L=c.lines||[],j=job(),mark={y:`<span class="tickc y">${I.tick}</span>`,x:`<span class="tickc x" role="img" aria-label="Problem">${I.cross}</span>`,'-':`<span class="tickc">${I.ring}</span>`};
- return back('Check my camera','settings')+`<section class="status ${c.done?c.tone:''}" style="min-height:0"><h2>${c.active?'Checking your camera':c.done?esc(c.headline):'Does it work with the rig?'}</h2><p>${c.active?'Leave the lens cap on. About a minute.':c.done?esc(c.sentence):'Lens cap on, dial on B (or M if it has no B), lens on MF. It takes one short photo and saves it on the card.'}</p></section>`
- +(L.length?'<div style="height:14px"></div>'+grp('',L.map(l=>`<div class="row">${mark[l.mark]}<div><b>${esc(l.text)}</b>${l.more?`<small>${esc(l.more)}</small>`:''}</div></div>`)):'')
+function camCheck(){const c=st.camera_check||{},L=c.lines||[],j=job(),did=L.filter(l=>l.mark!=='now'&&l.mark!=='wait').length,mark={y:`<span class="tickc y">${I.tick}</span>`,x:`<span class="tickc x" role="img" aria-label="Problem">${I.cross}</span>`,'-':`<span class="tickc">${I.ring}</span>`,now:`<span class="tickc now" role="img" aria-label="Checking now">${I.ring}</span>`,wait:`<span class="tickc">${I.ring}</span>`};
+ return back('Check my camera','settings')+`<section class="status ${c.done?c.tone:''}" style="min-height:0"><h2>${c.active?'Checking your camera':c.done?esc(c.headline):'Does it work with the rig?'}</h2><p>${c.active?`${did} of ${L.length} done. Leave the lens cap on.`:c.done?esc(c.sentence):'Lens cap on, dial on B (or M if it has no B), lens on MF. It takes one short photo and saves it on the card.'}</p></section>`
+ +(L.length?'<div style="height:14px"></div>'+grp('',L.map(l=>`<div class="row${l.mark==='wait'?' todo':''}">${mark[l.mark]}<div><b>${esc(l.text)}</b>${l.more?`<small>${esc(l.more)}</small>`:''}</div></div>`)):'')
  +'<div class="msg" id="msg"></div>'+(c.active?'':`<div class="actions">${c.done&&c.can_try?B('main','Try real exposures','ck/try'):''}${B(c.done?(c.can_try?'':'main'):'main',c.done?'Check again':'Start the check','ck/start',j?'disabled':'')}${c.done&&c.report?B('','Copy the report','ckcopy'):''}</div>`)
  +(c.done&&c.report?`<textarea id="ckRep" class="log" rows="8" readonly hidden aria-label="The report"></textarea><p class="note">Good or bad, a report helps others with the same camera. Copy it, then paste it into the <a href="${REPORT_FORM}" target="_blank" rel="noopener">camera report form</a> when you’re online. Nothing is sent by itself.</p>`:'')+runbar()}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}     // only offered on https pages

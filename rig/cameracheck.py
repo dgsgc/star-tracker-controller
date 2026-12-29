@@ -17,6 +17,19 @@ import time
 results = []          # (name, status, detail)
 outcome = {}          # model, text (the report to post), can_try (another make that offers Bulb), tried, ok
 on_line = None
+expected = []         # the checks this kind of camera gets, in order, so the page can list them before they're done
+
+_LIBRARY = ["camera library (gphoto2)", "connect over USB"]
+CANON = _LIBRARY + ["remote shutter (eosremoterelease)", "saves to the memory card", "mode dial reads B", "reads settings",
+                    "settings the page can change", "Bulb exposure over USB", "RAW and JPEG both saved",
+                    "JPEG copied to the Pi (for plate solving)", "focus from the page"]
+OTHER = _LIBRARY + ["Bulb control over USB", "Bulb as a shutter speed"]
+OTHER_TRY = OTHER + ["Bulb exposure over USB", "RAW and JPEG both saved", "files on the memory card",
+                     "JPEG copied to the Pi (for plate solving)", "the rig's own exposure (2 s)", "RAW kept",
+                     "picture for plate solving", "the rig's own exposure (10 s)"]
+PENTAX = ["connect over USB", "mode dial reads B"]
+PENTAX_TRY = PENTAX + ["the rig's own exposure (10 s)", "RAW kept", "picture for plate solving",
+                       "the rig's own exposure (30 s)", "answers after the exposures"]
 
 
 def clean(text) -> str:
@@ -290,7 +303,9 @@ def run(survey_only=False, trying=False):
     model = None
     versions = f"Python {platform.python_version()}, {platform.machine()}"
     from rig.othercams import pentax_plugged_in
+    expected[:] = OTHER_TRY if trying else CANON         # until the camera says what it is
     if pentax_plugged_in():
+        expected[:] = PENTAX_TRY if trying else PENTAX
         return pentax_check(versions, trying)
     if shutil.which("pktriggercord-cli"):
         check("Pentax", "INFO", "none found. If yours is plugged in: switch it on, set its USB connection to MSC, then "
@@ -313,6 +328,7 @@ def run(survey_only=False, trying=False):
         versions += f", camera firmware {firmware}"
     print(f"  Camera: {model or 'unknown model'}" + (f" ({maker})" if maker else ""))
     if "eosremoterelease" not in found or survey_only:
+        expected[:] = OTHER_TRY if trying else OTHER
         check("connect over USB", "PASS")
         verdict = other_make(model, maker, found, trying)
         if trying:
@@ -511,6 +527,7 @@ class CheckSession:
                 return "Press Start the check first"
             self.active, self.done = True, False
             results.clear()
+            expected[:] = OTHER_TRY if c == "try" else CANON
         threading.Thread(target=self._go, args=(c == "try",), daemon=True).start()
         return None
 
@@ -531,6 +548,10 @@ class CheckSession:
         st = {"active": self.active, "done": self.done,
               "lines": [{"mark": marks[s], "text": plain(n), "more": d[:1].upper() + d[1:] if s != "PASS" else ""}
                         for n, s, d in list(results) if s in marks]}
+        if self.active:                     # what's still to come, the first of them being done now
+            seen = {n for n, _, _ in list(results)}
+            todo = [n for n in list(expected) if n not in seen]
+            st["lines"] += [{"mark": "wait" if i else "now", "text": plain(n), "more": ""} for i, n in enumerate(todo)]
         if self.done:
             h, p, tone = verdict()
             st.update(headline=h, sentence=p, tone=tone, report=outcome.get("text", ""),
@@ -541,6 +562,7 @@ class CheckSession:
 def sim_run(survey_only=False, trying=False, pause=0.5):
     """The simulation's camera: every line passes, so the screen can be seen."""
     results.clear()
+    expected[:] = CANON
     outcome.clear()
     outcome.update(model="", text="", can_try=False, tried=trying, ok=False)
     for name, status, detail in (

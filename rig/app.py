@@ -292,6 +292,7 @@ class Rig:
         self.plan_run = {"active": False, "panel": None, "message": ""}   # Run whole plan (16 Dec 2026)
         self._plan_stop = threading.Event()
         self._limit_hit = False       # tracking reached the wind-up limit: the run was stopped, park after it
+        self._run_no = 0              # counts the runs: a slow check of an old run's frame mustn't stop the next one
         self.calib = None             # "flats", "flatdarks" or "darks" while (and after) such a set runs
         self.darks_due = None         # {"seconds", "count"} once the lights are done, if Darks after the last run is on
         self.shooting = None          # (plan id, panel index) the current run's frames count towards
@@ -751,11 +752,14 @@ class Rig:
         if not self._measuring.acquire(blocking=False):
             return                      # still measuring the last frame: skip this one (memory and CPU are tight)
         first = self.seq.frames_done == 1 and self.settings.first_frame_check
+        run = self._run_no
         offset = self.seq.planner.offset        # where this frame was dithered to (the next dither comes any moment)
         def go():
             try:
                 if first:
                     problem = self.check_first_frame(data)
+                    if self._run_no != run:
+                        return              # another run (or darks) began meanwhile: this one's frames don't matter to it
                     if problem and self.seq.busy:
                         self.seq.error = problem
                         self.log(f"Run stopped after the first frame: {problem}")
@@ -1148,6 +1152,7 @@ class Rig:
             self._reset_frame_focus()
             self.dither_check.reset()
             self.shooting = shoot
+            self._run_no += 1
             self.calib = calib and calib[0]
             if calib:                         # its own lengths; the settings for the lights stay as they are
                 self.seq.s = replace(self.settings, sub_s=calib[1], num_subs=calib[2], dither_every=0, pre_delay_s=0.0)
