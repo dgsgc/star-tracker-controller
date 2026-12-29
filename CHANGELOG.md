@@ -18,8 +18,10 @@ Each release lists what changed.
 
 ## Not released yet
 - **Check my camera** is on the phone page (Settings): each check gets a tick or a cross, with what to do about it, and a report you can copy.
-  No SSH needed. Not tested yet on a real camera from the page.
+  All the checks are listed from the start and ticked as they're done. No SSH needed.
 - **Darks after the last run:** set how many in Flats and darks, and the page offers darks that match your lights once they're done.
+- **A new run is no longer stopped by the one before.** The check of a run's first frame takes a few seconds. If that run had ended and
+  another had begun, or a set of darks, its late answer could stop the new one.
 
 ## 0.9.0 (29 December 2026)
 The first numbered release.
