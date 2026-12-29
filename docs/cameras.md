@@ -66,4 +66,4 @@ built yet)
 
 ## Reports
 Each camera report (the camera check's output in an issue) settles one body, pass or fail. For makes other than Canon, the
-check with `--try-bulb` takes one exposure with the library's plain `bulb` control and two the way the rig does it.
+check's **Try real exposures** (`--try-bulb` over SSH) takes one exposure with the library's plain `bulb` control and two the way the rig does it.

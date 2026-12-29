@@ -6,14 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Run the two-minute camera check first (indoors, lens cap on, no tracker needed):
-        ```
-        sudo systemctl stop star-tracker-controller
-        ~/star-tracker-controller/venv/bin/python ~/star-tracker-controller/tools/camera_check.py
-        sudo systemctl start star-tracker-controller
-        ```
-        Cameras other than Canon EOS get a read-only check. If it says Bulb looks possible, run it again with
-        `--try-bulb` (three short exposures) and paste that report: it's the most useful one.
+        Thanks! Run the two-minute camera check first (indoors, lens cap on, no tracker needed): on the phone page,
+        **Settings → Check my camera**, then **Copy the report** and paste it below.
+        Cameras other than Canon EOS get a check that takes no photos first. If **Try real exposures** appears, tap it
+        (three short exposures) and paste that report: it's the most useful one.
+        No **Check my camera** in Settings? Run the installer again to update.
         Pentax: follow docs/testing-pentax.md first.
   - type: input
     id: camera
