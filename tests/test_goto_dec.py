@@ -173,7 +173,7 @@ class RealMotorPathTests(unittest.TestCase):
         ps.solve = {"dec": 30.0}
         self.assertTrue(ps._dec_move(2.0))
         self.assertEqual(m.moves, [(half_steps_for(2.0, 0.865), pointing.GOTO_STEP_DELAY_S)])
-        self.assertEqual(ps._pending, (30.0, 2.0))
+        self.assertEqual(ps._pending, (30.0, 2.0, 0.0))
         m.moves.clear()
         ps.dec_sign = -1
         ps._dec_move(15.0)                           # 62,428 half-steps: two chunks, southwards in steps

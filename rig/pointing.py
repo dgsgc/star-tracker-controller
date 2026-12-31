@@ -29,6 +29,10 @@ The motor runs at GOTO_STEP_DELAY_S per step: 2 ms, about 13.5 deg a minute (ben
 1.75 ms all came back to a mark over 2 deg out and back; 1.5 ms stalled going out, with the belt tightened too and
 with a 2 -> 1.5 ms ramp, so 2 ms leaves a third in hand).
 
+From home (31 Dec 2026): home points at the pole, where a 1 deg move can swing the solved RA by over 100 deg or cross
+the pole and hardly change the solved DEC. Both checks were fooled on the sky: RA was reversed and set off the wrong
+way. So near the pole (POLE_DEC) RA waits, DEC goes out to POLE_OUT_DEC first, and directions are judged only from there.
+
 Automatic RA (Settings: "RA by motor in Go to", off by default; 16 Dec 2026): with the Star Adventurer on the
 rig's USB (Advanced firmware, switch in the middle) the mount turns RA too, at goto_ra_rate × sidereal (72× =
 18° a minute), then tracks at 1× again. Same pattern as DEC: the first move of a session is at most PROBE_DEG
@@ -67,6 +71,8 @@ D2R = math.pi / 180
 ANGLE_TOLERANCE_DEG = 10.0
 MAX_MOVES = 4                   # per Go to / Update: a move, then small corrections
 MAX_DEC_MOVES = MAX_MOVES
+POLE_DEC = 80.0                 # nearer the pole than this a solve's RA (and which side of the pole it's on) says nothing
+POLE_OUT_DEC = 78.0             # so from there Dec goes out to about here first, on its own
 PROBE_DEG = 1.0                 # first move of a session, until its direction has been checked
 GOTO_STEP_DELAY_S = 0.002       # per motor step during Go to (dithers use the motor's slower default)
 HALF_STEPS_PER_S = 935          # measured at 2 ms per step on 16 Dec 2026 (8,324 half-steps in 8.9 s)
@@ -138,7 +144,11 @@ class SimPointer:
             self.dec += (dec - self.dec) * fraction
 
     def motor(self, deg):
-        self.dec = max(-90.0, min(90.0, self.dec + deg * self.dec_sign * self.dec_gain))
+        self.dec += deg * self.dec_sign * self.dec_gain
+        if self.dec > 90.0:                              # over the pole and down the other side
+            self.dec, self.ra = 180.0 - self.dec, (self.ra + 180.0) % 360.0
+            self.dec_sign = -self.dec_sign
+        self.dec = max(-90.0, self.dec)
 
     def ra_motor(self, deg):
         """The mount turned RA deg degrees forward (+) or backward (-)."""
@@ -178,6 +188,14 @@ class PointingSession:
         self.solve = None
         self.message = ""
         self.frames = 0
+        self._move_ends = 0.0        # when the motors should be done, for the time left on the page
+
+    def _time_left(self) -> str:
+        """Added to the message during a long move, so the page counts down."""
+        left = self._move_ends - time.monotonic()
+        if self.state != "moving" or left < 5:
+            return ""
+        return f" {left / 60:.0f} min to go." if left >= 90 else f" {left:.0f} s to go."
 
     @property
     def active(self) -> bool:
@@ -263,13 +281,24 @@ class PointingSession:
                  f"(RA {self.result['ra_deg']:+.1f}°, Dec {self.result['dec_deg']:+.1f}°)")
         return True
 
+    def _at_pole(self) -> bool:
+        return abs((self.solve or {}).get("dec") or 0.0) > POLE_DEC
+
     def _check_move(self, dec_now: float) -> str | None:
         """Compare the last DEC move with what the solve shows. Returns a note for the message, if any."""
         if not self._pending:
             return None
-        before, asked = self._pending
+        before, asked, ra_before = self._pending
         self._pending = None
         got = dec_now - before
+        if abs(before) > POLE_DEC or abs(dec_now) > POLE_DEC:
+            # The DEC difference can't be trusted across the pole; how far the camera went on the sky can.
+            went = separation(ra_before, before, (self.solve or {}).get("ra", ra_before), dec_now)
+            if went >= abs(asked) / 3:
+                if abs(dec_now) <= POLE_DEC:
+                    self.dec_checked = True     # it came out of the pole, so more of the same goes on outwards
+                return None
+            got = math.copysign(went, asked)    # it hardly moved: said below
         if got * asked < 0 and abs(got) > 0.5 * abs(asked):
             self._flips += 1
             if self._flips > 1:
@@ -297,8 +326,10 @@ class PointingSession:
         """Compare the last RA move with what the solve shows (as _check_move does for DEC)."""
         if not self._ra_pending:
             return None
-        before, asked = self._ra_pending
+        before, asked, dec_before = self._ra_pending
         self._ra_pending = None
+        if abs(dec_before) > POLE_DEC or self._at_pole():
+            return None                         # RA readings by the pole say nothing about the move
         got = ((ra_now - before + 540.0) % 360.0) - 180.0
         if got * asked < 0 and abs(got) > 0.5 * abs(asked):
             self._ra_flips += 1
@@ -361,6 +392,10 @@ class PointingSession:
         cos_dec = math.cos(self.target["dec"] * D2R)
         if abs(d) * cos_dec <= 0.5 * on_target_deg(self.fov_width_deg()):
             return None
+        if self._at_pole() and abs(self.target["dec"]) <= POLE_DEC:
+            if not self.auto_dec:
+                self.message += " Turn Dec away from the pole by hand first, then press Check again: RA waits for that."
+            return None
         limit = float(getattr(self.s, "goto_ra_max_deg", 360.0))
         now = self._ra_from_home()
         choices = [d, d - math.copysign(360.0, d)]           # the short way round, then the long way
@@ -377,7 +412,7 @@ class PointingSession:
         d = ok[0]
         if d != choices[0]:
             self.log(f"Pointing: RA goes the long way round ({d:+.1f}°) to stay within {HOME_RANGE_DEG:.0f}° of home")
-        if not self.ra_checked:
+        if not self.ra_checked and not self._at_pole():
             d = max(-PROBE_DEG, min(PROBE_DEG, d))
         return d
 
@@ -414,11 +449,15 @@ class PointingSession:
             if self._stop.is_set():
                 return False
         if before is not None:
-            self._ra_pending = (before, deg)
+            self._ra_pending = (before, deg, self.solve.get("dec", 0.0))
         return True
 
     def _moves(self, d_dec, d_ra) -> bool:
         """Move DEC and RA together (either may be None). True if the moves were made."""
+        left = [abs(d_ra) / (float(getattr(self.s, "goto_ra_rate", 72.0)) * SIDEREAL_DEG_S)] if d_ra is not None else []
+        if d_dec is not None:
+            left.append(abs(half_steps_for(d_dec, self.s.dec_arcsec_per_step)) / HALF_STEPS_PER_S)
+        self._move_ends = time.monotonic() + max(left, default=0.0)
         self.state = "moving"
         parts = []
         if d_ra is not None:
@@ -456,7 +495,11 @@ class PointingSession:
             self.message += (f" Dec can't get there without going more than {HOME_RANGE_DEG:.0f}° from home "
                              f"(cables): press Park, then Go to again.")
             return None
-        if not self.dec_checked:
+        cur = float((self.solve or {}).get("dec") or 0.0)
+        if self._at_pole() and abs(self.target["dec"]) <= POLE_DEC:
+            out = abs(cur) - POLE_OUT_DEC
+            return max(d, -out) if cur > 0 else min(d, out)     # out of the pole first; RA waits (_ra_wanted)
+        if not self.dec_checked and not self._at_pole():
             d = max(-PROBE_DEG, min(PROBE_DEG, d))
         return d
 
@@ -491,7 +534,7 @@ class PointingSession:
             self.log(f"Pointing: {self.message} ({made:+d} of {hs:+d} half-steps)")
             return False
         if before is not None:
-            self._pending = (before, deg)
+            self._pending = (before, deg, self.solve.get("ra", 0.0))
         return True
 
     def _angle_check(self, plan_angle) -> dict:
@@ -641,7 +684,11 @@ class PointingSession:
             self.message = f"Taking a frame for {self.target['name']}"
             if not self._frame():
                 return
-            for _ in range(MAX_MOVES):
+            moves = MAX_MOVES
+            if self._at_pole() and abs(self.target["dec"]) <= POLE_DEC:
+                moves += 2                      # getting out of the pole comes first
+                self.log("Pointing: at the pole: Dec goes out first, then RA")
+            for _ in range(moves):
                 d, r = self._dec_wanted(), self._ra_wanted()
                 if (d is None and r is None) or not self._moves(d, r):
                     break
@@ -710,6 +757,6 @@ class PointingSession:
 
     def status(self) -> dict:
         return {"state": self.state, "target": self.target, "result": self.result, "solve": self.solve,
-                "message": self.message, "frames": self.frames, "auto_dec": self.auto_dec,
+                "message": self.message + self._time_left(), "frames": self.frames, "auto_dec": self.auto_dec,
                 "auto_ra": self.auto_ra,
                 "dec_from_home": None if self.home is None else round(self.home.dec_deg(), 1)}

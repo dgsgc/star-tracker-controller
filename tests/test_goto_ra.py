@@ -132,7 +132,7 @@ class AutoRaTests(unittest.TestCase):
         self.assertTrue(ps._ra_move(2.0))                    # 2° east = backward in the north
         self.assertTrue(ps._ra_move(-3.0))
         self.assertEqual(link.moves, [(-2.0, 40.0), (3.0, 40.0)])
-        self.assertEqual(ps._ra_pending, (10.0, -3.0))
+        self.assertEqual(ps._ra_pending, (10.0, -3.0, 0.0))
         self.assertEqual(link.takeups, [0.5, 0.5])
 
     def test_a_failed_move_hands_ra_back(self):
@@ -245,6 +245,58 @@ class RaPlayTest(unittest.TestCase):
         self.assertTrue(ps._ra_move(10.0))
         self.assertTrue(ps._ra_move(9.0))
         self.assertEqual(link.takeups, [0.0, 0.5])
+
+
+class FromHomeTests(unittest.TestCase):
+    """31 Dec 2026, on the sky: the first Go to from home (at the pole) reversed RA and lost Dec."""
+
+    def from_pole(self, ps, ra, dec, **ptr):
+        self.assertIsNone(ps.command("goto", dict(PANEL)))
+        ps.sim_ptr.ra, ps.sim_ptr.dec = ra, dec
+        for k, v in ptr.items():
+            setattr(ps.sim_ptr, k, v)
+        time.sleep(0.1)
+        self.assertTrue(wait_for(lambda: not ps.active, 90), ps.status())
+
+    def test_reaches_the_panel_from_beside_the_pole(self):
+        for ra, dec in ((PANEL["ra"] + 118, 89.4), (PANEL["ra"] - 77, 89.3), (PANEL["ra"] + 170, 89.9)):
+            with self.subTest(ra=ra, dec=dec):
+                ps, logs = session(goto_dec_max_deg=180.0, goto_ra_max_deg=360.0)
+                self.from_pole(ps, ra % 360, dec)
+                self.assertTrue(ps.result["on_target"], (ps.status(), logs))
+                self.assertFalse(any("wrong way" in m or "moved only" in m for m in logs), logs)
+                self.assertEqual(ps.ra_sign, 1)
+                self.assertTrue(ps.ra_checked and ps.dec_checked)
+                motors = [m for m in logs if "motor" in m]
+                self.assertIn("Dec motor", motors[0])           # Dec out first, on its own
+                first_ra = next(i for i, m in enumerate(motors) if "RA motor" in m)
+                self.assertGreaterEqual(first_ra, 1)
+
+    def test_starting_the_far_side_of_the_pole(self):
+        ps, logs = session(goto_dec_max_deg=180.0, goto_ra_max_deg=360.0)
+        self.from_pole(ps, (PANEL["ra"] + 60) % 360, 85.0, dec_sign=-1)   # "south" first goes over the pole
+        self.assertTrue(ps.result["on_target"], (ps.status(), logs))
+        self.assertFalse(ps.dec_manual or ps.ra_manual)
+
+    def test_a_dead_dec_motor_at_the_pole_is_still_noticed(self):
+        ps, logs = session(goto_dec_max_deg=180.0, goto_ra_max_deg=360.0)
+        self.from_pole(ps, 100.0, 89.4, dec_gain=0.0)
+        self.assertTrue(ps.dec_manual)
+        self.assertTrue(any("Dec moved only" in m for m in logs), logs)
+        self.assertFalse(any("RA motor" in m for m in logs), logs)        # RA never set off on a pole reading
+
+    def test_southern_ra_is_still_noticed_from_the_pole(self):
+        ps, logs = session(goto_dec_max_deg=180.0, goto_ra_max_deg=360.0)
+        self.from_pole(ps, 100.0, 89.4, ra_sign=-1)
+        self.assertEqual(ps.ra_sign, -1)
+        self.assertTrue(any("RA went the wrong way" in m for m in logs), logs)
+
+    def test_the_page_counts_down(self):
+        ps, _ = session(goto_dec_max_deg=180.0, goto_ra_max_deg=360.0)
+        ps.state, ps.message, ps._move_ends = "moving", "Mount: RA 117.4° east (390 s).", time.monotonic() + 40
+        self.assertRegex(ps.status()["message"], r"(39|40) s to go\.$")
+        ps.state = "pointed"
+        self.assertNotIn("to go", ps.status()["message"])
 
 
 if __name__ == "__main__":

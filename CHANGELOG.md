@@ -1,6 +1,6 @@
 # Versions
 
-The newest release is **0.11.0**. The installer gives you the latest code.
+The newest release is **0.11.1**. The installer gives you the latest code.
 
 ## How versions are numbered
 `major.minor.patch`, for example 0.9.1:
@@ -15,6 +15,17 @@ The newest release is **0.11.0**. The installer gives you the latest code.
 2. **Shoot the whole plan** has run from start to finish.
 
 Each release lists what changed.
+
+## 0.11.1 (31 December 2026)
+**Update if you use Go to with RA by motor.**
+- **Fixed: the first Go to from home could turn RA the wrong way,** a long way round. Home points at the pole, where a small move can change the solved RA by more than
+  100°, so the check of the first small move was misled. Now Dec moves away from the pole first, RA waits until it has, and directions are only judged from there. If you move Dec
+  by hand, the page asks you to turn it away from the pole first.
+- **A long move counts down** on the page.
+
+This works on the author's own Star Adventurer: from home it went to a target and landed 0.3° away. This public version has the same Go to code, and is not tested yet on a mount.
+
+To update, run the installer again. It keeps your settings.
 
 ## 0.11.0 (29 December 2026)
 - **A new layout for tablets.** What the rig is doing and its buttons share one box, beside the picture sideways or below it upright, with the

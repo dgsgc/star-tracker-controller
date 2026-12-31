@@ -258,9 +258,9 @@ from home on either axis, but it can't see a tripod leg.
 5. **Focus.** Use **Autofocus** with a Canon STM lens, or focus on a bright star and press **Focused by hand**.
 6. **Load a plan.** Make it in the [Astro Target Planner](https://astroimagingtools.com/astro-target-planner/), press
    **Send**, then **Save plan** on the page that opens.
-7. **Go to the first panel.** Open it and press **Go to**. Stay with the rig for the first one. Its first move on each axis is
-   small, and it plate-solves after that to check it went the right way. Then it makes the big move, solves again and
-   corrects. **Stop** is always on the screen.
+7. **Go to the first panel.** Open it and press **Go to**. Stay with the rig for the first one. From home, Dec turns away
+   from the pole first, on its own. Then the first moves are small, and it plate-solves after them to check they went the right way.
+   Then it makes the big move, solves again and corrects. **Stop** is always on the screen.
 8. **Shoot the panel** and look at the first few frames. If the stars in the first one are trailed in RA, raise
     **RA play take-up** to 1°.
 9. **Shoot the whole plan** once single panels work. Check on it now and then.
